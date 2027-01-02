@@ -9,7 +9,11 @@ Its parameters are in `ros/config/joy.yaml`.
 ## Controllers and rebinding
 
 GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
+You choose between the gamepad of the robot (host), the computer that runs Lucy, and the one of the web browser (this device): the click applies at once, without Save, and this browser remembers it.
+Until you choose, the connected one is taken; a chosen one that is absent says so, and the other does not replace it.
+A Sony or an Xbox gamepad that the web browser sees is drawn as itself, without changing what is saved.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
+Its three parts are Input, what the gamepad sends, Effects, what you can send to it, and Controls, what each input does on the robot: a pressed one turns green there too.
 While it is open, the control panel does not drive the car.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
@@ -17,15 +21,42 @@ Throttle, reverse and steering each have an invert switch and a deadzone.
 Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
 Saving stops the car: release the deadman before driving again.
 
+## DualSense
+
+Plug the DualSense into the device showing the panel, open GAMEPAD, then Connect the DualSense: next times it connects by itself.
+The browser asks once per address, port included.
+Its light bar is blue when it is connected, and green while this panel holds Control Robot, the window open or closed.
+The window shows:
+
+- the touchpad, with up to two fingers and its click,
+- the tilt, from the accelerometer, and the rotation speed, from the gyroscope, both without the factory calibration.
+
+It sets the light bar and the player lights, and tries each effect of L2 and R2 (formats and ranges: [Nielk1's trigger effect notes](https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db) and [dualsensectl](https://github.com/nowrep/dualsensectl), byte offsets: `hid-playstation` of Linux):
+
+- Stiff: resists from Start to the end of the travel,
+- Click: resists from Start to End, then gives way,
+- Bow: the same, and snaps back,
+- Buzz: vibrates once the trigger is pulled past Start.
+
+Marks on the L2 and R2 gauges of the drawing show where the effect starts and ends.
+All this changes only when you pick a setting: closing the window frees the triggers and gives the light back.
+The light can show another colour for a moment: every program that opens the gamepad, `game_controller_node` included, sets its own. The panel sets it again 12 s after a connection or a change, and when the page is shown again.
+This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
+
+Vibrate works with any gamepad the browser can vibrate, at the strength of its slider, until you click Stop, hide the page or close the window.
+After a reload it stays grey until you press a button on the gamepad: the browser hides the gamepad until then.
+A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller_node` publishes nothing else.
+
 ## Driving from the control panel
 
 The panel publishes `sensor_msgs/Joy` on `/lucy/teleop_gamepad/panel_joy` as soon as an input changes and at 20 Hz otherwise, in game_controller_node order, so the same mapping and safety rules apply.
-A gamepad plugged into the device showing the panel is read with the browser Gamepad API: press a button once so the browser shows it.
+The gamepad of the web browser (this device) is read with the Gamepad API: press a button once so the browser shows it.
 The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
 Its knob follows that gamepad and the keyboard too, gray until the deadman is held.
 W or Up and S or Down drive, A or Left and D or Right steer, and Space stops.
 Keys that a text field or a slider uses do not drive, but while a drive key is held, these keys and Space only act on the robot.
-The gamepad plugged into the robot wins while its deadman is held, otherwise the panel does.
+While GAMEPAD shows Robot (host), chosen or not, the panel does not send the gamepad of the web browser.
+The gamepad of the robot (host) wins while its deadman is held, whatever the choice, otherwise the panel does.
 A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
 When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.
 The panel sends one released message when the tab is hidden, the window loses focus or its gamepad disconnects.

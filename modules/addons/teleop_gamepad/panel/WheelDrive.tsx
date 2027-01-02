@@ -33,7 +33,7 @@ export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
             draft !== null && Math.abs(status.max_speed * status.speed_scale - draft) < SPEED_STEP / 2 ? null : draft);
     }, [status]);
     const allowed = isSending && !!status?.enabled;
-    const { pad, setPad, shown, driving, gamepad, command, held, tried } = usePanelDrive(status, allowed);
+    const { pad, setPad, shown, driving, gamepad, unused, command, held, tried } = usePanelDrive(status, allowed);
     // R2 pushes back while boost is held, so the driver feels it.
     const boostHeld = allowed && !!status?.boosting && !!gamepad?.joy.buttons[status.controls.boost ?? -1];
 
@@ -46,7 +46,7 @@ export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
         <Card
             size="small"
             title="Wheel drive"
-            extra={<GamepadStatusIcon gamepad={gamepad?.id ?? null} inControl={isSending} boostHeld={boostHeld} />}
+            extra={<GamepadStatusIcon gamepad={gamepad?.id ?? null} unused={unused} boostHeld={boostHeld} />}
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <Text>Max speed {status ? `${maxSpeed.toFixed(1)} m/s` : '-'}</Text>
@@ -79,7 +79,7 @@ export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
                         {isSending ? 'Waiting for the robot to arm the drive.' : 'Take control to drive.'}
                     </Text>
                 )}
-                {gamepad && !gamepad.standard && (
+                {gamepad && !unused && !gamepad.standard && (
                     <Alert
                         type="warning"
                         showIcon

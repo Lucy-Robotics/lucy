@@ -5,8 +5,9 @@
 
 import { useState } from 'react';
 import Icon from '@ant-design/icons';
-import type { PanelModule } from '@panel/features/panelModules.ts';
+import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
+import { useDualSenseDevice } from './dualsense/index.ts';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
 import { useGamepadStatus } from './useGamepadStatus.ts';
@@ -20,11 +21,12 @@ const GamepadSvg = () => (
     </svg>
 );
 
-function useWindow() {
+function useWindow(page: ControlPage) {
     const status = useGamepadStatus();
     const [open, setOpen] = useState(false);
 
     usePauseDrive(open);
+    const { device } = useDualSenseDevice();
 
     return {
         railItem: {
@@ -38,16 +40,19 @@ function useWindow() {
             disabledReason: 'The gamepad node is not running: start Core',
         },
         window: (
-            <MovableModal
-                modalName="GAMEPAD"
-                isVisible={open}
-                onClose={() => setOpen(false)}
-                initialSize={{ w: 960, h: 600 }}
-                contentPadding={16}
-                centered
-            >
-                {open && <GamepadSettings status={status} />}
-            </MovableModal>
+            <>
+                {device && <device.ControlLight device={device.hid} inControl={page.isSending} />}
+                <MovableModal
+                    modalName="GAMEPAD"
+                    isVisible={open}
+                    onClose={() => setOpen(false)}
+                    initialSize={{ w: 1200, h: 600 }}
+                    contentPadding={16}
+                    centered
+                >
+                    {open && <GamepadSettings status={status} />}
+                </MovableModal>
+            </>
         ),
     };
 }

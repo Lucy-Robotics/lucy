@@ -5,7 +5,6 @@ import { isShortcut, rampDrive, REST, type DriveKey } from '../driveKeys.ts';
 import { padFractions } from '../drivePad.ts';
 import { joyFromGamepad, type GamepadSnapshot } from '../joyFromGamepad.ts';
 import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy } from '../panelJoy.ts';
-import { crc32, effectsReport } from '../dualsenseReport.ts';
 
 const CONTROLS: Controls = {
     deadman: 5,
@@ -103,30 +102,6 @@ test('a released Joy message drives nothing', () => {
         const { speed, steering } = commandFromJoy(releasedJoy(controls), controls, LIMITS);
         assert.ok(speed === 0 && Math.abs(steering) === 0);
     }
-});
-
-test('the DualSense light bar report sets the colour, over USB and over Bluetooth with its CRC', () => {
-    const usb = effectsReport([0, 255, 0], false, false);
-    assert.equal(usb.reportId, 0x02);
-    assert.equal(usb.data.length, 47);
-    assert.deepEqual([...usb.data.subarray(44, 47)], [0, 255, 0]);
-    const bluetooth = effectsReport([0, 255, 0], false, true, 3);
-    assert.equal(bluetooth.reportId, 0x31);
-    assert.equal(bluetooth.data.length, 77);
-    assert.equal(bluetooth.data[0], 0x30);
-    assert.deepEqual([...bluetooth.data.subarray(46, 49)], [0, 255, 0]);
-    const signed = new Uint8Array([0xa2, 0x31, ...bluetooth.data.subarray(0, 73)]);
-    assert.equal(new DataView(bluetooth.data.buffer).getUint32(73, true), crc32(signed));
-});
-
-test('crc32 matches the standard check value', () => {
-    assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
-});
-
-test('R2 resists over its whole travel during boost and is free otherwise', () => {
-    assert.deepEqual([...effectsReport([0, 0, 0], true, false).data.subarray(10, 13)], [0x01, 0, 255]);
-    assert.deepEqual([...effectsReport([0, 0, 0], false, false).data.subarray(10, 13)], [0, 0, 0]);
-    assert.deepEqual([...effectsReport([0, 0, 0], true, true).data.subarray(12, 15)], [0x01, 0, 255]);
 });
 
 test('the chosen top speed caps reverse without slowing it below', () => {

@@ -7,6 +7,7 @@ import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import { JointControl } from '@panel/Components/ControlPage/JointControl.tsx';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { TAKE_CONTROL_TOOLTIP, WheelDrive } from '../WheelDrive.tsx';
+import { chooseSource } from '../gamepadSource.ts';
 import module from '../index.tsx';
 import { usePauseDrive } from '../settingsOpen.ts';
 import { REST_AFTER_CONTROL_MS, TRIED_LINGER_MS } from '../usePanelDrive.ts';
@@ -252,7 +253,7 @@ test('taking control sends the deadman released for a moment, so the first key p
 /** W3C index of the button that is number 5 of game_controller_node, the deadman here. */
 const GUIDE = 16;
 
-test('a gamepad deadman held while taking control is never reported released', async () => {
+test('a gamepad deadman held while taking control is never reported released, and choosing the one of the robot releases it', async () => {
     const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === GUIDE, value: i === GUIDE ? 1 : 0, touched: false }));
     const pad = { connected: true, id: 'pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
@@ -262,9 +263,66 @@ test('a gamepad deadman held while taking control is never reported released', a
         const { ros, view, joys } = await renderWheelDrive(true, DRIVING);
         await act(() => wait(120));
         assert.ok(joys().length > 0 && joys().every((joy) => joy.buttons[5] === 1));
+        await act(async () => chooseSource('car'));
+        await act(() => wait(60));
+        assert.equal(joys().at(-1)!.buttons[5], 0);
         await view.unmount();
         await ros.setConnection('disconnected');
     } finally {
+        localStorage.clear();
+        Reflect.deleteProperty(navigator, 'getGamepads');
+        Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+        Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
+    }
+});
+
+test('a gamepad left aside for the one of the robot says so, without a warning on its layout', async () => {
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ connected: true, id: 'pad', mapping: '', axes: [0, 0], buttons: [] }] });
+    globalThis.requestAnimationFrame = () => 0;
+    globalThis.cancelAnimationFrame = () => {};
+    const { ros, view } = await renderWheelDrive(true, DRIVING);
+    Object.assign(ros.bridge, { url: 'ws://10.9.8.7:4173/api/ros' });
+    try {
+        await act(async () => chooseSource('car'));
+        assert.ok(view.container.querySelector('[aria-label^="pad connected, not used"]'));
+        assert.doesNotMatch(view.container.textContent!, /unknown layout/);
+        await act(async () => chooseSource('browser'));
+        assert.match(view.container.textContent!, /pad: unknown layout/);
+    } finally {
+        await view.unmount();
+        await ros.setConnection('disconnected');
+        localStorage.clear();
+        Reflect.deleteProperty(navigator, 'getGamepads');
+        Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+        Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
+    }
+});
+
+test('without a choice, the panel sends its gamepad only when the window would show it, and the keys always drive', async () => {
+    let pads: object[] = [];
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === GUIDE, value: i === GUIDE ? 1 : 0, touched: false }));
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+    globalThis.requestAnimationFrame = (frame) => setTimeout(frame, 16) as unknown as number;
+    globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+    localStorage.clear();
+    const { ros, view, joys } = await renderWheelDrive(true, DRIVING);
+    try {
+        const robotGamepad = () => ros.receive('/joy', { axes: Array(6).fill(0), buttons: Array(15).fill(0) });
+        const sendsDeadman = () => joys().at(-1)?.buttons[5] === 1;
+        await robotGamepad();
+        pads = [{ connected: true, id: 'pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons }];
+        await act(() => wait(60));
+        await robotGamepad();
+        await act(() => wait(120));
+        assert.equal(joys().filter((joy) => joy.buttons[5] === 1).length, 0);
+        await key('keydown', 'KeyW');
+        assert.ok(await waitFor(sendsDeadman));
+        await key('keyup', 'KeyW');
+        assert.ok(await waitFor(() => !sendsDeadman()));
+        assert.ok(await waitFor(sendsDeadman));
+    } finally {
+        await view.unmount();
+        await ros.setConnection('disconnected');
         Reflect.deleteProperty(navigator, 'getGamepads');
         Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
         Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');

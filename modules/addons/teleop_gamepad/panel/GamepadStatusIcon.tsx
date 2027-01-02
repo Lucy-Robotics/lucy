@@ -5,29 +5,28 @@
 
 import { Button, theme, Tooltip } from 'antd';
 import { ControlOutlined } from '@ant-design/icons';
-import type { Rgb } from './dualsenseReport.ts';
-import { useDualSense } from './useDualSense.ts';
+import { useDualSenseDevice } from './dualsense/index.ts';
 
-const IN_CONTROL: Rgb = [0, 255, 0];
-const NOT_IN_CONTROL: Rgb = [0, 0, 255];
-
-export function GamepadStatusIcon({ gamepad, inControl, boostHeld }: { gamepad: string | null; inControl: boolean; boostHeld: boolean }) {
+export function GamepadStatusIcon({ gamepad, unused = false, boostHeld }: { gamepad: string | null; unused?: boolean; boostHeld: boolean }) {
     const { token } = theme.useToken();
-    const dualSense = useDualSense(inControl ? IN_CONTROL : NOT_IN_CONTROL, boostHeld);
-    const canConnect = dualSense.supported && !dualSense.connected;
-    const state = gamepad ? `${gamepad} connected` : 'No gamepad, press a button to wake it';
+    const { supported, device, connect } = useDualSenseDevice();
+    const canConnect = supported && !device;
+    const state = gamepad ? `${gamepad} connected${unused ? ', not used: GAMEPAD is on Robot (host)' : ''}` : 'No gamepad, press a button to wake it';
     const hint = canConnect ? `${state}. Click to connect the DualSense light and R2 feedback.` : state;
 
     return (
-        <Tooltip title={hint}>
-            <Button
-                type="text"
-                size="small"
-                aria-label={hint}
-                style={{ cursor: canConnect ? 'pointer' : 'default' }}
-                icon={<ControlOutlined style={{ color: gamepad ? token.colorSuccess : token.colorTextQuaternary }} />}
-                onClick={canConnect ? dualSense.connect : undefined}
-            />
-        </Tooltip>
+        <>
+            {device && <device.StiffR2 device={device.hid} stiff={boostHeld} />}
+            <Tooltip title={hint}>
+                <Button
+                    type="text"
+                    size="small"
+                    aria-label={hint}
+                    style={{ cursor: canConnect ? 'pointer' : 'default' }}
+                    icon={<ControlOutlined style={{ color: gamepad && !unused ? token.colorSuccess : token.colorTextQuaternary }} />}
+                    onClick={canConnect ? connect : undefined}
+                />
+            </Tooltip>
+        </>
     );
 }
