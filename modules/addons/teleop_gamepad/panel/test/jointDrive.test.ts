@@ -291,6 +291,22 @@ test('the gamepad window rebinds without moving the arm', async (t) => {
     await robot.done();
 });
 
+test('a deadman held while the on-screen gamepad is open does not move the arm when the window closes', async (t) => {
+    const robot = await arm(t);
+    const rail = () => act(async () => robot.view.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
+    await rail();
+    await act(async () => document.querySelector<HTMLInputElement>('input[type="radio"][value="screen"]')!.click());
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    await rail();
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.deepEqual(robot.published, []);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    assert.equal(robot.published.length, 2);
+    await robot.done();
+});
+
 test('the speed set in the window is sent to the robot, and the arm moves at the speed it answers', async (t) => {
     const robot = await arm(t);
     await act(async () => robot.view.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());

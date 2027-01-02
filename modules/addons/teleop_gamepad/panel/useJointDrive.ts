@@ -112,9 +112,9 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
             wasFineHeld = isFineHeld;
             setFine(isFine);
-            const isStopped = (paused && !joys.screen) || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
+            const isStopped = Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
             const armedNow = (each: keyof typeof joys) =>
-                !!joys[each] && !isStopped && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
+                !!joys[each] && !isStopped && (!paused || each === 'screen') && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
             armed = { car: armedNow('car'), browser: armedNow('browser'), screen: armedNow('screen') };
             const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
             setDriving(drives);

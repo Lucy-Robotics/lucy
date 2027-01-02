@@ -39,7 +39,7 @@ const REST = { axes: Array(6).fill(0), buttons: Array(15).fill(0) };
 type Joy = { axes: number[]; buttons: number[] };
 
 const CENTER = { throttle: 0, steering: 0 };
-const stick = (at = CENTER) => press(NO_TOUCH, 1, { stick: 0 }, at);
+const stick = (at = CENTER) => press(NO_TOUCH, 1, { stick: [0, 1] }, at);
 
 test('without a finger the drawn gamepad is at rest, in the size of a real one', () => {
     assert.deepEqual(joyFromTouches(NO_TOUCH, { deadman: LB }), REST);
@@ -50,7 +50,7 @@ test('without a finger the drawn gamepad is at rest, in the size of a real one',
 const at = (throttle: number) => ({ throttle, steering: 0 });
 
 test('the sticks are up and left positive', () => {
-    const touches = press(stick({ throttle: 1, steering: -0.5 }), 2, { stick: 2 }, { throttle: -1, steering: 1 });
+    const touches = press(stick({ throttle: 1, steering: -0.5 }), 2, { stick: [2, 3] }, { throttle: -1, steering: 1 });
     assert.deepEqual(joyFromTouches(touches, { deadman: LB }).axes, [-0.5, 1, 1, -1, 0, 0]);
 });
 
@@ -386,11 +386,11 @@ const ARM = {
     controls: { deadman: LB, stop: 0, roll_left: 1, elbow: axis(1), jaw: axis(5) },
 };
 
-async function openArm(t: TestContext, sending = true, phone: Phone = 'landscape') {
+async function openArm(t: TestContext, sending = true, phone: Phone = 'landscape', status: object = ARM) {
     goals = { Elbow: 1, Wrist: 1, Jaw: 0.5 };
     published.length = 0;
     t.after(() => { goals = {}; });
-    const opened = await openGamepad(t, sending, phone, ARM);
+    const opened = await openGamepad(t, sending, phone, status);
     await act(() => wait(120));
     return opened;
 }
@@ -552,4 +552,71 @@ test('the address opens the gamepad by itself, takes no control, and its cross s
     await act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Back to the panel"]')!.click());
     assert.equal(phonePage(), null);
     assert.equal(document.querySelector('.lucy-movable-modal'), null);
+});
+
+const inverted = (index: number) => ({ ...axis(index), invert: true });
+
+test('an inverted trigger of the mapping is pulled by the finger like any other', async (t) => {
+    const { joys, pointer } = await openGamepad(t, true, false, { ...STATUS, controls: { ...CONTROLS, throttle: inverted(5) } });
+    await pointer('pointerdown', 'RT', 1, 50, 100);
+    await pointer('pointermove', 'RT', 1, 50, 75);
+    await act(() => wait(60));
+    assert.equal(joys().at(-1)!.axes[5], 0.5);
+    assert.equal(document.querySelector('[aria-label="State"]')!.textContent, '1.00 m/s');
+});
+
+test('a finger on a stick keeps the grip of a jaw on an inverted trigger', async (t) => {
+    const { pointer } = await openArm(t, true, 'landscape', { ...ARM, controls: { ...ARM.controls, jaw: inverted(5) } });
+    await pointer('pointerdown', 'Left stick', 1, 50, 0);
+    await act(() => wait(120));
+    assert.ok(goals.Elbow > 1);
+    near(goals.Jaw, 0.5);
+});
+
+test('the buttons without a place of their own are drawn too', async (t) => {
+    const status = {
+        ...STATUS,
+        actions: [...ACTIONS, { action: 'stop', input: 'button', label: 'Stop', hint: '' }],
+        controls: { ...CONTROLS, stop: 8, boost: 16 },
+    };
+    const { joys, pointer } = await openGamepad(t, true, false, status);
+    await pointer('pointerdown', 'Right stick press: Stop', 1);
+    await pointer('pointerdown', 'Button 16: Boost', 2);
+    await act(() => wait(60));
+    const { buttons } = joys().at(-1)!;
+    assert.deepEqual(Array.from(buttons, (on, i) => (on === 0 ? null : [i, on])).filter(Boolean), [[8, 1], [16, 1]]);
+});
+
+test('a car steers left and right, and drives up and down, on the sticks of any mapping', async (t) => {
+    const controls = { ...CONTROLS, deadman: 5, throttle: axis(1), reverse: null, steering: axis(3) };
+    const { joys, pointer } = await openGamepad(t, true, false, { ...STATUS, controller: 'generic', controls });
+    const sent = async (control: string, x: number, y: number) => {
+        await pointer('pointerdown', control, 1, x, y);
+        await act(() => wait(60));
+        const { axes } = joys().at(-1)!;
+        await pointer('pointerup', control, 1);
+        return { throttle: axes[1], steering: axes[3] };
+    };
+    assert.deepEqual(await sent('Right stick', 0, 50), { throttle: 0, steering: 1 });
+    assert.deepEqual(await sent('Right stick', 50, 0), { throttle: 0, steering: 0 });
+    assert.deepEqual(await sent('Left stick', 50, 0), { throttle: 1, steering: 0 });
+});
+
+test('a finger on the gamepad fills the screen again, the cross does not', async (t) => {
+    let requests = 0;
+    Object.assign(document.documentElement, { requestFullscreen: async () => { requests += 1; } });
+    t.after(() => Reflect.deleteProperty(document.documentElement, 'requestFullscreen'));
+    const tap = (element: Element) => act(async () => {
+        element.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true }));
+        element.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+    const { choose } = await openGamepad(t, true, 'landscape');
+    assert.equal(requests, 1);
+    await tap(phonePage()!.querySelector('button[aria-label="Back to the panel"]')!);
+    assert.equal(phonePage(), null);
+    assert.equal(requests, 1);
+    await choose('On-screen gamepad');
+    assert.equal(requests, 2);
+    await tap(phonePage()!.querySelector('[aria-label^="RT"]')!);
+    assert.equal(requests, 3);
 });

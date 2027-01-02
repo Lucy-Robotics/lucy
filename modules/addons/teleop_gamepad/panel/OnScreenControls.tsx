@@ -7,6 +7,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, Typography } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
+import { axisOf } from './bindings.ts';
 import { axisName, buttonName, controllerProfile } from './controllers.ts';
 import { isDriveStatus, type GamepadStatus } from './gamepadNode.ts';
 import { actionsOf, inputHint } from './inputHint.ts';
@@ -14,7 +15,7 @@ import { jawGoals } from './jointSpeeds.ts';
 import { PadButton, PadStick, PadTrigger } from './PadControls.tsx';
 import { commandFromJoy } from './panelJoy.ts';
 import { useScreenJoy } from './screenJoy.ts';
-import { fingerOn, joyFromTouches, NO_TOUCH } from './touchJoy.ts';
+import { fingerOn, joyFromTouches, NO_TOUCH, stickAxes } from './touchJoy.ts';
 import { useMedia } from './useMedia.ts';
 import { usePageVisible } from './usePageVisible.ts';
 import { usePanelJoyPublisher } from './usePanelJoyPublisher.ts';
@@ -37,6 +38,8 @@ export const BAR_BUTTON: CSSProperties = { flex: '0 1 40px', minWidth: 0, height
 const NO_SELECTION: CSSProperties = { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as CSSProperties;
 const FACE = { up: 3, left: 2, right: 1, down: 0 };
 const DPAD = { up: 11, left: 13, right: 14, down: 12 };
+const MENU = [4, 5, 6];
+const PLACED = [...MENU, ...Object.values(FACE), ...Object.values(DPAD), 9, 10];
 const DPAD_ARROWS: Record<number, string> = { 11: '▲', 12: '▼', 13: '◀', 14: '▶' };
 
 const Square = ({ area, children, style }: { area: string; children: ReactNode; style?: CSSProperties }) => (
@@ -73,6 +76,7 @@ function Pad({ status, joints, isSending, fine, layout, turned = 0, buttons, ale
         deadman: controls.deadman as number,
         movers: actions.flatMap(({ action, input, joint, along }) => (input === 'button' && (joint || along) ? controls[action] as number ?? [] : [])),
         jaws: jawGoals(controls, actions, joints),
+        inverted: [4, 5].filter((axis) => actions.some(({ action, input }) => input === 'axis' && axisOf(controls, action)?.axis === axis && axisOf(controls, action)?.invert)),
     };
     const joy = joyFromTouches(touches, rest);
     const drive = isDriveStatus(status) ? status : null;
@@ -108,23 +112,28 @@ function Pad({ status, joints, isSending, fine, layout, turned = 0, buttons, ale
                 {...describe({ axes: [axis] })}
                 handlers={hold({ trigger: axis }, closed)}
                 label={axisName(profile, axis)}
-                pulled={closed ?? 0 - joy.axes[axis]}
+                pulled={closed ?? Math.abs(joy.axes[axis])}
                 finger={closed === undefined ? null : fingerOn(touches, axis, rest.jaws)}
                 style={{ gridArea: area }}
             />
         );
     };
-    const stick = (area: string, axis: 0 | 2, name: string) => (
-        <Square area={area}>
-            <PadStick
-                {...describe({ axes: [axis, axis + 1] }, name)}
-                handlers={hold({ stick: axis })}
-                held={[...touches.values()].some(({ input }) => 'stick' in input && input.stick === axis)}
-                x={joy.axes[axis]}
-                y={joy.axes[axis + 1]}
-            />
-        </Square>
-    );
+    const stick = (area: string, axis: 0 | 2, name: string) => {
+        const [x, y] = stickAxes(axis, drive?.controls);
+        return (
+            <Square area={area}>
+                <PadStick
+                    {...describe({ axes: [axis, axis + 1] }, name)}
+                    handlers={hold({ stick: [x, y] })}
+                    held={[...touches.values()].some(({ input }) => 'stick' in input && input.stick.includes(axis))}
+                    x={joy.axes[x]}
+                    y={joy.axes[y]}
+                />
+            </Square>
+        );
+    };
+    const unplaced = actions.flatMap(({ action, input }) => (input === 'button' ? controls[action] as number | null ?? [] : []))
+        .filter((index) => !PLACED.includes(index));
 
     const toggleActions = () => {
         localStorage.setItem(ACTIONS_KEY, String(!showsActions));
@@ -165,7 +174,7 @@ function Pad({ status, joints, isSending, fine, layout, turned = 0, buttons, ale
                 {button(10, { gridArea: 'rb', flex: 1 })}
             </div>
             <div style={{ gridArea: 'menu', display: 'flex', gap: 10 }}>
-                {[4, 5, 6].map((index) => button(index, { flex: 1 }))}
+                {[...MENU, ...new Set(unplaced)].map((index) => button(index, { flex: 1 }))}
             </div>
             {trigger('lt', 4)}
             {trigger('rt', 5)}

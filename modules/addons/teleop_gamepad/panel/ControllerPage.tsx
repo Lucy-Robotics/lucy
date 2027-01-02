@@ -87,7 +87,13 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
     const buttons = (
         <>
             <Button aria-label={`Turn to ${other}`} title={`Turn to ${other}`} icon={<RotateRightOutlined />} style={BAR_BUTTON} onClick={turn} />
-            <Button aria-label="Back to the panel" icon={<CloseOutlined />} style={BAR_BUTTON} onClick={onClose} />
+            <Button
+                aria-label="Back to the panel"
+                icon={<CloseOutlined />}
+                style={BAR_BUTTON}
+                onPointerUp={(event) => event.stopPropagation()}
+                onClick={(event) => { event.stopPropagation(); onClose(); }}
+            />
         </>
     );
 
