@@ -6,12 +6,13 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { DualSensePanel } from '../DualSensePanel.tsx';
-import { effectsReport, isDualSenseId } from '../dualsenseReport.ts';
+import { isDualSenseId } from '../dualSenseDevice.ts';
+import { crc32, effectsReport } from '../dualsenseReport.ts';
 import { readSensors, tilt } from '../sensorsReport.ts';
-import gamepad from '../index.tsx';
+import gamepad from '../../index.tsx';
 import { TEST_EFFECTS, withValue } from '../triggerEffects.ts';
-import { GamepadSettings } from '../GamepadSettings.tsx';
-import type { GamepadStatus } from '../gamepadNode.ts';
+import { GamepadSettings } from '../../GamepadSettings.tsx';
+import type { GamepadStatus } from '../../gamepadNode.ts';
 
 const axis = { axis: 0, invert: false, deadzone: 0 };
 const CONTROLS = { deadman: 9, throttle: axis, steering: axis, reverse: null, boost: null, speed_up: null, speed_down: null, stop: null, navigation_toggle: null };
@@ -425,4 +426,28 @@ test('a slider of the chosen effect is felt at once and moves its mark on the ga
     await page.plug(false);
     await page.plug(true);
     assert.deepEqual(marks(), []);
+});
+
+test('the DualSense light bar report sets the colour, over USB and over Bluetooth with its CRC', () => {
+    const usb = effectsReport({ colour: [0, 255, 0], r2: 'free' }, false);
+    assert.equal(usb.reportId, 0x02);
+    assert.equal(usb.data.length, 47);
+    assert.deepEqual([...usb.data.subarray(44, 47)], [0, 255, 0]);
+    const bluetooth = effectsReport({ colour: [0, 255, 0], r2: 'free' }, true, 3);
+    assert.equal(bluetooth.reportId, 0x31);
+    assert.equal(bluetooth.data.length, 77);
+    assert.equal(bluetooth.data[0], 0x30);
+    assert.deepEqual([...bluetooth.data.subarray(46, 49)], [0, 255, 0]);
+    const signed = new Uint8Array([0xa2, 0x31, ...bluetooth.data.subarray(0, 73)]);
+    assert.equal(new DataView(bluetooth.data.buffer).getUint32(73, true), crc32(signed));
+});
+
+test('crc32 matches the standard check value', () => {
+    assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+});
+
+test('R2 resists over its whole travel during boost and is free otherwise', () => {
+    assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'stiff' }, false).data.subarray(10, 13)], [0x01, 0, 255]);
+    assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'free' }, false).data.subarray(10, 13)], [0, 0, 0]);
+    assert.deepEqual([...effectsReport({ colour: [0, 0, 0], r2: 'stiff' }, true).data.subarray(12, 15)], [0x01, 0, 255]);
 });

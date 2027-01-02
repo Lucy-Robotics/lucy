@@ -5,9 +5,10 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Segmented, Typography } from 'antd';
-import { sendEffects, type HidDevice } from './dualSenseDevice.ts';
+import type { HidDevice } from './dualSenseDevice.ts';
 import { pickLight, useLight } from './dualSenseLight.ts';
 import type { Effects, Rgb } from './dualsenseReport.ts';
+import { sendEffects } from './sendEffects.ts';
 import { TriggerTest } from './TriggerTest.tsx';
 
 const { Text } = Typography;
