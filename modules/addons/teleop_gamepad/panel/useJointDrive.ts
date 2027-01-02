@@ -14,6 +14,7 @@ import { drivingSource } from './gamepadSource.ts';
 import { isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
 import { jointTarget, loadedJaws, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
+import { UNPLUGGED_WHEN_SILENT_MS } from './useCarJoy.ts';
 import { useGripFeel } from './useGripFeel.ts';
 
 export const TICK_MS = 50;
@@ -61,13 +62,15 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     useEffect(() => {
         if (!live) return;
         measured.current.clear();
+        robotJoy.current = null;
         const target = jointTarget();
         const triggers = triggerGoals();
         let armed = { car: false, browser: false };
         let mapping = JSON.stringify(latest.current.status!.controls);
         let isFine = false;
         let wasFineHeld = true;
-        let last = performance.now();
+        const since = performance.now();
+        let last = since;
 
         const jointsNow = () => latest.current.page.joints
             .map((joint) => ({ ...joint, actualValue: measured.current.get(joint.name) ?? joint.actualValue }));
@@ -87,7 +90,8 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             last = now;
             const onRobot = robotJoy.current && now - robotJoy.current.at < JOY_LOST_MS ? robotJoy.current.joy : null;
             const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null };
-            const source = drivingSource({ car: !!joys.car, browser: !!joys.browser });
+            const isSilent = now - (robotJoy.current?.at ?? since) >= UNPLUGGED_WHEN_SILENT_MS;
+            const source = drivingSource({ car: isSilent ? false : robotJoy.current && true, browser: !!joys.browser });
             const joy = joys[source];
             const isFineHeld = !joy || !!isHeld(joy, controls, 'fine');
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
