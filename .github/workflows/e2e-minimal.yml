@@ -20,9 +20,11 @@ concurrency:
 jobs:
   plan:
     name: Modules the PR can break
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       run: ${{ steps.plan.outputs.run }}
       modules: ${{ steps.plan.outputs.modules }}
@@ -35,8 +37,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - id: asked
+        run: bash .github/scripts/ci_asked.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+
       - name: Plan the E2E from the changed files
         id: plan
+        if: steps.asked.outputs.run == 'true'
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -169,7 +178,7 @@ jobs:
 
   modules:
     needs: plan
-    if: needs.plan.outputs.module_e2e != '[]'
+    if: needs.plan.outputs.module_e2e && needs.plan.outputs.module_e2e != '[]'
     uses: ./.github/workflows/e2e-modules.yml
     with:
       plan: ${{ needs.plan.outputs.module_e2e }}

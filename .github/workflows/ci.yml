@@ -1,6 +1,7 @@
 name: CI
 
 # Fast checks. PRs run only the jobs whose paths changed; pushes run all of them.
+# A draft runs them only with the label `ci`, and adding it starts them again (ci-label.yml).
 # `ci-ok` is the only required check: it passes when every job passed. A pull request may skip
 # the jobs its paths do not touch; a push to dev or master runs every job, so a skip there fails it.
 # Pytest runs load ci_skip_guard, which fails any skip that is not a platform skip.
@@ -24,13 +25,13 @@ concurrency:
 jobs:
   changes:
     name: Changed paths
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
     outputs:
       markdown: ${{ github.event_name != 'pull_request' || steps.files.outputs.code == 'false' }}
+      run: ${{ steps.asked.outputs.run }}
       ros: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ros }}
       workspace: ${{ github.event_name != 'pull_request' || steps.filter.outputs.workspace }}
       lint: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lint }}
@@ -44,9 +45,14 @@ jobs:
       lucyd: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lucyd }}
     steps:
       - uses: actions/checkout@v5
+      - id: asked
+        run: bash .github/scripts/ci_asked.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
       - uses: dorny/paths-filter@v3
         id: files
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.asked.outputs.run == 'true'
         with:
           filters: |
             code:
@@ -547,7 +553,7 @@ jobs:
 
   ci-ok:
     name: ci-ok
-    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: always() && needs.changes.outputs.run != 'false'
     needs: [changes, markdown, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
     runs-on: ubuntu-latest
     steps:

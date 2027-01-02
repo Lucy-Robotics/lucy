@@ -16,7 +16,12 @@ COPY = {"kind": "duplication", "path": "b.py", "line": 3, "text": "Twice."}
 
 def pull(**changes):
     head = {"sha": "abc", "ref": "aes/#1/fix"}
-    return {"state": "open", "draft": False, "head": head, "base": {"ref": "dev"}, "user": {"login": "Arcod7"}} | changes
+    ready = {"state": "open", "draft": False, "labels": [], "head": head, "base": {"ref": "dev"}, "user": {"login": "Arcod7"}}
+    return ready | changes
+
+
+def labels(*names):
+    return [{"name": name} for name in names]
 
 
 def test_a_ready_pull_request_of_the_team_or_of_the_fixer_is_a_candidate():
@@ -29,9 +34,16 @@ def test_a_closed_draft_or_foreign_pull_request_is_not(changes):
     assert not is_candidate(pull(**changes), {"Arcod7"})
 
 
+def test_the_labels_decide_for_the_fixer():
+    assert is_candidate(pull(draft=True, labels=labels("ci")), {"Arcod7"})
+    assert not is_candidate(pull(labels=labels("no-autofix")), {"Arcod7"})
+    assert not is_candidate(pull(draft=True, labels=labels("ci", "no-autofix")), {"Arcod7"})
+
+
 @pytest.mark.parametrize("changes", [{"base": {"ref": "master"}}, {"head": {"sha": "abc", "ref": "release/v1.0.0"}}])
 def test_the_fixer_leaves_release_branches_and_master_alone(changes):
     assert not is_candidate(pull(**changes), {"Arcod7"})
+    assert not is_candidate(pull(labels=labels("ci"), **changes), {"Arcod7"})
 
 
 def test_a_commit_from_a_person_gives_the_fixer_new_tries():
