@@ -34,11 +34,11 @@ jobs:
       MODULES: ${{ matrix.modules }}
       SCRIPT: ${{ matrix.script }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.86.0
           cache: ${{ runner.os != 'Windows' && !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}

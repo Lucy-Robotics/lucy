@@ -54,9 +54,10 @@ import { PowerDrawBadge } from "../Components/PowerDrawBadge";
 import { MotorOverheatContext } from "../contexts/MotorOverheatContext";
 import { useMotorOverheatGuard } from "../hooks/useMotorOverheatGuard";
 import { takeControlFromCurrentPose } from "../Services/ros/takeControlFromCurrentPose";
-import { withJointsEncoderFeedback } from "../Utils/jointFeedback.utils";
+import { withJointsEncoderFeedback, withSlidersWhereTheArmIs } from "../Utils/jointFeedback.utils";
 import { MovableModal } from '../Components/MovableModal';
-import { isAutoConnectEnabled, isShowDegreesEnabled } from '../Components/SettingsModal';
+import { isAutoConnectEnabled } from '../Components/SettingsModal';
+import { useShowDegrees } from '../hooks/useShowDegrees';
 import type { ControllerJointConfig } from '../Constants/rosConfig';
 import {
     UI_ACCENT_GREEN,
@@ -148,7 +149,7 @@ const ControlTakenModal: React.FC<ControlTakenModalProps> = ({
             </>
         }
     >
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+        <Space orientation="vertical" style={{ width: '100%' }} size="middle">
             <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                 {fighting
                     ? 'You and another client keep taking control from each other. Maybe… talk it out?'
@@ -180,7 +181,7 @@ export const RobotControlPanel: React.FC = () => {
     const launcherStatus = useStackStatus(isConnected);
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
-    const { isAsking: isAskingLucyd, status: lucydStatus, modules, moduleUpdate } = useRobotInstancesContext();
+    const { isAsking: isAskingLucyd, status: lucydStatus, modules, isAnotherLucy, moduleUpdate } = useRobotInstancesContext();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
@@ -205,20 +206,27 @@ export const RobotControlPanel: React.FC = () => {
     const [jointMoveStore] = useState(createJointMoveStore);
     const jointsRef = useRef<JointControlState[]>(joints);
     const actualPositionsRef = useRef<Map<string, number>>(new Map());
-    const [showDegrees, setShowDegrees] = useState(isShowDegreesEnabled);
+    const showDegrees = useShowDegrees();
     const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
     const [activeControllerId, setActiveControllerId] = useState(
         () => ControlModeHandler.getInstance().currentControllerId
     );
-    const isSending = activeControllerId === ControlModeHandler.getInstance().clientId;
+    const hasControl = activeControllerId === ControlModeHandler.getInstance().clientId;
+    const isSending = hasControl && !isAnotherLucy;
+    useEffect(() => {
+        if (hasControl && isAnotherLucy) ControlModeHandler.getInstance().releaseControl();
+    }, [hasControl, isAnotherLucy]);
     const [blockedReason, setBlockedReason] = useState(
         () => ControlModeHandler.getInstance().blockedReason
     );
     const calibrationIdentity = useCalibrationIdentity();
-    const stackNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
+    const lucyNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
         ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
         : '';
-    const unavailableReason = (moduleUpdate.isUpdating ? 'the modules are updating' : stackNotReady) || controlUnavailableReason(blockedReason, calibrationIdentity);
+    const stackNotReady = isAnotherLucy ? 'not your robot, start it again' : lucyNotReady;
+    const unavailableReason = (moduleUpdate.isUpdating ? 'the modules are updating' : stackNotReady)
+        || (isAnotherLucy === null ? 'checking that this is your robot' : '')
+        || controlUnavailableReason(blockedReason, calibrationIdentity);
     const isSwitching = switchingTo !== null || switchingBackend !== null;
     const wait = useRobotWait({
         isAskingLucyd,
@@ -299,12 +307,6 @@ export const RobotControlPanel: React.FC = () => {
         setControllerToPreempt('');
         setShowConfirmTakeControlModal(false);
     });
-
-    useEffect(() => {
-        const handleShowDegreesChange = () => setShowDegrees(isShowDegreesEnabled());
-        window.addEventListener('showDegreesChanged', handleShowDegreesChange);
-        return () => window.removeEventListener('showDegreesChanged', handleShowDegreesChange);
-    }, []);
 
     const buildJointsFromControllerConfig = useCallback((
         configs: ControllerJointConfig[],
@@ -476,10 +478,17 @@ export const RobotControlPanel: React.FC = () => {
             return;
         }
 
-        const interval = setInterval(() => {
-            if (performance.now() - lastStreamedRef.current < STREAM_QUIET_MS) return;
+        const publishJoints = () => {
             if (jointsRef.current.every((joint) => joint.actualValue === undefined)) return;
             JointStateHandler.getInstance().publishJointStates(jointsRef.current);
+        };
+        jointsRef.current = withSlidersWhereTheArmIs(jointsRef.current, actualPositionsRef.current);
+        setJoints(jointsRef.current);
+        publishJoints();
+
+        const interval = setInterval(() => {
+            if (performance.now() - lastStreamedRef.current < STREAM_QUIET_MS) return;
+            publishJoints();
         }, REFRESH_RATE);
 
         return () => clearInterval(interval);
@@ -677,7 +686,7 @@ export const RobotControlPanel: React.FC = () => {
         : wait.isStarting && !isSwitching && stackStatus?.status !== 'loading';
     const robotSwitchBlocked = isStartLocked
         ? (isHeld ? switchReason : wait.reason)
-        : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
+        : switchBlockedReason(activeControllerId === '' || !isConnected || isAnotherLucy ? 'none' : isSending ? 'self' : 'other');
 
     const managingProps = {
         updater: lucyd || moduleUpdate.isUpdating ? moduleUpdate : undefined,
@@ -685,13 +694,12 @@ export const RobotControlPanel: React.FC = () => {
         onClose: () => setManaging(null),
     };
 
-    const isControlUnavailable = useHeld(noRobot || (!isSending && (isWaiting || unavailableReason !== '')), isHeld);
+    const isControlUnavailable = isHeld || noRobot || (!isSending && (isWaiting || unavailableReason !== ''));
     const controlButton = (
         <ControlToggleButton
             isOn={isSending}
             isLoading={isTakingControl}
             unavailable={isControlUnavailable}
-            isPaused={isHeld}
             onToggle={() => handleControlRobotToggle(!isSending)}
             hint={isHeld ? `Control unavailable: ${switchReason}` : noRobot || isWaiting || unavailableReason !== ''
                 ? `Control unavailable: ${noRobot ? 'no robot is running' : wait.reason || unavailableReason}`
@@ -701,7 +709,7 @@ export const RobotControlPanel: React.FC = () => {
         />
     );
 
-    const controlReason = isSending || noRobot ? '' : controlError || stackNotReady;
+    const controlReason = isSending || noRobot || isAnotherLucy ? '' : controlError || stackNotReady;
     const controlProblem = controlReason.charAt(0).toUpperCase() + controlReason.slice(1);
     const stateAlerts = useHeld(isWaiting ? (
         <RobotWaitNotice
@@ -724,7 +732,7 @@ export const RobotControlPanel: React.FC = () => {
                     {hudBlockedReason.charAt(0).toUpperCase() + hudBlockedReason.slice(1)}
                 </div>
             )}
-            {serverRobotPackage && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
+            {serverRobotPackage && !isAnotherLucy && <FollowerCalibrationBadge robotPackage={serverRobotPackage} />}
             {serverRobotPackage && <PowerDrawBadge robotPackage={serverRobotPackage} />}
         </>
     ), isHeld);
@@ -737,6 +745,12 @@ export const RobotControlPanel: React.FC = () => {
                     lines={lucyd.failedStart.lines}
                     onDismiss={lucyd.dismissFailedStart}
                 />
+            )}
+            {isAnotherLucy && !isHeld && !isWaiting && (
+                <div className="chamfer-box control-error wait-problem" role="alert">
+                    <span className="wait-problem-text">Not your robot, start it again</span>
+                    {lucyd?.restartRobot && <button type="button" onClick={lucyd.restartRobot}>Restart</button>}
+                </div>
             )}
             {stateAlerts}
         </>
@@ -790,7 +804,10 @@ export const RobotControlPanel: React.FC = () => {
         </div>
     );
 
-    const isAskingUser = showControlTakenModal || showConfirmTakeControlModal || managing !== null || !!lucyd?.backendChange || !!lucyd?.failedStart;
+    const canAskForControl = !isWaiting && isAnotherLucy === false;
+    const isRetakeOffered = showControlTakenModal && canAskForControl;
+    const isTakeoverAsked = showConfirmTakeControlModal && canAskForControl;
+    const isAskingUser = isRetakeOffered || isTakeoverAsked || managing !== null || !!lucyd?.backendChange || !!lucyd?.failedStart;
     const cannotDrive = !noRobot && (isControlUnavailable || controlProblem !== '' || !!drivingReason);
 
     const railItemOf = ({ id, railItem }: (typeof moduleWindows)[number]) => (newModules.includes(id)
@@ -928,7 +945,7 @@ export const RobotControlPanel: React.FC = () => {
             />
 
             <ControlTakenModal
-                isVisible={showControlTakenModal && !isWaiting}
+                isVisible={isRetakeOffered}
                 fighting={retakeCountRef.current >= 3}
                 onClose={() => {
                     retakeCountRef.current = 0;
@@ -959,7 +976,7 @@ export const RobotControlPanel: React.FC = () => {
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"
-                isVisible={showConfirmTakeControlModal && !isWaiting}
+                isVisible={isTakeoverAsked}
                 onClose={() => setShowConfirmTakeControlModal(false)}
                 centered
                 initialSize={{ w: 500, h: 300 }}
@@ -991,7 +1008,7 @@ export const RobotControlPanel: React.FC = () => {
                     </Button>,
                 ]}
             >
-                <Space direction="vertical" style={{ width: '100%' }} size="middle">
+                <Space orientation="vertical" style={{ width: '100%' }} size="middle">
                     <Text style={{ color: UI_TEXT_PRIMARY_ON_DARK }}>
                         The robot is currently controlled by {describeClient(controllerToPreempt)}.
                     </Text>

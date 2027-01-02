@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeLucyd } from './fakeLucyd.ts';
+import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { RobotInstancesProvider, useRobotInstancesContext } from '../src/contexts/RobotInstancesContext.tsx';
 import { useLucydRobotSelection } from '../src/hooks/useLucydRobotSelection.ts';
 
@@ -23,7 +24,7 @@ test('a backend left just as the old robot goes down is not started', async () =
         }, [isOldRobotDown]);
         return null;
     };
-    const page = await render(React.createElement(RobotInstancesProvider, null, React.createElement(Probe)));
+    const page = await render(React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, React.createElement(Probe))));
     assert.ok(await waitFor(() => selection?.robotPackage === 'inmoov_urdf'));
     await act(async () => selection!.selectBackend('hardware'));
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
@@ -45,7 +46,7 @@ test('the backends stay in one list, with their tags, when one carries more tags
         selection = useLucydRobotSelection(false);
         return null;
     };
-    const page = await render(React.createElement(RobotInstancesProvider, null, React.createElement(Probe)));
+    const page = await render(React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, React.createElement(Probe))));
     assert.ok(await waitFor(() => selection !== null));
     const { stackStatus, backendTags } = selection!;
     await page.unmount();

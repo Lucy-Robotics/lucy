@@ -96,7 +96,7 @@ test('the joint ring keeps requesting frames while it fades in, then stops fully
     const { joint } = shoulder();
     const { spy, probe } = createInvalidateSpy();
     const colors = { accent: '#00ff00', active: '#ffffff', warning: '#ffaa00', text: '#ffffff', surface: '#111111', border: '#333333' };
-    const gizmo = React.createElement(JointRotationGizmo, { joint, isControlOn: true, controlsRef: { current: null }, colors });
+    const gizmo = React.createElement(JointRotationGizmo, { joint, isControlOn: true, colors });
     const view = await renderScene(scene(probe, gizmo));
     const ring = (view.scene.children[0].children[0].instance as THREE.Mesh).material as THREE.Material;
     assert.ok(await framesRequested(view, spy, 2) > 0, 'frames are requested during the fade');

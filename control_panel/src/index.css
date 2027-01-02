@@ -288,10 +288,10 @@ h6 {
 .ant-slider-track,
 .ant-input,
 .ant-input-number,
-.ant-select-selector,
+.ant-select,
 .ant-card,
 .ant-alert,
-.ant-modal-content,
+.ant-modal-container,
 .ant-modal-header,
 .ant-spin-container,
 .ant-layout-header,
@@ -299,7 +299,7 @@ h6 {
 .ant-tag,
 .ant-dropdown-menu,
 .ant-select-dropdown,
-.ant-popover-inner,
+.ant-popover-container,
 .ant-table,
 .ant-table-container,
 .ant-col,
@@ -311,11 +311,11 @@ h6 {
 .tui-container,
 .tui-container-dark,
 .ant-card,
-.ant-modal-content,
+.ant-modal-container,
 .lucy-movable-modal,
 .ant-alert,
 .ant-table,
-.ant-popover-inner,
+.ant-popover-container,
 .ant-dropdown-menu,
 .ant-select-dropdown,
 .tui-toggle,
@@ -325,11 +325,11 @@ h6 {
 .ant-input-outlined,
 .ant-input-number-outlined,
 .ant-picker-outlined,
-.ant-select-outlined .ant-select-selector,
-.ant-input-number-group-addon,
-.ant-input-group-addon,
+.ant-select-outlined,
+.ant-space-addon,
+.ant-input-search > .ant-btn,
 .ant-tag,
-.ant-tooltip-inner,
+.ant-tooltip-container,
 .command-rail,
 .rail-btn,
 .category-strip,
@@ -358,18 +358,18 @@ h6 {
 .ant-input-outlined,
 .ant-input-number-outlined,
 .ant-picker-outlined,
-.ant-select-outlined .ant-select-selector,
-.ant-input-number-group-addon,
-.ant-input-group-addon,
-.ant-tooltip-inner,
-.ant-popover-inner,
+.ant-select-outlined,
+.ant-space-addon,
+.ant-input-search > .ant-btn,
+.ant-tooltip-container,
+.ant-popover-container,
 .ant-dropdown-menu,
 .ant-select-dropdown,
 .chamfer-box,
 .tui-container,
 .tui-container-dark,
 .ant-card,
-.ant-modal-content,
+.ant-modal-container,
 .ant-alert,
 .ant-table,
 .tui-toggle,
@@ -387,7 +387,7 @@ h6 {
 .tui-container::before,
 .tui-container-dark::before,
 .ant-card::before,
-.ant-modal-content::before,
+.ant-modal-container::before,
 .lucy-movable-modal::before,
 .ant-alert::before,
 .ant-table::before,
@@ -762,7 +762,7 @@ h6 {
 .ant-input-outlined,
 .ant-input-number-outlined,
 .ant-picker-outlined,
-.ant-select-outlined .ant-select-selector {
+.ant-select-outlined {
   --chamfer: 5px;
   --frame: var(--color-line-strong);
   --fill: var(--color-main-deep);
@@ -780,7 +780,7 @@ h6 {
 .ant-input-outlined:not(.ant-input-disabled):hover,
 .ant-input-number-outlined:not(.ant-input-number-disabled):hover,
 .ant-picker-outlined:not(.ant-picker-disabled):hover,
-.ant-select-outlined:not(.ant-select-disabled):hover .ant-select-selector {
+.ant-select-outlined:not(.ant-select-disabled):hover {
   --frame: var(--color-secondary-hover);
 }
 
@@ -790,15 +790,15 @@ h6 {
 .ant-input-number-outlined.ant-input-number-focused,
 .ant-input-number-outlined:focus-within,
 .ant-picker-outlined.ant-picker-focused,
-.ant-select-outlined.ant-select-focused .ant-select-selector {
+.ant-select-outlined.ant-select-focused {
   --frame: var(--color-highlight) !important;
 }
 
 .ant-input-outlined.ant-input-disabled,
 .ant-input-number-outlined.ant-input-number-disabled,
 .ant-picker-outlined.ant-picker-disabled,
-.ant-select-outlined.ant-select-disabled .ant-select-selector,
-:is(.ant-input-number-group, .ant-input-group):has(.ant-input-number-disabled, .ant-input-disabled) > :is(.ant-input-number-group-addon, .ant-input-group-addon) {
+.ant-select-outlined.ant-select-disabled,
+.ant-input-number-disabled ~ .ant-space-addon {
   --frame: var(--color-line);
   --fill: var(--color-surface-3);
   color: var(--color-text-muted) !important;
@@ -813,51 +813,49 @@ h6 {
 
 .ant-input-outlined.ant-input-status-error,
 .ant-input-number-outlined.ant-input-number-status-error,
-.ant-select-outlined.ant-select-status-error .ant-select-selector {
+.ant-select-outlined.ant-select-status-error {
   --frame: var(--color-status-error) !important;
 }
 
-.ant-input-number-handler-wrap {
+.ant-input-number-actions {
   background-color: transparent !important;
   border-left: 1px solid var(--color-line) !important;
 }
 
-.ant-input-number-handler {
+.ant-input-number-action {
   border-color: var(--color-line) !important;
   color: var(--color-text-secondary) !important;
 }
 
-.ant-input-number-handler:hover {
+.ant-input-number-action:hover {
   color: var(--color-highlight) !important;
   background-color: var(--color-highlight-soft) !important;
 }
 
-.ant-input-number-group-addon,
-.ant-input-group-addon {
+.ant-space-addon,
+.ant-input-search > .ant-btn {
   --chamfer: 5px;
   --frame: var(--color-line-strong);
   --fill: var(--color-surface-2);
+}
+
+.ant-space-addon {
   color: var(--color-text-secondary) !important;
   font-family: var(--font-mono) !important;
 }
 
-/* The addon already frames the button it holds. */
-.ant-input-group-addon > .ant-btn {
-  --frame: transparent !important;
-}
-
-:is(.ant-input-number-group, .ant-input-group) > :not(:last-child) {
+:is(.ant-space-compact:has(> .ant-space-addon), .ant-input-search) > :not(:last-child) {
   border-right-width: 0 !important;
   border-top-right-radius: 0 !important;
 }
 
-:is(.ant-input-number-group, .ant-input-group) > :not(:first-child) {
+:is(.ant-space-compact:has(> .ant-space-addon), .ant-input-search) > :not(:first-child) {
   border-bottom-left-radius: 0 !important;
 }
 
 .ant-select-dropdown,
 .ant-dropdown-menu,
-.ant-popover-inner {
+.ant-popover-container {
   --chamfer: var(--chamfer-sm);
   --frame: var(--color-line-strong);
   --fill: var(--color-surface-2);
@@ -977,16 +975,19 @@ h6 {
   z-index: 3;
   bottom: calc(100% + 11px);
   left: var(--to);
-  padding: 6px 8px;
-  /* Not `transform`: .ant-tooltip-inner animates it, and the value would trail the cursor. */
+  /* Not `transform`: .ant-tooltip-container animates it, and the value would trail the cursor. */
   translate: max(-50%, -11px - var(--to));
+}
+
+.value-bubble {
+  padding: 6px 8px;
   line-height: 18px;
   white-space: nowrap;
 }
 
 /* A tap leaves the cursor on the slider: nothing would hide the value again. */
 @media (hover: none) {
-  .joint-control-card:not(:has(.ant-slider-handle-dragging)) .slider-hover-value {
+  .joint-control-card:not(:has(.ant-slider-handle-dragging, .joint-slider-moving)) .slider-hover-value {
     display: none;
   }
 }
@@ -1104,7 +1105,7 @@ h6 {
   -webkit-backdrop-filter: blur(3px);
 }
 
-.ant-modal-content {
+.ant-modal-container {
   --chamfer: var(--chamfer-modal);
   --frame: var(--color-line-strong);
   --fill: var(--color-surface-1);
@@ -1155,7 +1156,7 @@ h6 {
   padding: 2px 8px !important;
 }
 
-.ant-tag:not(.ant-tag-has-color):not(:is(.ant-tag-green, .ant-tag-orange, .ant-tag-purple, .ant-tag-blue,
+.ant-tag:not(:is(.ant-tag-green, .ant-tag-orange, .ant-tag-purple, .ant-tag-blue,
   .ant-tag-red, .ant-tag-gold, .ant-tag-cyan, .ant-tag-magenta, .ant-tag-volcano, .ant-tag-lime,
   .ant-tag-geekblue, .ant-tag-success, .ant-tag-error, .ant-tag-warning, .ant-tag-processing)) {
   color: var(--color-text-primary) !important;
@@ -1185,7 +1186,7 @@ h6 {
 }
 
 /* Tooltips & Popovers */
-.ant-tooltip-inner {
+.ant-tooltip-container {
   --chamfer: var(--chamfer-xs);
   --frame: var(--color-line-strong);
   --fill: var(--color-surface-3);
@@ -1223,7 +1224,7 @@ h6 {
   --alert-color: var(--color-highlight);
 }
 
-.ant-alert-message {
+.ant-alert-title {
   color: var(--color-text-primary) !important;
   font-family: var(--font-title) !important;
   font-weight: 700 !important;
@@ -1852,7 +1853,7 @@ h6 {
 .joint-skeleton .ant-tag,
 .joint-skeleton .ant-btn,
 .joint-skeleton .joint-control-card .ant-input-number-outlined,
-.joint-skeleton .joint-control-card .ant-input-number-group-addon {
+.joint-skeleton .joint-control-card .ant-space-addon {
   --frame: transparent;
   --fill: var(--color-surface-3);
   background-color: var(--color-surface-3) !important;

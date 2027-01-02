@@ -82,6 +82,7 @@ pub async fn run<C: Connection>(
         }
     });
     let mut subscribed = false;
+    let mut speaks_lucyd = false;
     loop {
         let message = tokio::select! {
             message = reader.recv() => message,
@@ -95,9 +96,13 @@ pub async fn run<C: Connection>(
                     0,
                     Err(format!("bad request: {error}")),
                 ));
+                if !speaks_lucyd {
+                    break;
+                }
                 continue;
             }
         };
+        speaks_lucyd = true;
         if !policy.allows(&request.command) {
             let _ = outgoing.send(ServerMessage::response(
                 request.id,

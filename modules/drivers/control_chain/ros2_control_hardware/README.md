@@ -2,7 +2,7 @@
 
 ROS 2 Control hardware plugin for Lucy-compatible robots.
 
-**Architecture:** [`modules/backends/hardware/docs/ROS2_CONTROL.md`](../docs/ROS2_CONTROL.md): how ros2_control maps to Lucy (f32 SHM), launches, and pitfalls.
+**Architecture:** [`modules/backends/hardware/docs/ROS2_CONTROL.md`](../../../backends/hardware/docs/ROS2_CONTROL.md): how ros2_control maps to Lucy (f32 SHM), launches, and pitfalls.
 
 ## Contents
 
@@ -37,7 +37,7 @@ Joints without `virtual_pin` are treated as passive/unmapped for actuator output
 Internal command/state interface uses joint-space **radians**. On `write()`, the
 plugin updates POSIX SHM (`ActuatorSharedState` / `JointTable`) with **`f32`
 radians** and bumps `command_seq` for host consumers (`firmwares/host`,
-host↔MCU bridge in [modules/backends/hardware](../)), not ROS topics or micro-ROS.
+host↔MCU bridge in [modules/backends/hardware](../../../backends/hardware/)), not ROS topics or micro-ROS.
 
 - default initialization from calibration / `default`
 - write: URDF clamp → joint→servo mapping → `hw_commands[i]` (rad) + `command_seq`

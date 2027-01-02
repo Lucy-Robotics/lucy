@@ -89,9 +89,10 @@ export function fakeLucyd(backends: string[]) {
             const unit = allUnits().find((entry) => entry.name === name);
             if (unit) Object.assign(unit, { state, job });
             else owner.units.push(instanceUnit(name, state, job));
+            const others = instances.filter((entry) => entry.instance !== instance);
             instances = state === 'inactive' && !job
-                ? instances.filter((entry) => entry.instance !== instance)
-                : [{ instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
+                ? others
+                : [...others, { instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
             for (const socket of sockets) socket.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'state', unit: name, state, job }) });
         }),
         shutDown: () => act(async () => {

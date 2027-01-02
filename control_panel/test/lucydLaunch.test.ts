@@ -7,6 +7,8 @@ import {
     launchSections,
     liveUnitsOf,
     planStart,
+    robotOfInstance,
+    runningRobot,
     startCommand,
     shortName,
     unitsOf,
@@ -81,6 +83,19 @@ test('launchSections puts the robot section first and skips the panel, instances
         ['foxglove.bridge'],
     );
 });
+
+for (const emulatorTags of [['robot', 'simulation', 'no-physics'], ['robot', 'no-physics']]) {
+    for (const backend of ['lucy.mujoco@', 'lucy.hardware@']) {
+        test(`a robot on ${backend} is seen running next to an emulator tagged ${emulatorTags.join(', ')}`, () => {
+            const modules = workspace([robotTemplate('lucy.mujoco@'), instanceOf(backend, 'koch_urdf', 'active')]);
+            const tags: Record<string, string[]> = { 'lucy.emulator@': emulatorTags, 'lucy.simulation@': ['robot', 'simulation'], 'lucy.mujoco@': ['robot', 'simulation'] };
+            for (const entry of modules[0].units) entry.tags = tags[entry.name] ?? entry.tags;
+            assert.deepEqual(launchSections(modules).filter(({ takesRobot }) => takesRobot).map(({ tag }) => tag), ['robot']);
+            assert.equal(runningRobot(modules, [])?.backend.name, backend);
+            assert.equal(robotOfInstance(modules, [], 'koch_urdf')?.backend.name, backend);
+        });
+    }
+}
 
 test('launchRobots lists the installed modules the robot templates take', () => {
     assert.deepEqual(launchRobots(workspace()), ['koch_urdf', 'so_arm101_urdf']);
