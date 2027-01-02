@@ -15,8 +15,9 @@ import { isJointAnglePose } from './poseUnits.ts';
 import { storageService, type SavedAnimation, type SavedPose } from './storage.service.ts';
 
 const BASE_ANIMATION_INTERVAL = 1000;
+export const PLAYING_REASON = 'An animation moves the robot: stop it to use the sliders';
 
-function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
+function useWindow({ isSending, joints, loadPose, publishPose, drivingReasons }: ControlPage) {
     const [isVisible, setIsVisible] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const animationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -41,6 +42,11 @@ function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
         // Playback drives the sliders, which only reach the robot while we publish.
         if (!isSending) {
             message.info(CONTROL_OFF_HINT);
+            return;
+        }
+        const busyReason = drivingReasons.find((reason) => reason !== PLAYING_REASON);
+        if (busyReason) {
+            message.info(busyReason);
             return;
         }
         if (isAnimating) {
@@ -98,6 +104,7 @@ function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
 
     return {
         group: 'pose' as const,
+        drivingReason: isAnimating ? PLAYING_REASON : undefined,
         railItem: isAnimating ? {
             key: 'stop',
             icon: <StopOutlined />,

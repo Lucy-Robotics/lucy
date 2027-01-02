@@ -61,6 +61,9 @@ def read_robot_controls(path: Path) -> RobotControls:
     speed_scale = data.get("speed_scale", 1.0)
     if not speed_scale_valid(speed_scale):
         raise ValueError("speed_scale must be between 0 and 1")
+    drive = data.get("drive")
+    if drive and "speed_scale" in drive:
+        raise ValueError("speed_scale goes beside drive, not in it")
     actions = [_checked_action(action) for action in data["actions"]]
     lowest_mm = data.get("lowest_mm")
     if any("along" in action for action in actions) and not _is_number(lowest_mm):
@@ -70,8 +73,8 @@ def read_robot_controls(path: Path) -> RobotControls:
     return RobotControls(
         actions=actions,
         defaults={"xbox": defaults, "playstation": defaults, "generic": generic},
-        drive=data.get("drive"),
-        speed_scale=speed_scale,
+        drive=drive,
+        speed_scale=float(speed_scale),
         lowest_mm=lowest_mm,
     )
 
