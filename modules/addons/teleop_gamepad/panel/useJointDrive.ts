@@ -9,11 +9,11 @@ import type { ControlPage } from '@panel/features/panelModules.ts';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
+import { drivingSource } from './gamepadSource.ts';
 import { isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
 import { jointTarget, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { useGripFeel } from './useGripFeel.ts';
-import { usePageVisible } from './usePageVisible.ts';
 
 export const TICK_MS = 50;
 const REACH_MS = 2 * TICK_MS;
@@ -34,15 +34,17 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     latest.current = { page, status, paused };
     const robotJoy = useRef<{ joy: JoyState; at: number } | null>(null);
     const feel = useGripFeel();
-    const live = usePageVisible() && page.isSending && !!status?.actions.some(({ joint }) => joint);
+    const live = page.isSending && !!status?.actions.some(({ joint }) => joint);
 
     useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', live, (joy) => {
         robotJoy.current = { joy, at: performance.now() };
     });
 
     const measured = useRef(new Map<string, number>());
+    const onMeasured = useRef<(() => void) | null>(null);
     useTopic<JointState>('/joint_states', 'sensor_msgs/msg/JointState', live, ({ name, position }) => {
         name.forEach((joint, i) => measured.current.set(joint, position[i]));
+        onMeasured.current?.();
     }, { throttleMs: JOINT_STATES_MS });
 
     useEffect(() => {
@@ -50,7 +52,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         measured.current.clear();
         const target = jointTarget();
         const triggers = triggerGoals();
-        let armed = { robot: false, browser: false };
+        let armed = { car: false, browser: false };
         let isFine = false;
         let wasFineHeld = true;
         let last = performance.now();
@@ -72,8 +74,8 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const seconds = Math.min(now - last, REACH_MS) / 1000;
             last = now;
             const onRobot = robotJoy.current && now - robotJoy.current.at < JOY_LOST_MS ? robotJoy.current.joy : null;
-            const joys = { robot: onRobot, browser: readBrowserGamepad()?.joy ?? null };
-            const source = isHeld(joys.robot, controls, 'deadman') || !joys.browser ? 'robot' : 'browser';
+            const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null };
+            const source = drivingSource({ car: !!joys.car, browser: !!joys.browser });
             const joy = joys[source];
             const isFineHeld = !joy || !!isHeld(joy, controls, 'fine');
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
@@ -82,7 +84,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const isStopped = paused || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
             const armedNow = (each: keyof typeof joys) =>
                 !!joys[each] && !isStopped && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
-            armed = { robot: armedNow('robot'), browser: armedNow('browser') };
+            armed = { car: armedNow('car'), browser: armedNow('browser') };
             const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
             setDriving(drives);
             if (!joy || !drives) {
@@ -101,7 +103,11 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             else page.publishPose(pose, REACH_MS);
         };
         const timer = setInterval(tick, TICK_MS);
+        onMeasured.current = () => {
+            if (document.hidden && performance.now() - last >= TICK_MS) tick();
+        };
         return () => {
+            onMeasured.current = null;
             clearInterval(timer);
             feel(0);
             stop(jointsNow());

@@ -14,8 +14,8 @@ export function ArmSpeed({ status }: { status: GamepadStatus }) {
     const speeds = status.actions.map(({ degrees_per_s = 0 }) => Math.abs(degrees_per_s));
     const { slider } = useSpeedSlider(status, Math.max(...speeds), SPEED_STEP);
     return (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '4px 0' }}>
-            <Text strong style={{ flex: '0 0 150px' }}>Speed</Text>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '3px 0' }}>
+            <Text strong style={{ flex: '0 0 136px' }}>Speed</Text>
             <Slider ariaLabelForHandle="Speed" style={{ width: 120, margin: '0 6px' }} min={SPEED_STEP} tooltip={{ open: false }} {...slider} />
             <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>{Math.round(slider.value)} °/s</Text>
         </div>
