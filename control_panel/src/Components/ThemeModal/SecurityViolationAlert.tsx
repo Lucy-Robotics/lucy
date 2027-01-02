@@ -25,7 +25,7 @@ export const SecurityViolationAlert: React.FC<SecurityViolationAlertProps> = ({ 
 
     return (
         <Alert
-            message={alert.title}
+            title={alert.title}
             description={
                 <div>
                     <div style={{ marginBottom: alert.violations && alert.violations.length > 0 ? 8 : 0 }}>
