@@ -114,19 +114,19 @@ const meshCount = (root: THREE.Object3D) => {
         const partNameOf = robotPartNames(robot);
         const onPartHover = (name: string | null) => hovers.push(name);
         const hover = await renderHook(
-            ({ clickable }: { clickable: boolean }) => useRobotHover(canvas, robot, partNameOf, onPartHover, clickable),
-            { clickable: true },
+            ({ partCursor }: { partCursor: 'grab' | 'pointer' | 'auto' }) => useRobotHover(canvas, robot, partNameOf, onPartHover, partCursor),
+            { partCursor: 'pointer' },
         );
         const moveOver = (intersections: { object: THREE.Object3D }[]) =>
             act(async () => hover.result.current.handlePointerMove({ intersections } as never));
 
         await moveOver([{ object: upperArmMesh }]);
         assert.deepEqual(hovers, ['upper_arm'], 'hovering a part reports it');
-        assert.equal(canvas.style.cursor, 'pointer', 'a clickable part shows the click cursor');
+        assert.equal(canvas.style.cursor, 'pointer', 'a part shows the cursor it is given');
 
-        await hover.rerender({ clickable: false });
+        await hover.rerender({ partCursor: 'auto' });
         await moveOver([{ object: upperArmMesh }]);
-        assert.equal(canvas.style.cursor, 'auto', 'parts are not clickable without control');
+        assert.equal(canvas.style.cursor, 'auto', 'parts show no cursor without control');
 
         await act(async () => { canvas.dispatchEvent(new window.Event('pointerdown')); });
         assert.equal(hovers.at(-1), null, 'dragging clears the hover');
@@ -140,6 +140,7 @@ const meshCount = (root: THREE.Object3D) => {
         gizmo.userData.isGizmoHit = true;
         await moveOver([{ object: gizmo }, { object: upperArmMesh }]);
         assert.equal(hover.result.current.gizmoUnderPointer, true, 'a gizmo in front of the part is noticed');
+        assert.equal(canvas.style.cursor, 'grab', 'the ring can be dragged');
 
         await act(async () => { window.dispatchEvent(new window.Event('blur')); });
         assert.equal(hovers.at(-1), null, 'leaving the window clears the hover');
