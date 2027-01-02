@@ -7,15 +7,16 @@ import { useEffect, useRef, useState } from 'react';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { useTopic } from '@panel/hooks/useTopic.ts';
+import { subscribeToJointLoads } from '@panel/Services/ros/handlers/DynamicJointState.handler.ts';
 import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
+import { drivingSource } from './gamepadSource.ts';
 import { gripperArm } from './gripperSpeeds.ts';
 import { gripperVelocity, isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
 import { jointTarget, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { useGripFeel } from './useGripFeel.ts';
-import { usePageVisible } from './usePageVisible.ts';
 import { viewTurn } from './viewTurn.ts';
 
 export const TICK_MS = 50;
@@ -37,7 +38,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     latest.current = { page, status, paused };
     const robotJoy = useRef<{ joy: JoyState; at: number } | null>(null);
     const feel = useGripFeel();
-    const live = usePageVisible() && page.isSending && !!status?.actions.some(({ joint, along }) => joint || along);
+    const live = page.isSending && !!status?.actions.some(({ joint, along }) => joint || along);
     const lowest = status?.lowest_mm;
     const arm = useRef<ReturnType<typeof gripperArm>>(null);
 
@@ -46,9 +47,21 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     });
 
     const measured = useRef(new Map<string, number>());
+    const onMeasured = useRef<(() => void) | null>(null);
     useTopic<JointState>('/joint_states', 'sensor_msgs/msg/JointState', live, ({ name, position }) => {
         name.forEach((joint, i) => measured.current.set(joint, position[i]));
+        onMeasured.current?.();
     }, { throttleMs: JOINT_STATES_MS });
+
+    const loads = useRef<ReadonlyMap<string, number>>(new Map());
+    useEffect(() => {
+        if (!live) return;
+        const unsubscribe = subscribeToJointLoads((byJoint) => { loads.current = byJoint; });
+        return () => {
+            unsubscribe();
+            loads.current = new Map();
+        };
+    }, [live]);
 
     useEffect(() => {
         if (!live || typeof lowest !== 'number') return;
@@ -67,7 +80,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         const target = jointTarget();
         const triggers = triggerGoals();
         const view = viewTurn();
-        let armed = { robot: false, browser: false };
+        let armed = { car: false, browser: false };
         let stepped: string[] = [];
         let previous: JoyState | null = null;
         let isFine = false;
@@ -91,8 +104,8 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const seconds = Math.min(now - last, REACH_MS) / 1000;
             last = now;
             const onRobot = robotJoy.current && now - robotJoy.current.at < JOY_LOST_MS ? robotJoy.current.joy : null;
-            const joys = { robot: onRobot, browser: readBrowserGamepad()?.joy ?? null };
-            const source = isHeld(joys.robot, controls, 'deadman') || !joys.browser ? 'robot' : 'browser';
+            const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null };
+            const source = drivingSource({ car: !!joys.car, browser: !!joys.browser });
             const joy = joys[source];
             const isFineHeld = !joy || !!isHeld(joy, controls, 'fine');
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
@@ -101,7 +114,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const isStopped = paused || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
             const armedNow = (each: keyof typeof joys) =>
                 !!joys[each] && !isStopped && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
-            armed = { robot: armedNow('robot'), browser: armedNow('browser') };
+            armed = { car: armedNow('car'), browser: armedNow('browser') };
             const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
             setDriving(drives);
             const before = previous;
@@ -121,14 +134,18 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             stepped = isStep ? Object.keys(reach) : [];
             const goals = triggerAngles(joy, controls, actions, joints);
             const isFollowing = triggers.follow(goals, joints);
-            feel(isHeld(joys.browser, controls, 'deadman') ? triggers.pressure(actions) : 0);
+            feel(isHeld(joys.browser, controls, 'deadman') ? triggers.pressure(actions, loads.current) : 0);
             if (!moved && !isFollowing) return;
             const pose = { ...moved, ...goals };
             if (isFollowing || Object.keys(speeds).length === 0) settle(pose);
             else page.publishPose(pose, REACH_MS);
         };
         const timer = setInterval(tick, TICK_MS);
+        onMeasured.current = () => {
+            if (document.hidden && performance.now() - last >= TICK_MS) tick();
+        };
         return () => {
+            onMeasured.current = null;
             clearInterval(timer);
             feel(0);
             stop(jointsNow());

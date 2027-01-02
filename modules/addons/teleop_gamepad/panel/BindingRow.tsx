@@ -13,6 +13,7 @@ interface BindingRowProps {
     info: ActionInfo;
     binding: string | null;
     isOn?: boolean;
+    isPressed: boolean;
     capturing: boolean;
     onRebind: () => void;
     onCancel: () => void;
@@ -22,18 +23,18 @@ interface BindingRowProps {
     onAxisChange?: (axis: AxisBinding) => void;
 }
 
-export function BindingRow({ info, binding, isOn, capturing, onRebind, onCancel, onClear, axis, onAxisChange }: BindingRowProps) {
+export function BindingRow({ info, binding, isOn, isPressed, capturing, onRebind, onCancel, onClear, axis, onAxisChange }: BindingRowProps) {
     return (
         <div
             data-action={info.action}
-            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px', padding: '4px 0' }}
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px', padding: '3px 0' }}
         >
-            <div style={{ flex: '0 0 150px' }}>
+            <div style={{ flex: '0 0 136px' }}>
                 <Tooltip title={info.hint} placement="topLeft" trigger={['hover', 'focus']} zIndex={TOOLTIP_Z_INDEX}>
                     <Text strong tabIndex={0} style={{ cursor: 'help' }}>{info.label}</Text>
                 </Tooltip>
             </div>
-            <Tag color={capturing ? 'processing' : isOn ? 'success' : binding ? 'default' : undefined} style={{ minWidth: 110 }}>
+            <Tag color={capturing ? 'processing' : isOn || isPressed ? 'success' : binding ? 'default' : undefined} style={{ minWidth: 110 }}>
                 {capturing ? (info.input === 'axis' ? 'Move an axis...' : 'Press a button...') : binding ? `${binding}${isOn ? ' (on)' : ''}` : 'Unbound'}
             </Tag>
             <Space>

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import Icon from '@ant-design/icons';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
+import { useControlLight } from './dualSenseLight.ts';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
 import { DRIVING_REASON, useJointDrive } from './useJointDrive.ts';
@@ -26,6 +27,7 @@ function useWindow(page: ControlPage) {
     const [open, setOpen] = useState(false);
 
     usePauseDrive(open);
+    useControlLight(page.isSending);
     const { driving, fine } = useJointDrive(page, status, open);
 
     return {
@@ -45,7 +47,7 @@ function useWindow(page: ControlPage) {
                 modalName="GAMEPAD"
                 isVisible={open}
                 onClose={() => setOpen(false)}
-                initialSize={{ w: 960, h: 600 }}
+                initialSize={{ w: 1200, h: 600 }}
                 contentPadding={16}
                 centered
             >
