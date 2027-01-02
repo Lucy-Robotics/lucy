@@ -90,6 +90,10 @@ class SharedTable:
         """Return the counter each cycle of the controller moves, odd while it writes."""
         return int(self._table["command_seq"])
 
+    @property
+    def heartbeat(self) -> int:
+        return int(self._table["heartbeat"])
+
     def read_command(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         seq = self.command_seq
         goals = self._table["commands"].copy()
@@ -121,6 +125,9 @@ class SharedTable:
 
     def close(self) -> None:
         self._table["link_state"] = 0
+        self.detach()
+
+    def detach(self) -> None:
         # The segment cannot close while something still points into it.
         del self._table
         self._view.release()

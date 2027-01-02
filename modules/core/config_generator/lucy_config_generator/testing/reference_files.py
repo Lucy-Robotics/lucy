@@ -12,6 +12,7 @@ from typing import Any
 from typing import Mapping
 import xml.etree.ElementTree as ET
 
+from lucy_config_generator.publish import SOURCE_FILE
 import yaml
 
 UPDATE_ENV = "LUCY_UPDATE_REFERENCES"
@@ -147,6 +148,9 @@ def run_folder_summary(run_dir: Path, tokens: Mapping[Path, str]) -> str:
     urdf = "\n".join(_urdf_lines(run_dir / "robot.urdf"))
     sections = [f"== robot.urdf\n{_neutralised(urdf, patterns)}\n"]
     for path in sorted(run_dir.glob("*.yaml")):
+        if path.name == SOURCE_FILE:
+            sections.append(f"== {path.name}\n")
+            continue
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         dumped = yaml.dump(
             _neutralised(data, patterns),
@@ -158,6 +162,20 @@ def run_folder_summary(run_dir: Path, tokens: Mapping[Path, str]) -> str:
         )
         sections.append(f"== {path.name}\n{dumped}")
     return "".join(sections)
+
+
+def robots_of(repository: Path) -> list[Path]:
+    manifests = repository.glob("modules/robots/*/package.xml")
+    return sorted(manifest.parent for manifest in manifests)
+
+
+def check_every_robot_has_a_reference(
+    references: Path, repository: Path, backend: str
+) -> None:
+    robots = robots_of(repository)
+    assert robots
+    expected = {f"{robot.name}.{backend}.txt" for robot in robots}
+    assert {path.name for path in references.iterdir()} == expected
 
 
 def check_reference(summary: str, reference: Path) -> None:

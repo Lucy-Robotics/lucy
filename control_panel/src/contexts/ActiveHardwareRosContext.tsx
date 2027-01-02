@@ -53,6 +53,7 @@ interface ActiveHardwareRosContextValue {
     /** A simulator runs, not a real robot. */
     simulated: boolean;
     emulated: boolean;
+    described: boolean;
     activeHardwareLoading: boolean;
     activeHardwareError: string | null;
     /** Increments on each successful `config/get` active fetch — editors may gate hydration on this. */
@@ -83,7 +84,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [epoch, setEpoch] = useState(0);
     const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
-    const { jointLimits: urdfJointLimits, startPose, simulated, emulated } = useRobotDescription(isConnected);
+    const { jointLimits: urdfJointLimits, startPose, described, simulated, emulated } = useRobotDescription(isConnected);
 
     const controllerConfigs = useMemo(
         () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits, startPose),
@@ -183,6 +184,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigsFromActive: controllerConfigs,
+            described,
             simulated,
             emulated,
             activeHardwareLoading,
@@ -201,6 +203,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigs,
+            described,
             simulated,
             emulated,
             activeHardwareLoading,

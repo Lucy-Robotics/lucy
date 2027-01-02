@@ -31,6 +31,10 @@ export function rampDrive(state: DriveFractions, keys: ReadonlySet<DriveKey>, dt
     };
 }
 
+export function isShortcut(event: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'altKey'>): boolean {
+    return event.metaKey || event.ctrlKey || event.altKey;
+}
+
 /** Keys typed in a text field are not driving. */
 export function isTyping(target: EventTarget | null): boolean {
     const element = target as HTMLElement | null;

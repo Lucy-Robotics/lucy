@@ -67,6 +67,7 @@ export interface RobotDescription {
   jointLimits: Map<string, UrdfJointLimitRad>;
   startPose: Map<string, number>;
   runningOffsets: Map<string, number>;
+  described: boolean;
   /** False until /robot_description arrives. */
   simulated: boolean;
   emulated: boolean;
@@ -91,6 +92,7 @@ export function useRobotDescription(isConnected: boolean): RobotDescription {
     jointLimits: parseUrdfJointLimits(urdf),
     startPose: parseStartPose(urdf),
     runningOffsets: parseRunningOffsets(urdf),
+    described: urdf !== '',
     simulated: isSimulated(urdf),
     emulated: isMockHardware(urdf),
   }), [urdf]);
