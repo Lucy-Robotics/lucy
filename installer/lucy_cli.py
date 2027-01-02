@@ -103,7 +103,7 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
               file=sys.stderr)
         return 2
     # With packages, a firmware another module needs is compiled only once it is picked itself.
-    if set(wanted) == set(current) and not (uses_packages() and set(new_picks) - set(picks)):
+    if set(wanted) == set(current) and not (uses_packages() and (set(new_picks) - set(picks) or add and is_build_outdated())):
         if set(new_picks) != set(picks):
             module_selection.save(ROOT, new_picks, cat)
         names = add or remove
@@ -122,6 +122,12 @@ def change_modules(add: list[str], remove: list[str], plain: bool = False) -> in
     if rc == 0 and restart_running_lucy():
         print(f"Restarting the running Lucy to {'load' if add else 'drop'} {', '.join(add or remove)}.")
     return rc
+
+
+def is_build_outdated() -> bool:
+    import packages
+
+    return not packages.is_current()
 
 
 def request_switch(modules: list[str]) -> None:

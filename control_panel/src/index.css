@@ -509,6 +509,79 @@ h6 {
   --frame: var(--color-highlight);
 }
 
+.module-group,
+.module-size,
+.module-state.is-refused {
+  color: color-mix(in srgb, var(--color-text-primary) 62%, transparent);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.module-group {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.module-problem {
+  display: block;
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-line;
+}
+
+.module-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  border-top: 1px solid var(--color-line);
+}
+
+.module-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.module-state {
+  font-size: 12px;
+}
+
+.module-state.is-running {
+  color: var(--color-highlight);
+}
+
+.robot-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.robot-choices .is-missing:not([aria-pressed="true"]) {
+  color: color-mix(in srgb, var(--color-text-primary) 62%, transparent) !important;
+}
+
+.robot-choices [aria-pressed="true"] {
+  --frame: var(--color-highlight) !important;
+  --fill: color-mix(in srgb, var(--color-highlight) 14%, var(--color-surface-1)) !important;
+  color: var(--color-highlight);
+}
+
+.install-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: color-mix(in srgb, var(--color-text-primary) 62%, transparent);
+  font-size: 14px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.install-label .module-size {
+  margin-left: auto;
+}
+
 /* ─── Copy ─────────────────────────────────────────────────────────────────── */
 .copyable-command {
   display: flex;

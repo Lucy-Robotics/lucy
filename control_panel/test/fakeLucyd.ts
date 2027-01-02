@@ -39,7 +39,7 @@ export function fakeLucyd(backends: string[]) {
         if (request.cmd === 'instances') return { kind: 'instances', instances };
         if (request.cmd === 'stop') stopFollowers(request.unit);
         if (request.cmd === 'start') return { kind: 'started', unit: startedUnit(request) };
-        if (request.cmd === 'get') return { kind: 'unit', unit: (details[request.unit] ?? { logs: [] }) as UnitDetail };
+        if (request.cmd === 'get') return { kind: 'unit', unit: { summary: { state: 'inactive' }, logs: [], ...details[request.unit] } as unknown as UnitDetail };
         return { kind: 'done' };
     };
 
@@ -80,6 +80,13 @@ export function fakeLucyd(backends: string[]) {
         refuseRobot: (template: string, robot: string) => {
             lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];
         },
+        tag: (template: string, tags: string[]) => {
+            lucy.units.find(({ name }) => name === template)!.tags = tags;
+        },
+        setAvailable: (template: string, isAvailable: boolean) => act(async () => {
+            lucy.units.find(({ name }) => name === template)!.unavailable = isAvailable ? undefined : 'not installed';
+            for (const socket of sockets) socket.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'reloaded' }) });
+        }),
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
             const owner = modules.find(({ id }) => name.startsWith(`${id}.`)) ?? lucy;

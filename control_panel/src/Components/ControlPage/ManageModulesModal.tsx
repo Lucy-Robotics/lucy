@@ -31,7 +31,7 @@ interface ManageModulesModalProps extends ManagedModules {
     onClose: () => void;
 }
 
-export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, createCommand, updater, blockedReason, onClose }: ManageModulesModalProps) {
+export function ManageModulesModal({ kind, modules, descriptions = {}, createCommand, updater, blockedReason, onClose }: ManageModulesModalProps) {
     /** Only the boxes the user touched: the others follow what is installed, which changes while the window is open. */
     const [touched, setTouched] = useState<Record<string, boolean>>({});
     const sizes = useModuleSizes(modules.available);
@@ -72,9 +72,9 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                 </Button>,
             ]}
         >
-            {updater?.running ? <ModuleUpdateProgress change={updater.running} label={label} /> : <Space orientation="vertical" style={{ width: '100%' }} size="middle">
+            {updater?.running ? <ModuleUpdateProgress change={updater.running} label={moduleLabel} /> : <Space orientation="vertical" style={{ width: '100%' }} size="middle">
                 {updater && updater.problem.length > 0 && (
-                    <Text role="alert" style={{ color: UI_ERROR, whiteSpace: 'pre-line' }}>{updater.problem.join('\n')}</Text>
+                    <Text role="alert" className="module-problem" style={{ color: UI_ERROR }}>{updater.problem.join('\n')}</Text>
                 )}
                 <CopyableCommand command={`lucy list ${plural}`} />
                 {modules.supported.length === 0 && <Text style={{ color: UI_TEXT_SUBTLE }}>Lucy did not send its list of supported {plural}.</Text>}
@@ -83,13 +83,13 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                         const box = (
                             <ChamferCheckbox
                                 checked={wanted.has(id)}
-                                disabled={isUpdating || id in locked}
-                                label={label(id)}
+                                disabled={isUpdating}
+                                label={id}
                                 onChange={(checked) => setTouched((current) => ({ ...current, [id]: checked }))}
                             />
                         );
                         const size = sizes[id];
-                        const hint = [descriptions[id], ...(size ? sizeDetails(size, moduleLabel) : []), locked[id]].filter(Boolean);
+                        const hint = [descriptions[id], ...(size ? sizeDetails(size, moduleLabel) : [])].filter(Boolean);
                         return (
                             <Tooltip key={id} zIndex={1200} title={hint.length ? hint.map((line) => <div key={line}>{line}</div>) : null}>
                                 <div style={NAME_THEN_SIZE}>

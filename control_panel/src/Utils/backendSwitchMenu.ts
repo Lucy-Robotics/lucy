@@ -7,6 +7,7 @@ import { createElement } from 'react';
 import type { MenuProps } from 'antd';
 import { AppstoreAddOutlined } from '@ant-design/icons';
 import { robotLabel } from './robotPackages.ts';
+import { InstallLabel } from '../Components/ControlPage/InstallLabel.tsx';
 import { NewLabel } from '../Components/NewDot.tsx';
 
 export const HARDWARE_BACKEND = 'hardware';
@@ -24,7 +25,13 @@ export interface RefusedBackends {
     backends: string[];
 }
 
-export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage?: () => void, refused?: RefusedBackends, newBackends: string[] = [], onSeen?: (backend: string) => void): MenuProps {
+export interface InstallableBackend {
+    backend: string;
+    size: string;
+    onInstall: () => void;
+}
+
+export function backendSwitchMenu(active: string, backends: string[], onSelect: (backend: string) => void, onManage?: () => void, refused?: RefusedBackends, newBackends: string[] = [], onSeen?: (backend: string) => void, installable: InstallableBackend[] = []): MenuProps {
     return {
         selectable: true,
         selectedKeys: [active],
@@ -38,6 +45,7 @@ export function backendSwitchMenu(active: string, backends: string[], onSelect: 
                 label: newBackends.includes(backend) ? createElement(NewLabel, { onSeen: () => onSeen?.(backend) }, backendLabel(backend)) : backendLabel(backend),
                 ...(refused?.backends.includes(backend) ? { disabled: true, title: notRunningOn(refused.robotName, backend) } : {}),
             })),
+            ...installable.map((entry) => ({ key: `install-${entry.backend}`, type: 'group' as const, label: createElement(InstallLabel, entry) })),
             ...(onManage ? [
                 { key: 'backend-divider', type: 'divider' as const },
                 { key: MANAGE_BACKENDS_KEY, label: 'Manage backends…', icon: createElement(AppstoreAddOutlined) },

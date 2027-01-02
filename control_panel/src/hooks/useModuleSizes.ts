@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import type { ModuleSizes } from '../Utils/moduleSizes.ts';
 
-export function useModuleSizes(installed: string[]): ModuleSizes {
+export function useModuleSizes(installed: string[], isUpdating = false): ModuleSizes {
     const [sizes, setSizes] = useState<ModuleSizes>({});
     const change = installed.join();
     useEffect(() => {
@@ -16,6 +16,6 @@ export function useModuleSizes(installed: string[]): ModuleSizes {
             .then(setSizes)
             .catch(() => undefined);
         return () => request.abort();
-    }, [change]);
+    }, [change, isUpdating]);
     return sizes;
 }

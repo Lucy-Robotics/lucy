@@ -17,6 +17,7 @@ FILE = "module_sizes.json"
 EXTRACTION_RATIOS = Path(__file__).with_name("extraction_ratios.json")
 SHOWN = ("backend", "robot", "addon")
 TOOLS = "build"
+LAUNCHES = Path("modules/lucy/module.toml")
 BLOCK_BYTES = 4096
 NAMED_SHARE_BYTES = 1_000_000
 
@@ -74,8 +75,14 @@ class Installation:
                        and m["module_type"] not in module_selection.FOLLOWERS for m in self.catalog["modules"])
         return (offered & set(modules)) | ({TOOLS} if compiles else set())
 
-    def needed(self, modules: list[str], without: str = "") -> set[str]:
-        features = (self.features(modules) | self.always) - {without}
+    def boards_to_compile(self, modules: list[str]) -> list[str]:
+        if not self.from_packages:
+            return []
+        return [m["id"] for m in self.catalog["modules"] if m["id"] in modules and m["packages"]
+                and m["module_type"] in module_selection.FOLLOWERS and m["id"] not in self.built]
+
+    def needed(self, modules: list[str], without: str = "", adding: set[str] = frozenset()) -> set[str]:
+        features = (self.features(modules) | self.always | adding) - {without}
         found, todo = set(), dependencies(self.manifest).union(
             *(dependencies(self.manifest.get("feature", {}).get(name, {})) for name in features))
         while todo:
@@ -96,16 +103,14 @@ class Installation:
                    for path in (place.ROOT / module["path"]).rglob("*") if path.is_file())
 
 
-def size(module: str, installation: Installation) -> dict:
+def size(modules: list[str], others: list[str], picks: list[str], installation: Installation, has_boards: bool = False) -> dict:
     catalog = installation.catalog
-    picks = module_selection.picked(place.ROOT, catalog)
     resolve = module_selection.resolve
-    others = [m for m in resolve([p for p in picks if p != module], catalog) if m != module]
-    together = resolve([*picks, module], catalog)
+    together = resolve([*picks, *modules], catalog)
     kept = installation.needed(others)
-    added = installation.needed(together) - kept
+    added = installation.needed(together, adding={TOOLS} if has_boards else set()) - kept
     alone = added & installation.needed(together, without=TOOLS)
-    shared = (installation.needed(resolve([module], catalog)) & kept) - installation.needed(resolve([], catalog))
+    shared = (installation.needed(resolve(modules, catalog)) & kept) - installation.needed(resolve([], catalog))
     return {"download": sum(installation.packages[name].download for name in alone),
             "disk": installation.disk(alone) + installation.own_files(set(together) - set(others)),
             "tools": installation.disk(added - alone),
@@ -114,10 +119,40 @@ def size(module: str, installation: Installation) -> dict:
                             and installation.disk(installation.needed([m["id"]]) & shared) >= NAMED_SHARE_BYTES]}
 
 
+def size_of_module(module: str, picks: list[str], installation: Installation) -> dict:
+    others = module_selection.resolve([p for p in picks if p != module], installation.catalog)
+    return size([module], [m for m in others if m != module], picks, installation)
+
+
+def files_of_robot(backend: str) -> list[str]:
+    units = tomllib.loads((place.ROOT / LAUNCHES).read_text(encoding="utf-8")).get("units", {})
+    return [file for unit in units.values() if f"{backend}.robot@%i" in unit.get("requires", [])
+            for argument in unit.get("args", []) for file in argument.get("module_files", [])]
+
+
+def on_robots(backend: str, picks: list[str], installation: Installation) -> dict[str, dict | None]:
+    catalog = installation.catalog
+    installed = module_selection.resolve(picks, catalog)
+    files = files_of_robot(backend)
+    found: dict[str, dict | None] = {}
+    for robot in (m for m in catalog["modules"] if m["module_type"] == "robot"):
+        if not all((place.ROOT / robot["path"] / file).is_file() for file in files):
+            found[robot["id"]] = None
+            continue
+        both = [robot["id"], backend]
+        on_this_backend = module_selection.resolve(robot.get("when", {}).get(backend, []), catalog)
+        boards = [m for m in installation.boards_to_compile(on_this_backend) if m not in picks]
+        missing = [m for m in both if m not in installed] + boards
+        found[robot["id"]] = {"missing": missing, **size(both, installed, picks, installation, bool(boards))}
+    return found
+
+
 def sizes(catalog: dict) -> dict[str, dict]:
     installation = Installation(catalog)
-    return {m["id"]: size(m["id"], installation) for m in catalog["modules"]
-            if m["module_type"] in SHOWN and not m.get("user")}
+    picks = module_selection.picked(place.ROOT, catalog)
+    return {m["id"]: {**size_of_module(m["id"], picks, installation),
+                      **({"robots": on_robots(m["id"], picks, installation)} if m["module_type"] == "backend" else {})}
+            for m in catalog["modules"] if m["module_type"] in SHOWN and not m.get("user")}
 
 
 def main() -> None:

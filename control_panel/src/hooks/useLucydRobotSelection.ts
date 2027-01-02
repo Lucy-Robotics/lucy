@@ -8,7 +8,7 @@ import catalog from 'virtual:lucy-catalog';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
 import { printedByFailed } from '../Services/lucyd/failure.ts';
 import { instanceStack } from '../Services/lucyd/instances.ts';
-import { allStopped, launchRobots, launchSections, planStart, refusesRobot, shortName, stillStopping } from '../Services/lucyd/launch.ts';
+import { allStopped, backendModule, launchRobots, launchSections, planStart, refusesRobot, shortName, stillStopping } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
@@ -61,14 +61,13 @@ export interface LucydRobotSelection {
     switchingTo: string | null;
     switchingBackend: string | null;
     switchTimedOut: boolean;
-    selectRobot: (robotPackage: string) => void;
+    selectRobot: (robotPackage: string) => BackendChange | undefined;
+    start: (robot: string, backend: string) => void;
     selectBackend: (backend: string) => void;
     restartRobot: (() => void) | null;
     /** The backends that cannot start the robot of the menu. */
     refusedBackends: string[];
-    /** Waits for the user: the robot picked only starts on another backend. */
-    backendChange: BackendChange | null;
-    answerBackendChange: (isAccepted: boolean) => void;
+    backendTags: Record<string, string[]>;
     failedStart: FailedStart | null;
     dismissFailedStart: () => void;
     dismissSwitch: () => void;
@@ -86,7 +85,6 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const [picked, setPicked] = useState(NOTHING_PICKED);
     const [switchTimedOut, setSwitchTimedOut] = useState<boolean>(false);
     const [failedStart, setFailedStart] = useState<FailedStart | null>(null);
-    const [backendChange, setBackendChange] = useState<BackendChange | null>(null);
 
     const section = useMemo(() => launchSections(modules).find((entry) => entry.takesRobot), [modules]);
     const backends = useMemo(() => section?.units ?? [], [section]);
@@ -271,14 +269,13 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         const other = backend && refusesRobot(backend, robot)
             ? backends.find((entry) => shortName(entry) !== HARDWARE_BACKEND && !refusesRobot(entry, robot))
             : undefined;
-        if (backend && other) setBackendChange({ robot, from: shortName(backend), to: shortName(other) });
-        else startRobot(robot, backend);
+        startRobot(robot, other ?? backend);
+        return backend && other ? { robot, from: shortName(backend), to: shortName(other) } : undefined;
     }, [backend, backends, startRobot]);
 
-    const answerBackendChange = useCallback((isAccepted: boolean) => {
-        setBackendChange(null);
-        if (isAccepted && backendChange) startRobot(backendChange.robot, backends.find((entry) => shortName(entry) === backendChange.to));
-    }, [backendChange, backends, startRobot]);
+    const startOn = useCallback((robot: string, id: string) => {
+        startRobot(robot, backends.find((entry) => backendModule(shortName(entry)) === id));
+    }, [backends, startRobot]);
 
     const selectBackend = useCallback((id: string) => {
         setFailedStart(null);
@@ -300,6 +297,11 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         [backends, robotPackage],
     );
 
+    const backendTags = useMemo(
+        () => Object.fromEntries(backends.map((entry) => [backendModule(shortName(entry)), entry.tags ?? []])),
+        [backends],
+    );
+
     const isServedByLucyd = switching || running !== null || selected !== undefined || !isConnected;
     if (status !== 'connected' || !isListed || backends.length === 0 || !isServedByLucyd) return null;
     return {
@@ -313,10 +315,10 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         switchTimedOut,
         selectRobot,
         selectBackend,
+        start: startOn,
         restartRobot: running && running.instance === selected ? restart : null,
         refusedBackends,
-        backendChange,
-        answerBackendChange,
+        backendTags,
         failedStart,
         dismissFailedStart: () => setFailedStart(null),
         dismissSwitch,

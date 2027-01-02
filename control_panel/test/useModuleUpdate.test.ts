@@ -105,3 +105,29 @@ test('the owner who reloads the page during an update still sees why it failed',
     assert.deepEqual(current.problem, ['lucy add poses failed', 'no internet']);
     await view.unmount();
 });
+
+test('an update can be stopped only while it installs packages, which leaves Lucy as it was', async () => {
+    const sent: Command[] = [];
+    let status = 'run';
+    let state = 'active';
+    const report = () => `progress: ${JSON.stringify({ steps: [{ label: 'Installing packages', status, fraction: 0, count: '', lines: [] }], errors: [] })}`;
+    const request = async (command: Command) => {
+        sent.push(command);
+        return { kind: 'unit', unit: { summary: { state }, logs: [report()] } };
+    };
+    const client = { request, getStatus: () => 'connected' } as unknown as LucydClient;
+    const modules = [{ units: [{ name: 'lucy.change@gazebo', state: 'active' }] }] as unknown as ModuleInfo[];
+    let current!: ModuleUpdate;
+    const view = await render(React.createElement(function Probe() {
+        current = useModuleUpdate(client, modules);
+        return null;
+    }));
+    assert.ok(await waitFor(() => !!current.stop));
+    await act(async () => current.stop!());
+    assert.deepEqual(sent.filter(({ cmd }) => cmd === 'stop'), [{ cmd: 'stop', unit: 'lucy.change@gazebo' }]);
+    status = 'ok';
+    assert.ok(await waitFor(() => current.isUpdating && !current.stop));
+    state = 'inactive';
+    assert.ok(await waitFor(() => !current.isUpdating));
+    await view.unmount();
+});

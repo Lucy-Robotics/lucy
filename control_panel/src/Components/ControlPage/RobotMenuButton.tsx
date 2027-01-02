@@ -16,7 +16,7 @@ interface RobotMenuButtonProps {
     isLoading?: boolean;
     blockedReason: string | null;
     onSelect: (robotPackage: string) => void;
-    onManage: () => void;
+    onManage?: () => void;
     newModules?: string[];
     onSeen?: (robotPackage: string) => void;
 }
