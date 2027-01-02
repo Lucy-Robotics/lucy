@@ -17,3 +17,11 @@ def test_pages_are_joined_and_keep_the_query_of_the_path(monkeypatch):
 def test_items_under_a_key_are_joined(monkeypatch):
     monkeypatch.setattr(github_api, "api", lambda *_: [{"jobs": ["a"]}, {"jobs": ["b"]}])
     assert github_api.pages("actions/runs/1/jobs", "jobs") == ["a", "b"]
+
+
+def test_an_output_cannot_end_early_and_set_another_one(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    github_api.write_outputs({"ask": "one\nEND_OF_ask\nfixed=true"})
+    first, *said, last = output.read_text().splitlines()
+    assert first == f"ask<<{last}" and said == ["one", "END_OF_ask", "fixed=true"]

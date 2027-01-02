@@ -106,7 +106,7 @@ def main() -> None:
     if found and count < MAX_REFUSALS:
         refusals.write_text("x" * (count + 1))
         print("Your change adds comments, and it is not pushed with them. Remove these lines:", *found, sep="\n", file=sys.stderr)
-        print("Put what they say in a name, a test or `reason`. Leave an older comment as it was, or delete it.", file=sys.stderr)
+        print("Put what they say in a name, a test or `details`. Leave an older comment as it was, or delete it.", file=sys.stderr)
         sys.exit(2)
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import uuid
 
 
 def api(path: str, *options: str, payload: dict | None = None) -> dict | list:
@@ -23,3 +24,9 @@ def graphql(query: str, **variables: str | int) -> dict:
     data = json.dumps({"query": query, "variables": variables})
     command = ["gh", "api", "graphql", "--input", "-"]
     return json.loads(subprocess.run(command, check=True, capture_output=True, text=True, input=data).stdout)["data"]
+
+
+def write_outputs(outputs: dict[str, str]) -> None:
+    end = uuid.uuid4().hex
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
+        file.writelines(f"{name}<<{end}\n{value}\n{end}\n" for name, value in outputs.items())

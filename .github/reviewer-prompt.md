@@ -20,4 +20,5 @@ Give every bug you proved, then the other remarks, at most 10 in all. No remark 
 Leave out style, what lint or a type checker finds, praise, summaries, and what a comment or an earlier review already says, unless the answer is `fixed` and the problem is still there.
 
 `path` and `line` are a line the diff adds or changes, numbered as in the new file.
-`text` is at most 3 short sentences: what is wrong, the case that shows it, the cleanest fix and where it goes.
+`title` is what goes wrong, in simple words, clear without the rest: what the user or the robot sees for a `bug`.
+`text` is at most 3 short sentences: the case that shows it, the cleanest fix and where it goes.

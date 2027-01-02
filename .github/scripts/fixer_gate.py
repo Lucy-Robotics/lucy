@@ -10,11 +10,13 @@ import re
 from itertools import takewhile
 
 from fixer_commit import FIXER
-from github_api import api, graphql, pages
+from fixer_message import one_line, out_of_tries
+from github_api import api, graphql, pages, write_outputs
 
 MAX_TRIES = 3
 SUMMARY_JOB = "ci-ok"
 DEV_RUNS = "actions/workflows/ci.yml/runs?branch=dev&event=push&status=completed&per_page=1"
+BOLD = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 NOISE = re.compile(r"<!--.*?-->|<details>.*?</details>|<[^>]+>", re.DOTALL)
 THREADS = """query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
 reviewThreads(last:100){nodes{id isResolved path line originalLine
@@ -35,7 +37,7 @@ def ci_remarks(failed: set[str], failed_on_dev: set[str]) -> list[dict]:
     if failed <= failed_on_dev:
         return []
     text = f"These CI jobs failed: {', '.join(sorted(failed))}. Their logs are in `ci-failure.log`."
-    return [{"kind": "ci", "path": "", "line": 0, "text": text}]
+    return [{"kind": "ci", "path": "", "line": 0, "title": f"CI fails: {', '.join(sorted(failed))}", "text": text}]
 
 
 def coderabbit_remarks(threads: list[dict], review: int) -> list[dict]:
@@ -44,10 +46,12 @@ def coderabbit_remarks(threads: list[dict], review: int) -> list[dict]:
         comment = thread["comments"]["nodes"][0]
         if thread["isResolved"] or (comment["pullRequestReview"] or {}).get("databaseId") != review:
             continue
+        text = NOISE.sub("", comment["body"]).strip()
+        title = BOLD.search(text)
         remarks.append({
             "kind": "bug" if "potential_issue" in comment["body"] else "cleanup",
             "path": thread["path"], "line": thread["line"] or thread["originalLine"] or 0,
-            "text": NOISE.sub("", comment["body"]).strip(), "thread": thread["id"],
+            "title": one_line(title[1] if title else text), "text": text, "thread": thread["id"],
         })
     return remarks
 
@@ -57,8 +61,7 @@ def outcome(remarks: list[dict], tries: int) -> dict[str, str]:
         return {"run": "true", "remarks": json.dumps(remarks)}
     serious = [remark for remark in remarks if remark["kind"] in ("bug", "ci")]
     if serious:
-        said = "; ".join(f"{remark['path']} {remark['text']}".strip().replace("\n", " ") for remark in serious)
-        return {"ask": f"The Fixer stops after {MAX_TRIES} commits in a row, a person should take over. What is left: {said}"}
+        return {"ask": out_of_tries(serious, MAX_TRIES)}
     return {}
 
 
@@ -89,8 +92,7 @@ def main() -> None:
     authors = [commit["commit"]["author"]["name"] for commit in pages(f"pulls/{number}/commits")]
     found = outcome(find_remarks(number), tries_in_a_row(authors))
     print(f"::notice::{found or 'nothing to fix'}")
-    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.writelines(f"{name}={value}\n" for name, value in {**found, "sha": pull["head"]["sha"]}.items())
+    write_outputs({**found, "sha": pull["head"]["sha"]})
 
 
 if __name__ == "__main__":

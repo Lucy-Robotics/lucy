@@ -63,9 +63,10 @@ jobs:
           GH_TOKEN: ""
           SCHEMA: >-
             {"type":"object","additionalProperties":false,"required":["remarks"],"properties":{"remarks":{"type":"array",
-            "items":{"type":"object","additionalProperties":false,"required":["kind","path","line","text"],"properties":{
+            "items":{"type":"object","additionalProperties":false,"required":["kind","path","line","title","text"],"properties":{
             "kind":{"enum":["bug","duplication","architecture","comment"]},
-            "path":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}}}}}}
+            "path":{"type":"string"},"line":{"type":"integer"},"title":{"type":"string","maxLength":90},
+            "text":{"type":"string","maxLength":500}}}}}}
         run: |
           git fetch -q origin "$GITHUB_SHA"
           git show FETCH_HEAD:.github/scripts/run_claude.sh > "$RUNNER_TEMP/run_claude.sh"

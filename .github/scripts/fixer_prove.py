@@ -12,6 +12,9 @@ import os
 import subprocess
 import sys
 
+from fixer_message import for_a_person, report
+from github_api import write_outputs
+
 TIMEOUT = 15 * 60
 # Only a person with a robot can try a change of these.
 MOVES_THE_ROBOT = (
@@ -74,30 +77,26 @@ def prove(fixed: list[dict], checks: list[str], patch: str, changed: set[str]) -
 def settle(remarks: list[dict], result: dict, patch: str) -> list[dict]:
     """Each remark with its final verdict: the one of the agent, unless its fix is not proved."""
     said = {verdict["remark"]: verdict for verdict in result["verdicts"]}
-    silent = {"verdict": "left", "reason": "The Fixer gave no answer.", "tests": [], "command": ""}
+    silent = {
+        "verdict": "left", "headline": "", "happens": "The Fixer gave no answer.", "choices": [], "try": "", "details": "",
+        "tests": [], "command": "",
+    }
     answers = [{**remark, **said.get(number, silent)} for number, remark in enumerate(remarks)]
     fixed = [answer for answer in answers if answer["verdict"] == "fixed"]
     changed = {line.split("\t")[2] for line in git_apply("--numstat", patch).splitlines()} if fixed else set()
     if any(path.startswith(MOVES_THE_ROBOT) and not path.endswith(".md") for path in changed):
         for answer in fixed:
-            answer["verdict"] = "human"
-            answer["reason"] += " The fix changes code that moves the robot, try it on one: it is the artifact `fix` of the run."
+            answer["verdict"] = "try"
     elif fixed:
         try:
             prove(fixed, result["checks"], patch, changed)
         except Unproved as problem:
             for answer in fixed:
                 answer["verdict"] = "left"
-                answer["reason"] += f" Not pushed: {problem}."
-    for answer in answers:
-        if answer["kind"] == "ci" and answer["verdict"] != "fixed":
-            answer["verdict"] = "human"
+                answer["details"] = f"{answer['happens']} {answer['details']}".strip()
+                answer["headline"] = ""
+                answer["happens"] = f"My fix is not pushed: {problem}."
     return answers
-
-
-def line(answer: dict) -> str:
-    where = f" `{answer['path']}:{answer['line']}`" if answer["path"] else ""
-    return f"- **{answer['verdict'].capitalize()}**{where}: {answer['reason']}"
 
 
 def main() -> None:
@@ -106,19 +105,18 @@ def main() -> None:
     patch = sys.argv[1]
     if not os.path.getsize(patch):
         result["verdicts"] = [
-            {**verdict, "verdict": "left"} if verdict["verdict"] == "fixed" else verdict for verdict in result["verdicts"]
+            {**verdict, "verdict": "left", "headline": ""} if verdict["verdict"] == "fixed" else verdict for verdict in result["verdicts"]
         ]
     answers = settle(json.loads(os.environ["REMARKS"]), result, patch)
     outputs = {
         "fixed": json.dumps(any(answer["verdict"] == "fixed" for answer in answers)),
         "subject": result["subject"].splitlines()[0] if result["subject"] else "",
         "answers": json.dumps(answers),
-        "report": "\n".join(map(line, answers)),
-        "ask": "\n".join(line(answer) for answer in answers if answer["verdict"] == "human"),
+        "report": report(answers),
+        "ask": for_a_person(answers),
     }
     print(outputs["report"])
-    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-        output.writelines(f"{name}<<END_OF_{name}\n{value}\nEND_OF_{name}\n" for name, value in outputs.items())
+    write_outputs(outputs)
 
 
 if __name__ == "__main__":

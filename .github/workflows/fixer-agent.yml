@@ -99,9 +99,11 @@ jobs:
           SCHEMA: >-
             {"type":"object","additionalProperties":false,"required":["subject","verdicts","checks"],"properties":{
             "subject":{"type":"string"},"checks":{"type":"array","items":{"type":"string"}},"verdicts":{"type":"array",
-            "items":{"type":"object","additionalProperties":false,"required":["remark","verdict","reason","tests","command"],
-            "properties":{"remark":{"type":"integer"},"verdict":{"enum":["fixed","rejected","left","human"]},
-            "reason":{"type":"string"},"tests":{"type":"array","items":{"type":"string"}},"command":{"type":"string"}}}}}}
+            "items":{"type":"object","additionalProperties":false,"required":["remark","verdict","headline","happens","choices","try",
+            "details","tests","command"],"properties":{"remark":{"type":"integer"},"verdict":{"enum":["fixed","rejected","left","question"]},
+            "headline":{"type":"string","maxLength":90},"happens":{"type":"string","maxLength":220},
+            "choices":{"type":"array","maxItems":3,"items":{"type":"string","maxLength":100}},
+            "try":{"type":"string","maxLength":200},"details":{"type":"string","maxLength":1200},"tests":{"type":"array","items":{"type":"string"}},"command":{"type":"string"}}}}}}
         run: >-
           bash "$RUNNER_TEMP/run_claude.sh" "$SITUATION"$'\n\n'"$(cat "$RUNNER_TEMP/prompt.md")" --settings "$HOOKS" --allowedTools "Read,Edit,Write,Glob,Grep,Bash"
       - name: Keep the change as a patch
@@ -145,5 +147,5 @@ jobs:
           RESULT: ${{ needs.fix.outputs.result }}
         run: |
           git fetch -q origin "$GITHUB_SHA"
-          git show FETCH_HEAD:.github/scripts/fixer_prove.py > "$RUNNER_TEMP/fixer_prove.py"
+          for file in fixer_prove.py fixer_message.py github_api.py; do git show "FETCH_HEAD:.github/scripts/$file" > "$RUNNER_TEMP/$file"; done
           python3 "$RUNNER_TEMP/fixer_prove.py" "$RUNNER_TEMP/fix.patch"
