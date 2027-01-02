@@ -11,6 +11,7 @@ import { CONTROL_OFF_HINT, ReadOnlyHint } from './ReadOnlyHint.tsx';
 import { SliderHoverValue } from './SliderHoverValue.tsx';
 import { useHeldArrow } from '../../hooks/useHeldArrow.ts';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
+import { useIsSentLive } from '../../hooks/useLiveDrag.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
 import { shownAngleText, toShownAngle } from '../../Utils/jointAngleText.ts';
@@ -104,6 +105,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
 }) => {
   const [localValue, setLocalValue] = useState(joint.currentValue);
   const movingValue = useMovingValue(joint.name);
+  const isSentLive = useIsSentLive(joint.name);
   const jointMove = useContext(JointMoveContext);
   const restSnapDistance = useRef(0);
   const [isSliderHeld, setIsSliderHeld] = useState(false);
@@ -261,7 +263,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
                 onChange={(value) => handleSliderChange(toJointValue(value))}
                 onChangeComplete={(value) => handleSliderAfterChange(toJointValue(value))}
                 disabled={disabled}
-                className={movingValue === undefined ? undefined : 'joint-slider-moving'}
+                className={movingValue === undefined ? undefined : isSentLive ? 'joint-slider-live' : 'joint-slider-moving'}
                 style={{ margin: 0 }}
                 tooltip={{ formatter: null }}
               />

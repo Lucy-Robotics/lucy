@@ -20,6 +20,8 @@ import { ExtensionsIcon } from '../Components/ExtensionsIcon.tsx';
 
 import { JointStateHandler } from "../Services/ros/handlers/JointState.handler";
 import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
+import { useLiveDrag } from '../hooks/useLiveDrag';
+import { useLiveJointMove } from '../hooks/useLiveJointMove';
 import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
 import { RosService } from '../Services/ros/ros.service.ts';
 
@@ -205,6 +207,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const [joints, setJoints] = useState<JointControlState[]>([]);
     const [jointMoveStore] = useState(createJointMoveStore);
+    const isLive = useLiveDrag();
     const jointsRef = useRef<JointControlState[]>(joints);
     const actualPositionsRef = useRef<Map<string, number>>(new Map());
     const showDegrees = useShowDegrees();
@@ -407,6 +410,7 @@ export const RobotControlPanel: React.FC = () => {
                 warnControlReleased(handler.blockedReason);
             }
             if (controllerId === handler.clientId) setControlError('');
+            else isSendingRef.current = false;
             setActiveControllerId(controllerId);
             setIsTakingControl(false);
         });
@@ -631,6 +635,10 @@ export const RobotControlPanel: React.FC = () => {
         JointStateHandler.getInstance().publishJointStates(next, durationMs);
     }, [withPose]);
 
+    const sendLiveMove = useCallback((name: string, value: number) => {
+        if (!trippedJointsRef.current.has(name)) publishPose({ [name]: value });
+    }, [publishPose]);
+    useLiveJointMove(jointMoveStore, isSending && isLive, sendLiveMove);
     usePublishTargetPose(jointMoveStore, joints, isSending);
 
     const controlPage = useHeld<ControlPage>({

@@ -23,11 +23,12 @@ import { RobotGhost } from '../Components/RobotGhost';
 import { useGhostRobot } from '../hooks/useGhostRobot';
 import { setGhostVisible, useGhostVisible } from '../hooks/useGhostVisible';
 import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
+import { setLiveDrag, useIsSentLive, useLiveDrag } from '../hooks/useLiveDrag';
 import { useGhostOpacity } from '../hooks/useGhostOpacity';
 import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
 import { LoadingBar } from '../Components/LoadingBar';
 import { useTargetPose } from '../hooks/useTargetPose';
-import { useIsJointMoving } from '../hooks/useJointMove';
+import { useMovingJointName } from '../hooks/useJointMove';
 import { useGizmoJoint } from '../hooks/useGizmoJoint';
 import { ViewCube } from '../Components/ViewCube';
 import { ViewSettingsButton } from '../Components/ViewSettingsButton';
@@ -590,14 +591,17 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const jointAngles = useHeld(useThrottledJointAngles(isConnected), isHeld);
     const themeColors = useThemeColors3D();
     const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
-    const isAiming = useIsJointMoving();
+    const isLive = useLiveDrag();
+    const movingJoint = useMovingJointName();
+    const isSentLive = useIsSentLive(movingJoint);
+    const isAiming = movingJoint !== undefined && !isSentLive;
     const ghost = useGhostRobot(loading ? null : robot, isAiming ? themeColors.ghost : themeColors.accent);
     const ghostOpacity = useGhostOpacity();
     const targetPose = useHeld(useTargetPose(isConnected), isHeld);
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
     const [isDraggingPart, setIsDraggingPart] = useState(false);
-    const showGhost = isDraggingPart || (isHandsOn ? isTeleopGhostVisible : isGhostVisible);
+    const showGhost = isAiming || (isHandsOn ? isTeleopGhostVisible : isGhostVisible);
     const isMobile = !AntGrid.useBreakpoint().md;
 
     const [hasRosControl, setHasRosControl] = useState<boolean>(() => {
@@ -827,7 +831,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         </RobotFKModel>
                     </JointDrag>
                 )}
-                {isGizmoOn && <JointRotationGizmo {...jointDragOptions} joint={gizmoJoint} colors={themeColors} />}
+                {isGizmoOn && <JointRotationGizmo {...jointDragOptions} joint={gizmoJoint} colors={isSentLive ? { ...themeColors, ghost: themeColors.accent } : themeColors} />}
 
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 
@@ -982,6 +986,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     </div>
                 )}
 
+                <SwitchRow
+                    label="SEND"
+                    tooltip="Release: the robot moves when you let go. Live: it follows your drag."
+                    choices={['RELEASE', 'LIVE']}
+                    value={isLive}
+                    onChange={setLiveDrag}
+                />
                 <SwitchRow
                     label="MOVE"
                     tooltip="Grab: drag a part. Gizmo: click a part, then drag its ring."
