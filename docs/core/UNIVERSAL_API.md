@@ -86,6 +86,7 @@ skips to the newest frame instead of queueing old ones. An undeclared topic answ
 ## Control
 
 Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
+The API closes `/robot/stream`, which releases control, when the client answers no ping for 10 s or when the order of the joints changes.
 
 1. The server's first message names the client: `{"client_id": "lucy_api_1"}`, or the name it gave in `?client_id=`. A name is public and proves nothing: control keeps cooperating clients apart, it does not authenticate them.
    A client that also publishes `control = true` topics on `WS /ros` must give the same name on both sockets.
