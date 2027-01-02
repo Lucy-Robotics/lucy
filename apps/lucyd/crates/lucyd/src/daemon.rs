@@ -14,7 +14,7 @@ use crate::session::CommandPolicy;
 use crate::transport::TcpTransport;
 use crate::workspace_lock::WorkspaceLock;
 use crate::ws::WsTransport;
-use crate::{engine, server, signal};
+use crate::{engine, ros_logs, server, signal};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(1);
 /// How long the sessions get to send their last answers once the engine stops.
@@ -29,6 +29,7 @@ pub async fn run(
     refuse_if_running(workspace).await?;
     let registry = Registry::load(workspace).context("cannot load the module manifests")?;
     let _lock = WorkspaceLock::acquire(workspace)?;
+    ros_logs::remove_old(&registry.runtime);
     let listener = TcpListener::bind(listen)
         .await
         .with_context(|| format!("cannot listen on {listen}"))?;
