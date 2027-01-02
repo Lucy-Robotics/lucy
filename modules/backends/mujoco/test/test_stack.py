@@ -113,6 +113,21 @@ def test_a_given_configuration_is_the_one_simulated(run_so_arm101, tmp_path):
     assert source == (tmp_path / "given.yaml").read_bytes()
 
 
+def test_the_simulation_runs_without_the_hardware_module(tmp_path):
+    code = (
+        "import sys; sys.modules['lucy_hardware'] = None; "
+        "from lucy_mujoco.stack import main; sys.exit(main(sys.argv[1:]))"
+    )
+    command = [sys.executable, "-c", code, str(SO_ARM101), str(tmp_path / "run")]
+    env = {
+        **os.environ,
+        "LUCY_CACHE_DIR": str(tmp_path / "cache"),
+        "LUCY_DATA_DIR": str(tmp_path / "data"),
+    }
+    subprocess.run(command, check=True, env=env)
+    assert "LucySystemHardware" in (tmp_path / "run/robot.urdf").read_text("utf-8")
+
+
 def test_a_failure_keeps_the_files_the_simulation_runs_on(
     run_so_arm101, tmp_path, monkeypatch, capsys
 ):

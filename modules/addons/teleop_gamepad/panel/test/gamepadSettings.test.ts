@@ -65,7 +65,7 @@ async function renderPage(t: TestContext) {
         [...view.container.querySelectorAll('button')].find((button) => button.textContent === text)!.click();
     });
     const choose = async (name: string) => {
-        const select = view.container.querySelector<HTMLElement>('.ant-select-selector')!;
+        const select = view.container.querySelector<HTMLElement>('.ant-select')!;
         await act(async () => { select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
         const option = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((item) => item.textContent === name)!;
         await act(async () => option.click());
@@ -174,10 +174,11 @@ test('without a gamepad the window only asks for one', async (t) => {
 
 test('the controller list opens above the window', async (t) => {
     const page = await renderPage(t);
-    const select = page.view.container.querySelector<HTMLElement>('.ant-select-selector')!;
+    const select = page.view.container.querySelector<HTMLElement>('.ant-select')!;
     await act(async () => { select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
-    const zIndex = (element: Element) => Number(getComputedStyle(element).zIndex);
-    assert.ok(zIndex(document.querySelector('.ant-select-dropdown')!) > zIndex(page.view.container.parentElement!));
+    const list = getComputedStyle(document.querySelector('.ant-select-dropdown')!);
+    const settings = getComputedStyle(page.view.container.parentElement!);
+    assert.ok(Number(list.getPropertyValue('--ant-select-z-index-popup')) > Number(settings.zIndex));
     await page.done();
 });
 
