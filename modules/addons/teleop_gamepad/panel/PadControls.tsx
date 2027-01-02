@@ -10,7 +10,7 @@ import type { PointerHandlers } from './useTouches.ts';
 const ACCENT = 'var(--color-highlight-fill, var(--color-highlight))';
 const ON_ACCENT = 'var(--color-text-on-highlight)';
 const CENTERED: CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' };
-const FROM_THE_TOP: CSSProperties = { ...CENTERED, justifyContent: 'flex-start', paddingTop: 10 };
+const LINE_PX = 3;
 const OFF_FILL = { '--fill': 'var(--color-surface-1)' } as CSSProperties;
 const ON_FILL = { '--fill': ACCENT } as CSSProperties;
 
@@ -21,16 +21,22 @@ interface PadControlProps {
 }
 
 const Action = ({ text }: { text: string }) =>
-    text && <span style={{ fontSize: 11, lineHeight: 1.1, textAlign: 'center', padding: '0 4px' }}>{text}</span>;
+    text && <span style={{ fontSize: 'clamp(9px, 7cqmin, 11px)', lineHeight: 1.05, textAlign: 'center', padding: '0 2px' }}>{text}</span>;
+
+const Name = ({ label, action }: { label: string; action: string }) => (
+    <>
+        <span style={{ fontSize: action ? 'clamp(12px, 9cqmin, 16px)' : label.length > 2 ? 16 : 24, lineHeight: 1.1 }}>{label}</span>
+        <Action text={action} />
+    </>
+);
 
 interface PadButtonProps extends PadControlProps {
     label: string;
     on: boolean;
-    fontSize?: number;
     style: CSSProperties;
 }
 
-export function PadButton({ hint, action, handlers, label, on, fontSize = 14, style }: PadButtonProps) {
+export function PadButton({ hint, action, handlers, label, on, style }: PadButtonProps) {
     const { token } = theme.useToken();
     return (
         <div
@@ -41,8 +47,7 @@ export function PadButton({ hint, action, handlers, label, on, fontSize = 14, st
             className="chamfer-box"
             style={{ ...CENTERED, ...(on ? ON_FILL : OFF_FILL), minWidth: 0, color: on ? ON_ACCENT : token.colorText, ...style }}
         >
-            <span style={{ fontSize, lineHeight: 1.1 }}>{label}</span>
-            <Action text={action} />
+            <Name label={label} action={action} />
         </div>
     );
 }
@@ -50,25 +55,33 @@ export function PadButton({ hint, action, handlers, label, on, fontSize = 14, st
 interface PadTriggerProps extends PadControlProps {
     label: string;
     pulled: number;
+    finger: number | null;
     style: CSSProperties;
 }
 
-export function PadTrigger({ hint, action, handlers, label, pulled, style }: PadTriggerProps) {
+export function PadTrigger({ hint, action, handlers, label, pulled, finger, style }: PadTriggerProps) {
     const { token } = theme.useToken();
-    const names = <><span>{label}</span><Action text={action} /></>;
+    const names = <Name label={label} action={action} />;
     const filled = `inset(${(1 - pulled) * 100}% 0 0)`;
     return (
         <div
             {...handlers}
             role="img"
             aria-label={hint}
+            data-pulled={pulled}
             className="chamfer-box"
-            style={{ ...FROM_THE_TOP, ...OFF_FILL, minWidth: 0, color: token.colorText, ...style }}
+            style={{ ...CENTERED, ...OFF_FILL, minWidth: 0, color: token.colorText, ...style }}
         >
             {names}
-            <div style={{ ...FROM_THE_TOP, position: 'absolute', inset: 0, background: ACCENT, color: ON_ACCENT, clipPath: filled }}>
+            <div style={{ ...CENTERED, position: 'absolute', inset: 0, background: ACCENT, color: ON_ACCENT, clipPath: filled }}>
                 {names}
             </div>
+            {finger !== null && (
+                <div
+                    data-finger
+                    style={{ position: 'absolute', inset: `auto 0 calc(${finger * 100}% - ${finger * LINE_PX}px)`, height: LINE_PX, background: token.colorText, pointerEvents: 'none' }}
+                />
+            )}
         </div>
     );
 }
@@ -106,7 +119,7 @@ export function PadStick({ hint, action, handlers, held, x, y }: PadStickProps) 
                     background: held ? ACCENT : token.colorTextTertiary,
                 }}
             />
-            <div style={{ position: 'absolute', inset: 'auto 0 6%', textAlign: 'center', pointerEvents: 'none' }}>
+            <div style={{ position: 'absolute', inset: 'auto 16% 5%', textAlign: 'center', lineHeight: 1.1, pointerEvents: 'none' }}>
                 <Action text={action} />
             </div>
         </div>

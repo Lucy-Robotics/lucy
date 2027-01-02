@@ -13,7 +13,8 @@ import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS, drawnLayout } from './controllers.ts';
 import { DualSensePanel, isDualSenseId, useDualSenseDevice } from './dualsense/index.ts';
 import { chooseSource, drivingSource, useChosenSource, type GamepadSource } from './gamepadSource.ts';
-import { isDriveStatus, JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
+import { JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
+import type { OnScreenControlsProps } from './OnScreenControls.tsx';
 import { OnScreenGamepad } from './OnScreenGamepad.tsx';
 import { useBindingCapture } from './useBindingCapture.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
@@ -47,9 +48,15 @@ const Part = ({ title, width, children }: { title: string; width: string; childr
     </section>
 );
 
-export function GamepadSettings({ status, fine, isSending }: { status: GamepadStatus | null; fine: boolean; isSending: boolean }) {
+interface GamepadSettingsProps {
+    status: GamepadStatus | null;
+    pad: Pick<OnScreenControlsProps, 'joints' | 'isSending' | 'fine'>;
+    onPhone?: () => void;
+}
+
+export function GamepadSettings({ status, pad, onPhone }: GamepadSettingsProps) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
-    const [screenPicked, setScreenPicked] = useState(false);
+    const [onScreen, setOnScreen] = useState(false);
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [layout, setLayout] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
@@ -66,7 +73,6 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
     const seen = useBrowserGamepad();
-    const onScreen = screenPicked && isDriveStatus(status);
     const { supported, device: paired } = useDualSenseDevice();
     const device = onScreen ? null : paired;
     if (!device && marks !== NO_MARKS) setMarks(NO_MARKS);
@@ -114,7 +120,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
         capturing: capture.capturing?.action === info.action,
         onRebind: () => capture.start(info),
         onCancel: capture.cancel,
-        isOn: fine && info.action === 'fine',
+        isOn: pad.fine && info.action === 'fine',
         onClear: info.required ? undefined : () => edit({ ...mapping.controls, [info.action]: null }),
     });
     const vibration = showVibration && <VibrationTest ready={!!seen} />;
@@ -127,7 +133,8 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                     value={onScreen ? 'screen' : source}
                     onChange={(event) => {
                         const picked = event.target.value as GamepadSource | 'screen';
-                        setScreenPicked(picked === 'screen');
+                        if (picked === 'screen' && onPhone) return onPhone();
+                        setOnScreen(picked === 'screen');
                         if (picked !== 'screen') chooseSource(picked);
                     }}
                     options={[
@@ -135,7 +142,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                             value,
                             label: <>{SOURCES[value]}{value === chosen && !onScreen && !joy && <Text type="warning">, {ABSENT[value]}</Text>}</>,
                         })),
-                        ...(isDriveStatus(status) ? [{ value: 'screen', label: 'On-screen gamepad' }] : []),
+                        { value: 'screen', label: 'On-screen gamepad' },
                     ]}
                 />
                 {joy && (
@@ -157,7 +164,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                 )}
             </Space>
             {showDualSense && <DualSensePanel />}
-            {onScreen && <OnScreenGamepad status={status} isSending={isSending} onClose={() => setScreenPicked(false)} />}
+            {onScreen && status && <OnScreenGamepad {...pad} status={status} />}
             {!onScreen && !joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
             {!onScreen && source === 'browser' && seen && !seen.standard && (
                 <Alert type="warning" showIcon message={`${seen.id}: unknown layout, its raw indices are shown and bound.`} />
