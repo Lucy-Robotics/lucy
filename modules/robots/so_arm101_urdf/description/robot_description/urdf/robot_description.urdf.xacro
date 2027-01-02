@@ -282,10 +282,40 @@
       </geometry>
       <material name="3d_printed"/>
     </visual>
-    <collision>
-      <origin xyz="5.55112e-17 -0.000218214 0.000949706" rpy="-3.14159 -5.55112e-17 -9.17912e-24"/>
+    <collision name="palm">
+      <origin xyz="-0.0026 -0.002 -0.0175"/>
       <geometry>
-        <mesh filename="${mesh_dir}/wrist_roll_follower_so101_v1.stl"/>
+        <box size="0.065 0.052 0.037"/>
+      </geometry>
+    </collision>
+    <collision name="finger_root">
+      <origin xyz="-0.024 0 -0.0405"/>
+      <geometry>
+        <box size="0.018 0.024 0.009"/>
+      </geometry>
+    </collision>
+    <collision name="finger_base">
+      <origin xyz="-0.02215 0 -0.05475"/>
+      <geometry>
+        <box size="0.0177 0.02 0.0195"/>
+      </geometry>
+    </collision>
+    <collision name="finger_middle">
+      <origin xyz="-0.0183 0 -0.07425"/>
+      <geometry>
+        <box size="0.0134 0.015 0.0195"/>
+      </geometry>
+    </collision>
+    <collision name="finger_end">
+      <origin xyz="-0.01495 0 -0.089"/>
+      <geometry>
+        <box size="0.0101 0.013 0.01"/>
+      </geometry>
+    </collision>
+    <collision name="fingertip">
+      <origin xyz="-0.01145 0 -0.0992"/>
+      <geometry>
+        <box size="0.0071 0.009 0.0104"/>
       </geometry>
     </collision>
   </link>
@@ -304,10 +334,28 @@
       </geometry>
       <material name="3d_printed"/>
     </visual>
-    <collision>
-      <origin xyz="-5.55112e-17 -1.94746e-17 0.0189" rpy="9.53145e-17 -4.66093e-24 0"/>
+    <collision name="jaw_root">
+      <origin xyz="-0.0005 -0.00615 0.0189"/>
       <geometry>
-        <mesh filename="${mesh_dir}/moving_jaw_so101_v1.stl"/>
+        <box size="0.019 0.0323 0.0478"/>
+      </geometry>
+    </collision>
+    <collision name="jaw_middle">
+      <origin xyz="-0.0014 -0.04205 0.0189"/>
+      <geometry>
+        <box size="0.0138 0.0395 0.016"/>
+      </geometry>
+    </collision>
+    <collision name="jaw_end">
+      <origin xyz="-0.00515 -0.0668 0.0189"/>
+      <geometry>
+        <box size="0.0103 0.01 0.013"/>
+      </geometry>
+    </collision>
+    <collision name="jaw_tip">
+      <origin xyz="-0.00815 -0.0769 0.0189"/>
+      <geometry>
+        <box size="0.0083 0.0102 0.008"/>
       </geometry>
     </collision>
   </link>

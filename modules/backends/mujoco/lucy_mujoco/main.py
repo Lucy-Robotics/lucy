@@ -14,6 +14,7 @@ import sys
 import threading
 
 from lucy_mujoco.bridge import run
+from lucy_mujoco.object_markers import object_publisher
 from lucy_mujoco.simulation import Simulation
 
 
@@ -56,11 +57,18 @@ def simulate(urdf: str, headless: bool) -> None:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop.set())
     simulation = Simulation(Path(urdf).read_text(encoding="utf-8"))
+    show_objects = object_publisher(simulation)
     if headless:
-        run(simulation, stop, on_tick=lambda: None)
+        run(simulation, stop, on_tick=show_objects)
         return
 
     # Imported here: it loads OpenGL, which a machine without a display may lack.
     from lucy_mujoco.window import Window
 
-    run(simulation, stop, on_tick=Window(simulation).refresh)
+    window = Window(simulation)
+
+    def refresh() -> None:
+        window.refresh()
+        show_objects()
+
+    run(simulation, stop, on_tick=refresh)

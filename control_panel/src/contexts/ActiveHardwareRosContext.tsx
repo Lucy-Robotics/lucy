@@ -84,11 +84,11 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [epoch, setEpoch] = useState(0);
     const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
-    const { jointLimits: urdfJointLimits, described, simulated, emulated } = useRobotDescription(isConnected);
+    const { jointLimits: urdfJointLimits, startPose, described, simulated, emulated } = useRobotDescription(isConnected);
 
     const controllerConfigs = useMemo(
-        () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits),
-        [controllerConfigsFromActive, urdfJointLimits],
+        () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits, startPose),
+        [controllerConfigsFromActive, urdfJointLimits, startPose],
     );
 
     const recordServerRobotPackage = useCallback((robotPackage: string) => {

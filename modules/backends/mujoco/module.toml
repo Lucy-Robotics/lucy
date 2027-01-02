@@ -6,6 +6,11 @@ requires = ["core", "control_chain"]
 [pixi.dependencies]
 mujoco-python = ">=3.17,<4"
 
+[[api.topic]]
+name = "/lucy/scene_objects"
+type = "visualization_msgs/msg/MarkerArray"
+access = "subscribe"
+
 [e2e]
 platforms = ["linux", "macos"]
 

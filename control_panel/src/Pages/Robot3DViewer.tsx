@@ -20,6 +20,7 @@ import { JointEffortDebug } from '../Components/JointEffortDebug';
 import { overheatMock } from '../Services/overheatMock';
 import { JointReadingsLine } from '../Components/JointReadingsLine';
 import { RobotGhost } from '../Components/RobotGhost';
+import { SceneObjects } from '../Components/SceneObjects';
 import { useGhostRobot } from '../hooks/useGhostRobot';
 import { setGhostVisible, useGhostVisible } from '../hooks/useGhostVisible';
 import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
@@ -824,6 +825,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     </JointDrag>
                 )}
                 {isGizmoOn && <JointRotationGizmo {...jointDragOptions} joint={gizmoJoint} colors={themeColors} />}
+
+                {robot && <SceneObjects />}
 
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 

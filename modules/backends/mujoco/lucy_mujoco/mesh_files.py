@@ -30,6 +30,11 @@ def read_mesh(path: Path) -> dict[str, Any]:
     }
 
 
+def read_triangles(path: Path) -> np.ndarray:
+    points, faces = _read_with_mujoco(path)
+    return points[faces]
+
+
 def _read_with_mujoco(path: Path) -> tuple[np.ndarray, np.ndarray]:
     spec = mujoco.MjSpec()
     # A shell may be flat.

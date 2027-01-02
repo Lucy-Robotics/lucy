@@ -20,14 +20,14 @@ export function isSimulated(urdfXml: string): boolean {
 
 const UNBOUNDED_JOINT_RANGE_RAD: UrdfJointLimitRad = { lowerRad: -Math.PI, upperRad: Math.PI };
 
-function jointSpaceLimit(lim: JointLimitRad | undefined, urdf: UrdfJointLimitRad | undefined): JointLimitRad {
+function jointSpaceLimit(lim: JointLimitRad | undefined, urdf: UrdfJointLimitRad | undefined, start: number | undefined): JointLimitRad {
     let range = urdf ?? UNBOUNDED_JOINT_RANGE_RAD;
     if (!urdf && lim) {
         const a = servoRadToJointRad(lim.minRad, lim.mapping);
         const b = servoRadToJointRad(lim.maxRad, lim.mapping);
         range = { lowerRad: Math.min(a, b), upperRad: Math.max(a, b) };
     }
-    const rest = lim ? servoRadToJointRad(lim.defaultRad, lim.mapping) : 0;
+    const rest = start ?? (lim ? servoRadToJointRad(lim.defaultRad, lim.mapping) : 0);
     return {
         minRad: range.lowerRad,
         maxRad: range.upperRad,
@@ -39,10 +39,11 @@ function jointSpaceLimit(lim: JointLimitRad | undefined, urdf: UrdfJointLimitRad
 export function toJointSpace(
     configs: ControllerJointConfig[],
     urdfLimits: Map<string, UrdfJointLimitRad>,
+    startPose: Map<string, number> = new Map(),
 ): ControllerJointConfig[] {
     return configs.map((c) => {
         const jointLimits = Object.fromEntries(
-            c.joints.map((name) => [name, jointSpaceLimit(c.jointLimits?.[name], urdfLimits.get(name))]),
+            c.joints.map((name) => [name, jointSpaceLimit(c.jointLimits?.[name], urdfLimits.get(name), startPose.get(name))]),
         );
         return { ...c, jointLimits };
     });

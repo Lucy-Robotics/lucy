@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { isMockHardware, isSimulated, toJointSpace } from '../src/Utils/jointSpace.ts';
+import { parseStartPose } from '../src/hooks/useUrdfJointLimits.ts';
 import { servoRadToJointRad } from '../src/Utils/actuatorJointMapping.ts';
 
 globalThis.DOMParser = new JSDOM().window.DOMParser;
@@ -61,6 +62,13 @@ close(joint.jointLimits!.bare.maxRad, Math.PI);
 close(joint.jointLimits!.bare.defaultRad, 0);
 const [fresh] = toJointSpace([{ topic: '/t', joints: ['uncalibrated'], defaultCategory: 'C' }], urdf);
 close(fresh.jointLimits!.uncalibrated.maxRad, 2.07);
+
+const poseOf = (flag: string) => parseStartPose(`<robot><lucy_capabilities ${flag}/><lucy_start_pose uncalibrated="0.3"/></robot>`);
+const [started] = toJointSpace([{ topic: '/t', joints: ['uncalibrated', 'bare'], defaultCategory: 'C' }], urdf, poseOf('simulated="true"'));
+close(started.jointLimits!.uncalibrated.defaultRad, 0.3);
+close(started.jointLimits!.bare.defaultRad, 0);
+assert.equal(poseOf('').size, 0, 'the real arm keeps its own rest pose');
+assert.equal(parseStartPose('').size, 0);
 
 assert.ok(isMockHardware('<hardware>\n        <plugin>lucy_emulator_control/EmulatorSystem</plugin>\n    </hardware>'));
 assert.ok(!isMockHardware('<hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>'

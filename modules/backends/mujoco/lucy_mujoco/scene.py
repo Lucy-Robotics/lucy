@@ -10,6 +10,8 @@ import math
 import xml.etree.ElementTree as ET
 
 from lucy_config_generator.actuators import actuator_spec
+from lucy_mujoco.objects import add_objects
+from lucy_mujoco.objects import COLLISION_GROUP
 from lucy_mujoco.robot_gaps import fill_gaps
 from lucy_mujoco.servo_group import ServoGroup
 import mujoco
@@ -26,8 +28,6 @@ LEAST_INERTIA_KG_M2 = 1e-9
 # MuJoCo's softer default lets a joint held by friction slide slowly under its load:
 # https://mujoco.readthedocs.io/en/stable/modeling.html#friction
 FRICTION_IMPEDANCE = 0.9999
-# The viewer of MuJoCo hides this group until its key, 3, is pressed.
-COLLISION_GROUP = 3
 # A joint turns by the gain of its servo's angle: the power of that gain which divides each
 # figure of the servo to give the one of the joint.
 DYNAMICS_GAIN_POWERS = {
@@ -39,6 +39,8 @@ DYNAMICS_GAIN_POWERS = {
     "armature": 2,
     "stiffness": 2,
     "velocity_gain": 2,
+    "measured_stiffness": 2,
+    "measured_velocity_gain": 2,
 }
 
 
@@ -66,11 +68,13 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     _apply_self_collide(spec, urdf_xml)
     _ignore_contacts_at_default_pose(spec, groups)
     _add_floor_and_light(spec)
+    add_objects(spec, urdf_xml)
+    gripper_joints = _gripper_joints(spec, urdf_xml)
     for group in groups:
         for name, actuator_model, gain in zip(
             group.joints, group.actuator_models, group.gain
         ):
-            _add_servo(spec, name, actuator_model, gain)
+            _add_servo(spec, name, actuator_model, gain, name in gripper_joints)
     return spec.compile()
 
 
@@ -147,6 +151,15 @@ def _add_floor_and_light(spec: mujoco.MjSpec) -> None:
     spec.worldbody.add_light(pos=[0, 0, 3], dir=[0, 0, -1])
 
 
+def _gripper_joints(spec: mujoco.MjSpec, urdf_xml: str) -> set[str]:
+    return {
+        joint.name
+        for tcp in ET.fromstring(urdf_xml).iterfind("lucy_tcp")
+        for part in spec.body(tcp.attrib["link"]).parent.bodies
+        for joint in part.joints
+    }
+
+
 def stall_and_no_load_amps(actuator_model: str | None) -> tuple[float, float]:
     """Return NaN when no installed driver gives the figures of the servo."""
     figures = actuator_spec(actuator_model) if actuator_model else {}
@@ -181,7 +194,11 @@ def released_dynamics(
 
 
 def _add_servo(
-    spec: mujoco.MjSpec, name: str, actuator_model: str | None, gain: float
+    spec: mujoco.MjSpec,
+    name: str,
+    actuator_model: str | None,
+    gain: float,
+    is_gripper: bool,
 ) -> None:
     joint = spec.joint(name)
     figures = actuator_spec(actuator_model) if actuator_model else {}
@@ -212,7 +229,11 @@ def _add_servo(
         joint.frictionloss = dynamics["friction"]
         joint.solimp_friction[:2] = FRICTION_IMPEDANCE
         joint.armature = dynamics["armature"]
-        servo.set_to_position(kp=dynamics["stiffness"], kv=dynamics["velocity_gain"])
+        is_measured = is_gripper and "measured_stiffness" in dynamics
+        source = "measured_" if is_measured else ""
+        servo.set_to_position(
+            kp=dynamics[f"{source}stiffness"], kv=dynamics[f"{source}velocity_gain"]
+        )
     else:
         joint.armature = ARMATURE_KG_M2
         servo.set_to_position(kp=max_torque / FULL_TORQUE_ERROR_RAD, dampratio=1)

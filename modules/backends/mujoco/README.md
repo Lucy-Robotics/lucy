@@ -23,6 +23,15 @@ as in Gazebo.
 The driver of the servo describes that model: without it, the simulation warns and uses the URDF
 limits too.
 
+A robot can declare boxes to grab with `lucy_object`, as the SO-ARM101 does with a cube. They show in
+the window of MuJoCo and in the 3D view of the panel. With `lucy_start_pose`, its joints start at the
+angles it gives, such as around the cube, each kept within the limits of its joint.
+**Reset**, in the panel, sends the joints back there and puts the boxes back in place. An arm that a
+box blocks on the way jumps there. Only that exact pose does it: an arm driven close to it leaves the
+boxes where they are.
+
+In the window, the key 3 shows the shapes that collide.
+
 A robot needs nothing written for MuJoCo. At each start, the log of `mujoco.sim@` names what it lacks:
 meshes, collision shapes, masses or motors.
 

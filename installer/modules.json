@@ -321,7 +321,16 @@
           "macos"
         ]
       },
-      "api": {},
+      "api": {
+        "topic": [
+          {
+            "control": false,
+            "name": "/lucy/scene_objects",
+            "type": "visualization_msgs/msg/MarkerArray",
+            "access": "subscribe"
+          }
+        ]
+      },
       "path": "modules/backends/mujoco"
     },
     {
