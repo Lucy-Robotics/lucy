@@ -24,6 +24,7 @@ export function useHardwareConfiguration() {
         activeHardwareDoc,
         activeHardwareConfigName,
         activeHardwareFetchEpoch,
+        actuatorModelChoices,
         refetchActiveHardware,
         serverRobotPackage,
         recordServerRobotPackage,
@@ -70,6 +71,7 @@ export function useHardwareConfiguration() {
         activeHardwareDoc,
         activeHardwareConfigName,
         activeHardwareFetchEpoch,
+        actuatorModelChoices,
         refetchActiveHardware,
     });
 
@@ -254,7 +256,7 @@ export function useHardwareConfiguration() {
 
         // Hardware-mode safety: confirm inside this modal (not Ant Modal.confirm,
         // which stacks under the activate overlay and looks like a no-op).
-        if (!simulationOnly) {
+        if (!simulationOnly && !activateModalBuildOnly) {
             setRunPreparing(true);
             try {
                 const newlyEnabled = await detectNewlyEnabledActuators(name);
@@ -269,6 +271,7 @@ export function useHardwareConfiguration() {
 
         await startWorkflowWithCurrentModalOptions();
     }, [
+        activateModalBuildOnly,
         activateModalSimulationOnly,
         detectNewlyEnabledActuators,
         editor.loadConfigName,

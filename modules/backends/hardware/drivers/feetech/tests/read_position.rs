@@ -230,6 +230,28 @@ fn effort_scales_with_gear_ratio() {
 }
 
 #[test]
+fn effort_of_a_7v4_servo_uses_its_own_stall_values() {
+    static FITTED: FeetechBusConfig<1> = FeetechBusConfig {
+        servos: [FeetechServoConfig {
+            torque: 1.91,
+            stall_current: 2.5,
+            no_load_current: 0.15,
+            ..servo(1)
+        }],
+    };
+    let mut bus = MockBus {
+        rx: [status(1, 200), status(1, 0)].concat().into(),
+    };
+    let mut state = [State::default(); 1];
+    assert!(
+        FeetechBusDriver::<MockBus, 1>::new(&FITTED)
+            .read_effort(&mut bus, &mut state)
+            .is_ok()
+    );
+    assert!((state[0].effort - 1.15 * 1.91 / 2.5).abs() < EPS);
+}
+
+#[test]
 fn current_is_signed_and_not_offset_by_no_load() {
     let rx = effort_replies(
         [status(1, 20), status(2, 200), status(3, 0x8000 | 200)].concat(),

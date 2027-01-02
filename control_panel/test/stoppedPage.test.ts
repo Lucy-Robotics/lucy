@@ -87,16 +87,16 @@ test('Stop Lucy shows the stopped page from any page, until Lucy runs again', as
     globals.WebSocket = previous;
 });
 
-test('Stop Lucy with a lucyd that stays up brings the robot menu back', async () => {
+test('Stop Lucy shows the stopped page once lucyd is gone', async () => {
     const lucyd = fakeLucyd(['emulator']);
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
     const rig = await renderApp('/');
     assert.ok(await waitFor(() => rig.find('[aria-label^="Robot: "]')?.textContent === 'InMoov'));
     await pressStop(rig);
+    assert.equal(lucyd.isAskedToShutDown(), true);
+    lucyd.restore(); // lucyd does not come back
     await rig.ros.setConnection('disconnected');
-    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
-    assert.ok(await waitFor(() => rig.find('[aria-label^="Robot: "]')?.textContent === 'Choose a robot'));
-    assert.equal(rig.isStopped(), false);
+    await lucyd.shutDown();
+    assert.ok(rig.isStopped());
     await rig.close();
-    lucyd.restore();
 });

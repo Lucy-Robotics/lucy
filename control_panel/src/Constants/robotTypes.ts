@@ -44,7 +44,6 @@ export interface JointControlState {
   maxValue: number;
   type: Joint['type'];
   category: string | undefined;
-  inverted?: boolean;
   restValue?: number;
   /**
    * Legacy: when true, JointControl treats numeric fields as actuator degrees.
@@ -58,6 +57,5 @@ export interface JointConfiguration {
   category?: string;
   minValue?: number;
   maxValue?: number;
-  inverted?: boolean;
   restValue?: number;
 }

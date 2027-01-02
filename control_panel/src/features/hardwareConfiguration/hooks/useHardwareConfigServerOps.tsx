@@ -7,6 +7,7 @@ import type { MessageInstance } from 'antd/es/message/interface';
 import { useCallback, useState } from 'react';
 import type { ActiveHardwareFetchResult } from '../../../contexts/ActiveHardwareRosContext.tsx';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
+import { type ActuatorModelChoices, withFittedActuators } from '../../../Utils/actuatorModelChoices.ts';
 import { mapStructuredValidationErrors } from '../../../Utils/hardwareConfigServerErrors.ts';
 import { parseHardwareConfigYaml, stringifyHardwareConfigYaml } from '../../../Utils/hardwareConfigYaml.ts';
 
@@ -32,6 +33,7 @@ export interface HardwareConfigServerOpsParams {
     refetchActiveHardware: () => Promise<ActiveHardwareFetchResult>;
     recordServerRobotPackage: (robotPackage: string) => void;
     recordServerFlashedMeta: (flashedConfigName: string, flashedAtIso: string) => void;
+    actuatorModelChoices: ActuatorModelChoices;
 }
 
 /**
@@ -59,6 +61,7 @@ export function useHardwareConfigServerOps({
     refetchActiveHardware,
     recordServerRobotPackage,
     recordServerFlashedMeta,
+    actuatorModelChoices,
 }: HardwareConfigServerOpsParams) {
     const [deleting, setDeleting] = useState(false);
 
@@ -190,7 +193,7 @@ export function useHardwareConfigServerOps({
             setSaving(true);
             clearServerValidation();
             try {
-                const yamlText = stringifyHardwareConfigYaml(yamlDoc);
+                const yamlText = stringifyHardwareConfigYaml(withFittedActuators(yamlDoc, actuatorModelChoices));
                 const res = await HardwareConfigHandler.saveConfig(n, yamlText, false);
                 setUrdfWarnings(res.urdf_warnings ?? []);
                 if (!res.success) {
@@ -219,6 +222,7 @@ export function useHardwareConfigServerOps({
         },
         [
             yamlDoc,
+            actuatorModelChoices,
             messageApi,
             clearServerValidation,
             setSaving,

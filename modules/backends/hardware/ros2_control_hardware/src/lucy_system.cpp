@@ -75,7 +75,7 @@ hardware_interface::CallbackReturn LucySystemHardware::on_init(
   hw_efforts_.resize(info_.joints.size(), 0);
   hw_currents_.resize(info_.joints.size(), 0);
   hw_loads_.resize(info_.joints.size(), 0);
-  hw_voltages_.resize(info_.joints.size(), 0);
+  hw_voltages_.resize(info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
   hw_link_lost_.resize(info_.joints.size(), 1.0);
   // torque_enable is claimed by a forward_command_controller. Stay off until it writes.
   hw_torque_enabled_.resize(info_.joints.size(), 0.0);
@@ -231,6 +231,7 @@ void LucySystemHardware::drop_torque_and_release_shm()
     }
   }
   std::fill(hw_torque_enabled_.begin(), hw_torque_enabled_.end(), 0.0);
+  std::fill(hw_link_lost_.begin(), hw_link_lost_.end(), 1.0);
   shared_memory_channel_.reset();
 }
 
@@ -242,28 +243,36 @@ hardware_interface::CallbackReturn LucySystemHardware::on_error(
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
-hardware_interface::CallbackReturn LucySystemHardware::on_configure(
-  const rclcpp_lifecycle::State & /*previous_state*/)
+bool LucySystemHardware::create_shm()
 {
   const std::string shm_name = lucy_shm_name(node_name_);
   RCLCPP_INFO(get_logger(), "Initializing shm %s", shm_name.c_str());
   shared_memory_channel_ = SharedMemoryChannel::create(shm_name, info_.joints.size());
   if (!shared_memory_channel_.has_value()) {
     RCLCPP_FATAL(get_logger(), "Failed to create shared memory channel");
-    return hardware_interface::CallbackReturn::ERROR;
+    return false;
   }
   RCLCPP_INFO(get_logger(), "SHM initialized");
 
   // create() zeroed the header: the firmware gets a full timeout to start beating.
   link_monitor_ = LinkMonitor(LinkMonitor::Clock::now());
   last_link_warning_ = {};
+  return true;
+}
 
-  return hardware_interface::CallbackReturn::SUCCESS;
+hardware_interface::CallbackReturn LucySystemHardware::on_configure(
+  const rclcpp_lifecycle::State & /*previous_state*/)
+{
+  return create_shm() ? hardware_interface::CallbackReturn::SUCCESS :
+         hardware_interface::CallbackReturn::ERROR;
 }
 
 hardware_interface::CallbackReturn LucySystemHardware::on_activate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
+  if (!shared_memory_channel_.has_value() && !create_shm()) {
+    return hardware_interface::CallbackReturn::ERROR;
+  }
   timer_resolution_.emplace();
   if (!timer_resolution_->granted()) {
     RCLCPP_WARN(get_logger(), "1 ms timer resolution refused: the control loop keeps the OS tick");
@@ -326,10 +335,7 @@ hardware_interface::return_type LucySystemHardware::read(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
   if (!shared_memory_channel_.has_value()) {
-    RCLCPP_WARN_THROTTLE(
-      get_logger(), *get_clock(), 1000, "Shared memory channel is not available."
-    );
-    return hardware_interface::return_type::ERROR;
+    return hardware_interface::return_type::OK;
   }
 
   // A lost link is not an ERROR: on_error would release the shm, and the firmware

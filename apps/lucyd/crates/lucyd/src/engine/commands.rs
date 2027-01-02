@@ -217,11 +217,15 @@ impl Engine {
         let timestamping = serde_json::json!({
             "enabled": { "router": true, "peer": true, "client": true }
         });
+        // Off in rmw_zenoh's default config too: on a busy computer zenoh gives up on a buffer it
+        // shares, so a latched message such as /robot_description is lost for each new subscriber.
+        let transport = serde_json::json!({ "shared_memory": { "enabled": false } });
         let router = serde_json::json!({
             "mode": "router",
             "listen": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
             "scouting": { "multicast": { "enabled": false } },
-            "timestamping": timestamping
+            "timestamping": timestamping,
+            "transport": transport
         });
         // Same as rmw_zenoh's default: listening on every interface makes the nodes try each
         // other's LAN and virtual addresses, which stalls discovery for 10 s on Windows.
@@ -230,7 +234,8 @@ impl Engine {
             "connect": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
             "listen": { "endpoints": ["tcp/127.0.0.1:0"] },
             "scouting": { "multicast": { "enabled": false } },
-            "timestamping": timestamping
+            "timestamping": timestamping,
+            "transport": transport
         });
         let write = |name: &str, config: &serde_json::Value| {
             std::fs::write(dir.join(name), config.to_string())

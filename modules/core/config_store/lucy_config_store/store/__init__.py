@@ -8,6 +8,7 @@ from pathlib import Path
 from .active_meta import ConfigStoreActiveMetaMixin
 from .bindings import ConfigStoreBindingsMixin
 from .journal import ConfigStoreJournalMixin
+from .model_choices import ConfigStoreModelChoicesMixin
 from .paths import ConfigStorePathsMixin
 from .presets import ConfigStorePresetsMixin
 
@@ -20,6 +21,7 @@ class ConfigStore(
     ConfigStoreActiveMetaMixin,
     ConfigStoreBindingsMixin,
     ConfigStoreJournalMixin,
+    ConfigStoreModelChoicesMixin,
     ConfigStorePresetsMixin,
 ):
     config_dir: Path

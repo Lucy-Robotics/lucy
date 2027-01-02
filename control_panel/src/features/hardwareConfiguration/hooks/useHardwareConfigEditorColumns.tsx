@@ -10,6 +10,7 @@ import {
     GENERAL_VALIDATION_KEY,
     UNPARSED_VALIDATION_KEY,
 } from '../../../Utils/hardwareConfigServerErrors.ts';
+import type { ActuatorModelChoices } from '../../../Utils/actuatorModelChoices.ts';
 import { hardwareOutlineBorders } from '../model/outline.ts';
 import { buildActuatorColumns } from '../tables/actuatorColumns.tsx';
 import { buildBoardColumns } from '../tables/boardColumns.tsx';
@@ -23,6 +24,8 @@ export interface HardwareConfigEditorColumnsParams {
     actuatorIdOnFocusRef: RefObject<Record<number, string>>;
     deleteActuatorAt: (index: number) => void;
     deletePressureSensorAt: (index: number) => void;
+    modelChoices: ActuatorModelChoices;
+    onFitActuators: (actuatorIds: string[], model: string) => void;
 }
 
 export function useHardwareConfigEditorColumns({
@@ -33,6 +36,8 @@ export function useHardwareConfigEditorColumns({
     actuatorIdOnFocusRef,
     deleteActuatorAt,
     deletePressureSensorAt,
+    modelChoices,
+    onFitActuators,
 }: HardwareConfigEditorColumnsParams) {
     const outlineBorders = useMemo(() => hardwareOutlineBorders(), []);
 
@@ -58,6 +63,8 @@ export function useHardwareConfigEditorColumns({
                 patchDoc,
                 actuatorIdOnFocusRef,
                 deleteActuatorAt,
+                modelChoices,
+                onFitActuators,
             }),
         [
             yamlDoc,
@@ -67,6 +74,8 @@ export function useHardwareConfigEditorColumns({
             patchDoc,
             actuatorIdOnFocusRef,
             deleteActuatorAt,
+            modelChoices,
+            onFitActuators,
         ],
     );
 

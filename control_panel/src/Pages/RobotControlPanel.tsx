@@ -23,11 +23,13 @@ import { JointMoveContext, createJointMoveStore } from '../hooks/useJointMove';
 import { ControlModeHandler } from "../Services/ros/handlers/ControlMode.handler";
 import { RosService } from '../Services/ros/ros.service.ts';
 
+import { ControlTour } from '../features/controlTour/ControlTour.tsx';
 import { useRosConnection } from "../hooks/useRosConnection.hook";
-import { robotComponents, useModuleWindows, type ControlPage } from '../features/panelModules.ts';
+import { JOINT_SLIDERS, robotComponents, useModuleWindows, type ControlPage } from '../features/panelModules.ts';
 import { RobotComponentStack } from '../Components/ControlPage/RobotComponentStack.tsx';
 import { useCloseOnRosDisconnect } from '../hooks/useCloseOnRosDisconnect.ts';
 import { useRobotSelection } from '../hooks/useRobotSelection.ts';
+import { useIsPageOutdated } from '../hooks/useIsPageOutdated.ts';
 import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
 import { backendModule } from '../Services/lucyd/launch.ts';
@@ -40,13 +42,7 @@ import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx'
 import { useShareSwitchHold } from '../contexts/SwitchHoldContext.tsx';
 
 import type { JointControlState } from '../Constants/robotTypes';
-import {
-    DEFAULT_ACTUATOR_MAPPING,
-    clampServoRad,
-    jointRadToServoRad,
-    servoRadToJointRad,
-    type ActuatorMapping,
-} from '../Utils/actuatorJointMapping';
+import { clampRad, restValueOf } from '../Utils/actuatorJointMapping';
 import { describeClient } from '../Utils/clientIdentity';
 import {
     DEFAULT_JOINT_SLIDER_BOUNDS_RAD,
@@ -184,25 +180,25 @@ export const RobotControlPanel: React.FC = () => {
     const launcherStatus = useStackStatus(isConnected);
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
-    const { isAsking: isAskingLucyd } = useRobotInstancesContext();
+    const { isAsking: isAskingLucyd, moduleUpdate } = useRobotInstancesContext();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
     const launcherModules = useLucyModules(isConnected);
     const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
+    const isPageOutdated = useIsPageOutdated();
+    useEffect(() => {
+        if (moduleUpdate.isDone && isPageOutdated) window.location.reload();
+    }, [moduleUpdate.isDone, isPageOutdated]);
 
     const {
         controllerConfigsFromActive,
-        productionMode,
         activeHardwareLoading,
         activeHardwareError,
         refetchActiveHardware,
         serverRobotPackage,
         activeHardwareDoc,
     } = useActiveHardwareRos();
-
-    const actuatorMappingByJointRef = useRef<Map<string, ActuatorMapping>>(new Map());
-    const slidersProductionModeRef = useRef(productionMode);
 
     const [joints, setJoints] = useState<JointControlState[]>([]);
     const [jointMoveStore] = useState(createJointMoveStore);
@@ -221,7 +217,7 @@ export const RobotControlPanel: React.FC = () => {
     const stackNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
         ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
         : '';
-    const unavailableReason = stackNotReady || controlUnavailableReason(blockedReason, calibrationIdentity);
+    const unavailableReason = (moduleUpdate.isUpdating ? 'the modules are updating' : stackNotReady) || controlUnavailableReason(blockedReason, calibrationIdentity);
     const isSwitching = switchingTo !== null || switchingBackend !== null;
     const wait = useRobotWait({
         isAskingLucyd,
@@ -229,6 +225,7 @@ export const RobotControlPanel: React.FC = () => {
         needsConnect: isDisconnected && !isAutoConnectOn,
         noRobot,
         isSwitching,
+        picked: `${switchingTo} ${switchingBackend}`,
         switchTimedOut,
         status: stackStatus,
         robotName: robotLabel(switchingTo ?? stackStatus?.robot ?? '', robots?.names) || 'Lucy',
@@ -255,15 +252,16 @@ export const RobotControlPanel: React.FC = () => {
     // The switch ends before the page can draw the new robot: the button clicked keeps its name until then.
     const pickedRobot = useHeld(switchingTo, isHeld && !isSwitching);
     const pickedBackend = useHeld(switchingBackend, isHeld && !isSwitching);
-    const switchReason = pickedBackend !== null
-        ? `Switching to ${backendLabel(pickedBackend)}`
-        : `Starting ${robotLabel(pickedRobot ?? '', menus.robots?.names)}`;
+    const switchReason = pickedRobot !== null || pickedBackend === null
+        ? `Starting ${robotLabel(pickedRobot ?? '', menus.robots?.names)}`
+        : `Switching to ${backendLabel(pickedBackend)}`;
     const hudBlockedReason = serverRobotPackage && armUnreachable(calibrationIdentity) ? '' : blockedReason;
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
     trippedJointsRef.current = motorOverheat.trippedJoints;
     const isSendingRef = useRef(false);
     const cancelPendingTakeControlRef = useRef<() => void>(() => { });
+    const [jointMoves, setJointMoves] = useState(0);
     const [isTakingControl, setIsTakingControl] = useState(false);
     const [controlError, setControlError] = useState('');
     const [showControlTakenModal, setShowControlTakenModal] = useState(false);
@@ -314,13 +312,10 @@ export const RobotControlPanel: React.FC = () => {
                 let minValue = DEFAULT_JOINT_SLIDER_BOUNDS_RAD.min;
                 let maxValue = DEFAULT_JOINT_SLIDER_BOUNDS_RAD.max;
                 let restValue: number | undefined;
-                let inverted = false;
                 if (lim) {
                     minValue = lim.minRad;
                     maxValue = lim.maxRad;
                     restValue = lim.defaultRad;
-                    // Joint angles (production mode) carry an identity mapping, so never inverted there.
-                    inverted = lim.mapping.direction * lim.mapping.scale < 0;
                 }
                 joints.push({
                     name,
@@ -331,7 +326,6 @@ export const RobotControlPanel: React.FC = () => {
                     maxValue,
                     type: 'revolute',
                     category: c.defaultCategory,
-                    inverted,
                     ...(restValue !== undefined && { restValue }),
                 });
             }
@@ -358,35 +352,14 @@ export const RobotControlPanel: React.FC = () => {
         }
 
         JointStateHandler.getInstance(ctrls);
-        const mapByJoint = new Map<string, ActuatorMapping>();
-        for (const c of ctrls) {
-            for (const name of c.joints) {
-                const lim = c.jointLimits?.[name];
-                mapByJoint.set(name, lim?.mapping ?? DEFAULT_ACTUATOR_MAPPING);
-            }
-        }
-        // Switching between servo and joint sliders: carry each value over through both mappings
-        // so the servo stays where it is (keeping the raw number would move it, e.g. 170 deg -> 2.97 rad).
-        const prevMapByJoint = actuatorMappingByJointRef.current;
-        const modeSwitched = slidersProductionModeRef.current !== productionMode;
-        slidersProductionModeRef.current = productionMode;
-        const carry = (name: string, value: number) =>
-            modeSwitched
-                ? jointRadToServoRad(
-                    servoRadToJointRad(value, prevMapByJoint.get(name) ?? DEFAULT_ACTUATOR_MAPPING),
-                    mapByJoint.get(name) ?? DEFAULT_ACTUATOR_MAPPING,
-                )
-                : value;
-        actuatorMappingByJointRef.current = mapByJoint;
-        if (modeSwitched) actualPositionsRef.current.clear();
         const byName = new Map(jointsRef.current.map((j) => [j.name, j]));
         const nextJoints = buildJointsFromControllerConfig(ctrls).map((j) => {
             const existing = byName.get(j.name);
             return existing
                 ? {
                     ...j,
-                    currentValue: carry(j.name, existing.currentValue),
-                    targetValue: carry(j.name, existing.targetValue),
+                    currentValue: existing.currentValue,
+                    targetValue: existing.targetValue,
                 }
                 : j;
         });
@@ -403,7 +376,6 @@ export const RobotControlPanel: React.FC = () => {
         activeHardwareLoading,
         activeHardwareError,
         controllerConfigsFromActive,
-        productionMode,
         buildJointsFromControllerConfig,
     ]);
 
@@ -464,10 +436,8 @@ export const RobotControlPanel: React.FC = () => {
                 const next = prev.map((j) => {
                     const u = updates.find((x) => x.name === j.name);
                     if (!u) return j;
-                    const mapping = actuatorMappingByJointRef.current.get(j.name) ?? DEFAULT_ACTUATOR_MAPPING;
-                    const servoRad = jointRadToServoRad(u.value, mapping);
-                    if (withinNoise(j.currentValue, servoRad, ANGLE_NOISE_RAD)) return j;
-                    return { ...j, currentValue: servoRad, targetValue: servoRad };
+                    if (withinNoise(j.currentValue, u.value, ANGLE_NOISE_RAD)) return j;
+                    return { ...j, currentValue: u.value, targetValue: u.value };
                 });
                 return next.some((j, i) => j !== prev[i]) ? next : prev;
             });
@@ -480,11 +450,7 @@ export const RobotControlPanel: React.FC = () => {
         const actualPositions = actualPositionsRef.current;
         const unsubscribe = JointStateHandler.getInstance().subscribeToJointStates((positions) => {
             for (const { name, value } of positions) {
-                const mapping = actuatorMappingByJointRef.current.get(name);
-                actualPositions.set(
-                    name,
-                    mapping ? jointRadToServoRad(value, mapping) : value,
-                );
+                actualPositions.set(name, value);
             }
         });
         return () => { unsubscribe(); actualPositions.clear(); };
@@ -554,6 +520,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const handleJointValueChange = useCallback((name: string, value: number) => {
         setJoints((prevJoints) => withJointValue(prevJoints, name, value));
+        if (isSendingRef.current) setJointMoves((count) => count + 1);
     }, []);
 
     const handleGizmoJointCommit = useCallback((name: string, value: number) => {
@@ -567,16 +534,12 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.name !== jointName) return joint;
-                const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
-                const a = servoRadToJointRad(joint.minValue, mapping);
-                const b = servoRadToJointRad(joint.maxValue, mapping);
-                const lo = Math.min(a, b);
-                const servo = clampServoRad(
-                    jointRadToServoRad(lo + y * (Math.max(a, b) - lo), mapping),
+                const value = clampRad(
+                    joint.minValue + y * (joint.maxValue - joint.minValue),
                     joint.minValue,
                     joint.maxValue,
                 );
-                return { ...joint, currentValue: servo, targetValue: servo };
+                return { ...joint, currentValue: value, targetValue: value };
             })
         );
     }
@@ -585,9 +548,8 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.name === name) {
-                    const rest = joint.restValue ?? 0;
-                    const clamped = Math.max(joint.minValue, Math.min(joint.maxValue, rest));
-                    return { ...joint, currentValue: clamped, targetValue: clamped };
+                    const rest = restValueOf(joint);
+                    return { ...joint, currentValue: rest, targetValue: rest };
                 }
                 return joint;
             })
@@ -598,9 +560,8 @@ export const RobotControlPanel: React.FC = () => {
         setJoints((prevJoints) =>
             prevJoints.map((joint) => {
                 if (joint.category === category) {
-                    const rest = joint.restValue ?? 0;
-                    const clamped = Math.max(joint.minValue, Math.min(joint.maxValue, rest));
-                    return { ...joint, currentValue: clamped, targetValue: clamped };
+                    const rest = restValueOf(joint);
+                    return { ...joint, currentValue: rest, targetValue: rest };
                 }
                 return joint;
             })
@@ -619,26 +580,12 @@ export const RobotControlPanel: React.FC = () => {
         return categories;
     }, [joints]);
 
-    const poseJoints = useMemo(
-        () => joints.map((joint) => {
-            const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
-            return {
-                ...joint,
-                currentValue: servoRadToJointRad(joint.currentValue, mapping),
-                actualValue: joint.actualValue === undefined ? undefined : servoRadToJointRad(joint.actualValue, mapping),
-                restValue: servoRadToJointRad(joint.restValue ?? 0, mapping),
-            };
-        }),
-        [joints],
-    );
-
     const withPose = useCallback(
         (prevJoints: JointControlState[], poseJoints: Record<string, number>) =>
             prevJoints.map((joint) => {
                 const jointRad = poseJoints[joint.name];
                 if (jointRad === undefined) return joint;
-                const mapping = actuatorMappingByJointRef.current.get(joint.name) ?? DEFAULT_ACTUATOR_MAPPING;
-                const value = clampServoRad(jointRadToServoRad(jointRad, mapping), joint.minValue, joint.maxValue);
+                const value = clampRad(jointRad, joint.minValue, joint.maxValue);
                 return { ...joint, currentValue: value, targetValue: value };
             }),
         []
@@ -675,7 +622,7 @@ export const RobotControlPanel: React.FC = () => {
 
     const controlPage = useHeld<ControlPage>({
         isSending,
-        joints: poseJoints,
+        joints,
         loadPose: handleLoadPose,
         publishPose,
         moveJointFraction,
@@ -706,14 +653,25 @@ export const RobotControlPanel: React.FC = () => {
             />
         </div>
     );
+    const components = robotComponents(activeHardwareDoc);
     const areJointsPending = wait.isStale || (isWaiting && joints.length === 0);
     const componentStack = useHeld(noRobot || (stackStatus?.status === 'stopping' && wait.isStale) ? <Card className="joint-category-card" /> : areJointsPending ? <JointPanelSkeleton /> : (
-        <RobotComponentStack key={serverRobotPackage} components={robotComponents(activeHardwareDoc)} sliders={sliders} page={controlPage} />
+        <RobotComponentStack key={serverRobotPackage} components={components} sliders={sliders} page={controlPage} />
     ), isHeld);
 
-    const robotSwitchBlocked = isHeld ? switchReason : wait.isStarting
-        ? wait.reason
+    // lucyd stops a start for another choice, the launcher finishes it first.
+    const isStartLocked = lucyd === null
+        ? isHeld || wait.isStarting
+        : wait.isStarting && !isSwitching && stackStatus?.status !== 'loading';
+    const robotSwitchBlocked = isStartLocked
+        ? (isHeld ? switchReason : wait.reason)
         : switchBlockedReason(activeControllerId === '' || !isConnected ? 'none' : isSending ? 'self' : 'other');
+
+    const managingProps = {
+        updater: lucyd || moduleUpdate.isUpdating ? moduleUpdate : undefined,
+        blockedReason: robotSwitchBlocked,
+        onClose: () => setManaging(null),
+    };
 
     const isControlUnavailable = useHeld(noRobot || (!isSending && (isWaiting || unavailableReason !== '')), isHeld);
     const controlButton = (
@@ -800,7 +758,7 @@ export const RobotControlPanel: React.FC = () => {
     const viewer = (
         <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
             {!isMobile && launchToolbar}
-            <div style={{ flex: 1, minHeight: 0 }}>
+            <div className="robot-view" style={{ flex: 1, minHeight: 0 }}>
                 <Robot3DViewer
                     isControlOn={isSending && !isWaiting && !isHeld}
                     joints={joints}
@@ -816,6 +774,9 @@ export const RobotControlPanel: React.FC = () => {
             {isMobile && launchToolbar}
         </div>
     );
+
+    const isAskingUser = showControlTakenModal || showConfirmTakeControlModal || managing !== null || !!lucyd?.backendChange || !!lucyd?.failedStart;
+    const cannotDrive = !noRobot && (isControlUnavailable || controlProblem !== '' || !!drivingReason);
 
     const windowsLabel = windows.map(({ railItem }) => (railItem.caption ?? railItem.label).toLowerCase()).join(' & ');
     const railGroups: RailGroup[] = [
@@ -936,6 +897,18 @@ export const RobotControlPanel: React.FC = () => {
                 </div>
             )}
 
+            <ControlTour
+                hasRobot={!noRobot}
+                hasSliders={joints.length > 0 && components.some(({ type }) => type === JOINT_SLIDERS)}
+                isControlling={isSending}
+                jointMoves={jointMoves}
+                robot={menus.robotPackage ?? ''}
+                backend={menus.backend ?? ''}
+                robotChoices={menus.robots?.available.length ?? 0}
+                backendChoices={(menus.backends ?? []).filter((id) => !lucyd?.refusedBackends.includes(id)).length}
+                isPaused={isHeld || isWaiting || isAskingUser || cannotDrive}
+            />
+
             <ControlTakenModal
                 isVisible={showControlTakenModal && !isWaiting}
                 fighting={retakeCountRef.current >= 3}
@@ -951,10 +924,10 @@ export const RobotControlPanel: React.FC = () => {
             />
 
 
-            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} onClose={() => setManaging(null)} />}
-            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} onClose={() => setManaging(null)} />}
+            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} {...managingProps} />}
+            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} {...managingProps} />}
             {managing === 'backend' && lucyModules && stackStatus?.backends && (
-                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} onClose={() => setManaging(null)} />
+                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} {...managingProps} />
             )}
 
             {lucyd?.backendChange && (

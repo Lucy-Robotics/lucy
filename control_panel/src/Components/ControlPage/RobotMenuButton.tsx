@@ -23,7 +23,7 @@ export const RobotMenuButton = ({ robotPackage, robots, switchingTo, isLoading, 
     <LaunchMenuButton
         kind="Robot"
         name={robotLabel(switchingTo ?? robotPackage, robots?.names)}
-        menu={robots ? robotSwitchMenu(robots, onSelect, onManage) : {}}
+        menu={robots ? robotSwitchMenu({ ...robots, active: switchingTo ?? robots.active }, onSelect, onManage) : {}}
         isLoading={isLoading}
         blockedReason={blockedReason ?? (robots ? null : 'Waiting for the robot list')}
     />

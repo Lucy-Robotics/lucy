@@ -25,11 +25,9 @@ ROS API: `/lucy/teleop_leader/enable` (`std_srvs/SetBool`), `/lucy/teleop_leader
 
 ## Calibration
 
-The leader needs LeRobot's half-turn homing in its servos' EEPROM, once:
-
-```bash
-lerobot-calibrate --teleop.type=so101_leader --teleop.port=<port> --teleop.id=<name>
-```
+The leader needs LeRobot's half-turn homing in its servos' EEPROM, once: press **Calibrate** in
+the LEADER window, with Lucy on the Hardware backend. An arm already calibrated with
+`lerobot-calibrate` works as it is.
 
 The pose held during that calibration reads as tick 2048 and maps to URDF zero, as on the
 follower (`lucy_calibration.rules.ticks`). Joints map angle to angle, the gripper trigger

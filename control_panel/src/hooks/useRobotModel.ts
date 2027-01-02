@@ -190,7 +190,11 @@ export function useRobotModel(isExpected = true, isHeld = false): UseRobotModelR
             const baseFirst = [...depthOf].sort(([, a], [, b]) => a - b).map(([path]) => path);
             const meshOf = openMeshSource(baseFirst, quality, streams.signal);
             const loader = new URDFLoader();
-            loader.loadMeshCb = (path, _manager, done) => {
+            loader.loadMeshCb = (path, _manager, material, onLoad) => {
+                const done: typeof onLoad = (mesh, error) => {
+                    if (mesh instanceof THREE.Mesh) mesh.material = material;
+                    onLoad(mesh, error);
+                };
                 taskPaths.push(path);
                 tasks.push(async () => {
                     if (stale()) return;

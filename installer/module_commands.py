@@ -16,11 +16,11 @@ from pathlib import Path
 import new_module
 import place
 import user_modules
+from own_work import own_work
 
 NEXT = {"robot": "Pick it in the robot menu of the Control Panel.", "addon": "It has a button in the Control Panel.",
         "program": "It starts with the robot, and shows in the 3D view."}
 GIT = ["pixi", "exec", "--spec", "git", "git"]
-WRITTEN_BY_NPM = (":!panel/package-lock.json", ":!panel/node_modules")
 
 
 def git(folder: Path, *command: str) -> str:
@@ -90,10 +90,7 @@ def update() -> bool:
 
 
 def holds_own_work(folder: Path) -> bool:
-    if not (folder / ".git").exists():
-        return True
-    return bool(git(folder, "status", "--porcelain", "--", ".", *WRITTEN_BY_NPM)
-                or git(folder, "log", "--oneline", "--all", "--not", "--remotes"))
+    return not (folder / ".git").exists() or bool(own_work(folder, git))
 
 
 def delete_read_only(delete, path: str, error: OSError) -> None:

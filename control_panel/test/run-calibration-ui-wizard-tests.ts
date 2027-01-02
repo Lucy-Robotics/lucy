@@ -58,6 +58,11 @@ try {
     );
     check('The page says it calibrates the follower', idleMarkup.includes('Follower calibration'));
 
+    const { location } = await server.ssrLoadModule('/test/stubs/reactRouterDomStub.ts');
+    location.state = { calibrate: 'leader' };
+    check('The leader window opens the page on the leader', renderWizard({ ...emptyStatus, phase: 'idle' }).includes('Leader calibration'));
+    location.state = null;
+
     const midPoseMarkup = renderWizard({
         ...emptyStatus,
         phase: 'mid_pose',

@@ -5,6 +5,7 @@
 
 import type { MessageInstance } from 'antd/es/message/interface';
 import { useCallback } from 'react';
+import { type ActuatorModelChoices, withActuatorModel } from '../../../Utils/actuatorModelChoices.ts';
 import {
     asMapping,
     defaultNewActuatorRow,
@@ -25,6 +26,7 @@ export interface HardwareConfigMutationsParams {
      */
     boardsEligibleForNewActuator: string[];
     addPressureSensorActuatorId: string | undefined;
+    actuatorModelChoices: ActuatorModelChoices;
 }
 
 export function useHardwareConfigMutations({
@@ -33,6 +35,7 @@ export function useHardwareConfigMutations({
     messageApi,
     boardsEligibleForNewActuator,
     addPressureSensorActuatorId,
+    actuatorModelChoices,
 }: HardwareConfigMutationsParams) {
     const handleAddActuator = useCallback(() => {
         if (!yamlDoc) return;
@@ -114,7 +117,15 @@ export function useHardwareConfigMutations({
         [yamlDoc, patchDoc, messageApi],
     );
 
+    const fitActuators = useCallback(
+        (actuatorIds: string[], model: string) => {
+            if (yamlDoc) patchDoc(withActuatorModel(yamlDoc, actuatorModelChoices, actuatorIds, model));
+        },
+        [yamlDoc, actuatorModelChoices, patchDoc],
+    );
+
     return {
+        fitActuators,
         handleAddActuator,
         handleAddPressureSensor,
         deleteActuatorAt,

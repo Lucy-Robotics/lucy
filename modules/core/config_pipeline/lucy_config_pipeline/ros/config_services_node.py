@@ -91,6 +91,9 @@ class ConfigServicesNode(Node):
             res.actuator_models_yaml = yaml.safe_dump(
                 actuator_models_used(parse_yaml_text(res.config_yaml)), sort_keys=False
             )
+            res.actuator_model_choices_yaml = yaml.safe_dump(
+                self._store.actuator_model_choices(), sort_keys=False
+            )
             res.success = True
             res.message = "ok"
         except FileNotFoundError:
@@ -128,9 +131,10 @@ class ConfigServicesNode(Node):
                 res.message = "validation failed"
                 return res
 
-            self._store.write_named_yaml(req.config_name, req.config_yaml)
             if req.activate:
-                self._store.activate(req.config_name)
+                self._store.save_and_activate(req.config_name, req.config_yaml)
+            else:
+                self._store.write_named_yaml(req.config_name, req.config_yaml)
             res.success = True
             res.message = "saved"
         except ValueError as e:

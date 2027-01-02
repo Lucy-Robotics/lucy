@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import math
 
 from control_msgs.msg import DynamicJointState
 from lucy_config_generator.actuators import actuator_values_by_joint
@@ -16,7 +17,7 @@ def extract_voltages(msg: DynamicJointState) -> dict[str, float]:
         joint: value
         for joint, interfaces in zip(msg.joint_names, msg.interface_values)
         for name, value in zip(interfaces.interface_names, interfaces.values)
-        if name == "voltage"
+        if name == "voltage" and not math.isnan(value)
     }
 
 

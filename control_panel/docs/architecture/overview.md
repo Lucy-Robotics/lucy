@@ -87,13 +87,15 @@ Hardware YAML stores **radians**; the panel edits **degrees** at the UI boundary
 
 `useActivateConfigureWorkflow.tsx` drives the modal in `ActivateConfigureWorkflowModal.tsx`. The pipeline mirrors the `lucy_config_pipeline` action phases:
 
-| Step | UI | Backend phase | Skipped when |
-|------|----|---------------|--------------|
-| VALIDATE | always shown | `validate` | never |
-| ACTIVATE | always shown | (frontend save + activation) | never |
-| **GENERATE** | always shown | `generate` | never |
-| BUILD | shown when not *SIMULATION ONLY* | `build` | `simulation_only` |
-| FLASH | shown when not *SIMULATION ONLY* | `flash` | `simulation_only`, `build_only` |
-| RELOAD | always shown | `reload` | never |
+| Step | UI | Backend phase |
+|------|----|---------------|
+| VALIDATE | always shown | `validate` |
+| ACTIVATE | always shown | (frontend save + activation) |
+| **GENERATE** | always shown | `generate` |
+| BUILD | shown when not *SIMULATION ONLY* | `build` |
+| FLASH | shown when not *SIMULATION ONLY* | `flash` |
+| RELOAD | always shown | `reload` |
+
+When each phase runs: [config pipeline README](../../../modules/core/config_pipeline/README.md#phases).
 
 *SIMULATION ONLY* still rewrites ros2_control configuration; only firmware build/flash are skipped.
