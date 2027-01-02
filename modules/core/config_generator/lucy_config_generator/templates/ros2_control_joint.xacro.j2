@@ -1,0 +1,24 @@
+{% macro control_joint(joint) %}
+      <joint name="{{ joint.name }}">
+{% for name, value in joint.params %}
+          <param name="{{ name }}">{{ value }}</param>
+{% endfor %}
+{% for interface in joint.command_interfaces %}
+{% if interface.minimum is none and interface.maximum is none %}
+          <command_interface name="{{ interface.name }}"/>
+{% else %}
+          <command_interface name="{{ interface.name }}">
+{% if interface.minimum is not none %}
+            <param name="min">{{ interface.minimum }}</param>
+{% endif %}
+{% if interface.maximum is not none %}
+            <param name="max">{{ interface.maximum }}</param>
+{% endif %}
+          </command_interface>
+{% endif %}
+{% endfor %}
+{% for interface in joint.state_interfaces %}
+          <state_interface name="{{ interface }}" />
+{% endfor %}
+      </joint>
+{%- endmacro %}

@@ -56,5 +56,9 @@ def generated_dir_for(config_dir: Path) -> Path:
     return lucy_cache_dir() / "custom" / digest / "generated"
 
 
+def backend_dir_for(config_dir: Path, backend: str) -> Path:
+    return generated_dir_for(config_dir).parent / backend
+
+
 def firmware_dir_for(config_dir: Path) -> Path:
     return generated_dir_for(config_dir).parent / "firmware"
