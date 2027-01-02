@@ -37,6 +37,7 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     await ros.setConnection('connected');
     Object.assign(ros.bridge, { url: `ws://${lucyOn}:4173/api/ros` });
     localStorage.clear();
+    drivingSource({ car: false, browser: true });
     if (plugged) await plug(plugged);
     const status = { controller, controls: CONTROLS } as unknown as GamepadStatus;
     let view = await render(React.createElement(GamepadSettings, { status }));
@@ -143,6 +144,25 @@ test('there, a gamepad that only the browser reads opens on the web browser', as
     await page.plug(XBOX);
     assert.equal(page.source(), 'browser');
     assert.match(page.drawing()!, /Xbox/);
+});
+
+test('opening GAMEPAD leaves the source to the gamepad that drives', async (t) => {
+    const page = await openWindow(t, { plugged: DUALSENSE });
+    await page.robotGamepad();
+    assert.equal(page.source(), 'browser');
+    const second = await render(React.createElement(GamepadSettings, { status: { controller: 'xbox', controls: CONTROLS } as unknown as GamepadStatus }));
+    t.after(second.unmount);
+    assert.equal(second.container.querySelector<HTMLInputElement>('input[type="radio"]:checked')!.value, 'browser');
+});
+
+test('coming back to the page leaves the source to the gamepad of the robot, until it is silent', async (t) => {
+    const page = await openWindow(t);
+    await page.robotGamepad();
+    await page.plug(DUALSENSE);
+    await page.reopen();
+    assert.equal(page.source(), 'car');
+    await act(async () => wait(1100));
+    assert.equal(page.source(), 'browser');
 });
 
 test('a source chosen by hand stays when a gamepad comes or goes', async (t) => {

@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import type { GamepadStatus } from './gamepadNode.ts';
+import { robotIsHere, type GamepadStatus } from './gamepadNode.ts';
 import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
 import { drivingSource, useChosenSource } from './gamepadSource.ts';
 import { useDrivePaused } from './settingsOpen.ts';
@@ -41,7 +41,7 @@ export function usePanelDrive(status: GamepadStatus | null, allowed: boolean) {
     const { drive: keys, held, tried: keysTried } = useKeyboardDrive(live);
     const gamepad = useBrowserGamepad();
     const carJoy = useCarJoy(!useChosenSource());
-    const source = drivingSource({ car: !!carJoy, browser: !!gamepad });
+    const source = drivingSource({ car: carJoy && true, browser: !!gamepad });
     const ownJoy = source === 'browser' ? gamepad?.joy : undefined;
 
     useEffect(() => {
@@ -63,5 +63,5 @@ export function usePanelDrive(status: GamepadStatus | null, allowed: boolean) {
     const gamepadTried = !live && !!shown && (shown.throttle !== 0 || shown.steering !== 0);
     const tried = useLinger(!live && (padTried || keysTried || gamepadTried), TRIED_LINGER_MS);
     const setBlockedPad = (value: DriveFractions | null) => setPadTried(value !== null);
-    return { pad, setPad: live ? setPad : setBlockedPad, shown, driving, gamepad, command, held, tried };
+    return { pad, setPad: live ? setPad : setBlockedPad, shown, driving, gamepad, unused: source === 'car' && !robotIsHere(), command, held, tried };
 }

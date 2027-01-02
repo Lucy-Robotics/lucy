@@ -10,10 +10,10 @@ import { JOY_TOPIC } from './gamepadNode.ts';
 
 const JOY_THROTTLE_MS = 50;
 const UNPLUGGED_WHEN_SILENT_MS = 1000;
-let last: JoyState | null = null;
+let last: JoyState | false | null = null;
 let readers = 0;
 
-export function useCarJoy(active: boolean): JoyState | null {
+export function useCarJoy(active: boolean): JoyState | false | null {
     const [joy, setJoy] = useState(last);
 
     useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', active, ({ axes, buttons }) => {
@@ -22,8 +22,8 @@ export function useCarJoy(active: boolean): JoyState | null {
     }, { throttleMs: JOY_THROTTLE_MS });
     useEffect(() => {
         const timer = setTimeout(() => {
-            last = null;
-            setJoy(null);
+            last = false;
+            setJoy(last);
         }, UNPLUGGED_WHEN_SILENT_MS);
         return () => clearTimeout(timer);
     }, [joy]);
