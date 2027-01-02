@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useState } from 'react';
-import { Alert, Button, Radio, Select, Space, Typography } from 'antd';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Alert, Button, Divider, Radio, Select, Space, Typography } from 'antd';
 import { useTopic } from '@panel/hooks/useTopic.ts';
 import {
     AXIS_ACTIONS, BUTTON_ACTIONS, bindAxis, bindButton, isAxisAction, unbindButton,
@@ -13,7 +13,9 @@ import {
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS, drawnLayout } from './controllers.ts';
+import { DualSenseEffects } from './DualSenseEffects.tsx';
 import { DualSensePanel } from './DualSensePanel.tsx';
+import { DualSenseSensors } from './DualSenseSensors.tsx';
 import { useDualSenseDevice } from './dualSenseDevice.ts';
 import { isDualSenseId } from './dualsenseReport.ts';
 import { JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
@@ -29,6 +31,9 @@ const SOURCES = { car: 'Robot (host)', browser: 'Web browser (this device)' };
 const FOLLOWED = { car: 'its own gamepad', panel: 'the control panel' };
 type Source = keyof typeof SOURCES;
 
+const PRESSED = 0.5;
+const NO_MARKS: Record<'l2' | 'r2', number[]> = { l2: [], r2: [] };
+
 interface Mapping {
     controller: string;
     controls: Controls;
@@ -39,6 +44,13 @@ interface Notice {
     text: string;
 }
 
+const Part = ({ title, width, children }: { title: string; width: string; children: ReactNode }) => (
+    <section aria-label={title} style={{ flex: `1 1 ${width}`, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Divider orientation="left" orientationMargin={0} style={{ margin: 0 }}>{title}</Divider>
+        {children}
+    </section>
+);
+
 export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
     const [source, setSource] = useState<Source | null>(null);
@@ -46,6 +58,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const [layout, setLayout] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [saving, setSaving] = useState(false);
+    const [marks, setMarks] = useState(NO_MARKS);
 
     useTopic<JoyState>(JOY_TOPIC, 'sensor_msgs/msg/Joy', true, ({ axes, buttons }) => setCarJoy({ axes, buttons }),
         { throttleMs: JOY_THROTTLE_MS });
@@ -58,6 +71,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const mapping = draft ?? saved;
     const seen = useBrowserGamepad();
     const { supported, device } = useDualSenseDevice();
+    if (!device && marks !== NO_MARKS) setMarks(NO_MARKS);
     const sending = seen ? 'browser' : carJoy ? 'car' : null;
     if (!source && sending) setSource(sending);
     const robotHere = robotIsHere();
@@ -97,10 +111,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
         return <Alert type="info" showIcon message="Waiting for the teleop_gamepad node on the robot." />;
     }
 
-    const bindingName = (action: ButtonAction) => {
-        const index = mapping.controls[action];
-        return index === null ? null : buttonName(profile, index);
-    };
+    const vibration = showVibration && <VibrationTest ready={!!seen} />;
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -114,7 +125,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                 {joy && (
                     <Select
                         aria-label="Controller"
-                        style={{ width: 280, maxWidth: '100%' }}
+                        style={{ width: 240, maxWidth: '100%' }}
                         value={profile.id}
                         onChange={(controller) => {
                             setLayout(controller);
@@ -123,25 +134,47 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                         options={CONTROLLERS.map(({ id, name }) => ({ value: id, label: name }))}
                     />
                 )}
-                {showVibration && <VibrationTest ready={!!seen} />}
+                {joy && status?.source !== undefined && (
+                    <Text type="secondary">
+                        {status.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
+                    </Text>
+                )}
             </Space>
             {showDualSense && <DualSensePanel />}
             {!joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
-            {joy && (
-                <>
-                    {source === 'browser' && seen && !seen.standard && (
-                        <Alert type="warning" showIcon message={`${seen.id}: unknown layout, its raw indices are shown and bound.`} />
-                    )}
-                    {/* Reversed, so that a narrow screen shows the gamepad above its bindings. */}
-                    <div style={{ display: 'flex', flexWrap: 'wrap-reverse', alignItems: 'center', gap: '12px 24px' }}>
-                        <div style={{ flex: '1 1 380px', minWidth: 0 }}>
+            {source === 'browser' && seen && !seen.standard && (
+                <Alert type="warning" showIcon message={`${seen.id}: unknown layout, its raw indices are shown and bound.`} />
+            )}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px' }}>
+                {(joy || device) && (
+                    <Part title="Input" width="528px">
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px 16px' }}>
+                            {joy && (
+                                <div style={{ flex: '1 1 224px', maxWidth: 300 }}>
+                                    <ControllerDrawing profile={profile} controls={mapping.controls} joy={joy} marks={device ? [marks.l2, marks.r2] : undefined} />
+                                </div>
+                            )}
+                            {device && <DualSenseSensors device={device} />}
+                        </div>
+                    </Part>
+                )}
+                {(showVibration || device) && (
+                    <Part title="Effects" width="584px">
+                        {device ? <DualSenseEffects device={device} onMarks={(trigger, next) => setMarks((kept) => ({ ...kept, [trigger]: next }))}>{vibration}</DualSenseEffects> : vibration}
+                    </Part>
+                )}
+                {joy && (
+                    <Part title="Controls" width="100%">
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 416px), 1fr))', columnGap: 16 }}>
                             {BUTTON_ACTIONS.map((info) => {
                                 const action = info.action as ButtonAction;
+                                const button = mapping.controls[action];
                                 return (
                                     <BindingRow
                                         key={action}
                                         info={info}
-                                        binding={bindingName(action)}
+                                        binding={button === null ? null : buttonName(profile, button)}
+                                        isPressed={button !== null && !!joy.buttons[button]}
                                         capturing={capture.capturing === action}
                                         onRebind={() => capture.start(action)}
                                         onCancel={capture.cancel}
@@ -149,43 +182,36 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                                     />
                                 );
                             })}
+                            {AXIS_ACTIONS.map((info) => {
+                                const action = info.action as AxisAction;
+                                const axis = mapping.controls[action];
+                                return (
+                                    <BindingRow
+                                        key={action}
+                                        info={info}
+                                        binding={axis && axisName(profile, axis.axis)}
+                                        isPressed={!!axis && Math.abs(joy.axes[axis.axis] ?? 0) > PRESSED}
+                                        capturing={capture.capturing === action}
+                                        onRebind={() => capture.start(action)}
+                                        onCancel={capture.cancel}
+                                        onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
+                                        axis={axis}
+                                        onAxisChange={(next) => edit({ ...mapping.controls, [action]: next })}
+                                    />
+                                );
+                            })}
                         </div>
-                        <div style={{ flex: '1 1 300px', maxWidth: 380, margin: '0 auto', textAlign: 'center' }}>
-                            <ControllerDrawing profile={profile} controls={mapping.controls} joy={joy} />
-                            <Text type="secondary">
-                                {status?.source ? `The robot follows ${FOLLOWED[status.source]}.` : 'No gamepad input reaches the robot.'}
-                            </Text>
-                        </div>
-                    </div>
-                    <div>
-                        {AXIS_ACTIONS.map((info) => {
-                            const action = info.action as AxisAction;
-                            const axis = mapping.controls[action];
-                            return (
-                                <BindingRow
-                                    key={action}
-                                    info={info}
-                                    binding={axis && axisName(profile, axis.axis)}
-                                    capturing={capture.capturing === action}
-                                    onRebind={() => capture.start(action)}
-                                    onCancel={capture.cancel}
-                                    onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
-                                    axis={axis}
-                                    onAxisChange={(next) => edit({ ...mapping.controls, [action]: next })}
-                                />
-                            );
-                        })}
-                    </div>
-                    {notice && <Alert type={notice.type} showIcon message={notice.text} />}
-                    <Space wrap style={{ justifyContent: 'flex-end' }}>
-                        <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
-                            Save
-                        </Button>
-                        <Button disabled={!draft} onClick={() => { setDraft(null); setLayout(null); setNotice(null); }}>Discard</Button>
-                        <Button disabled={saving} onClick={() => apply(null, controllerId)}>Reset to defaults</Button>
-                    </Space>
-                </>
-            )}
+                        {notice && <Alert type={notice.type} showIcon message={notice.text} />}
+                        <Space wrap style={{ justifyContent: 'flex-end' }}>
+                            <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
+                                Save
+                            </Button>
+                            <Button disabled={!draft} onClick={() => { setDraft(null); setLayout(null); setNotice(null); }}>Discard</Button>
+                            <Button disabled={saving} onClick={() => apply(null, controllerId)}>Reset to defaults</Button>
+                        </Space>
+                    </Part>
+                )}
+            </div>
         </div>
     );
 }
