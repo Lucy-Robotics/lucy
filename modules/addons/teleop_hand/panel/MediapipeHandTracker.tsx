@@ -90,8 +90,6 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const lastProcessTimeRef = useRef<number>(0);
     const reportedRatioRef = useRef<number | null>(null);
-    const aspectRatioCallbackRef = useRef(onAspectRatioChange);
-    aspectRatioCallbackRef.current = onAspectRatioChange;
     const handsRef = useRef<Hands | null>(null);
 
     const { serverRobotPackage } = useActiveHardwareRos();
@@ -114,7 +112,7 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
             const ratio = videoWidth / videoHeight;
             if (reportedRatioRef.current !== ratio) {
                 reportedRatioRef.current = ratio;
-                aspectRatioCallbackRef.current?.(ratio);
+                onAspectRatioChange?.(ratio);
             }
         }
 
@@ -143,6 +141,8 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
 
         ctx.restore();
     };
+    const onResultsRef = useRef(onResults);
+    onResultsRef.current = onResults;
 
     function processHands(hands: NormalizedLandmark[][], handedness: Handedness[]) {
         hands.forEach((hand, handIndex) => {
@@ -290,7 +290,7 @@ const MediapipeHandTracker: React.FC<MediapipeHandTrackerProps> = ({
             ...HANDS_MODEL_CONFIG,
             maxNumHands: maxNumHandsFor(controlModeRef.current),
         });
-        hands.onResults(onResults);
+        hands.onResults((results) => onResultsRef.current(results));
 
         const pump = () => {
             if (cancelled) { return; }
