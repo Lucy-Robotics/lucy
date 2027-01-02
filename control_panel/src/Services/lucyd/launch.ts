@@ -129,6 +129,31 @@ export function liveUnitsOf(modules: ModuleInfo[], instances: InstanceInfo[], un
     return unitsOf(modules, instances, unit).filter(isLive);
 }
 
+export interface RunningRobot {
+    backend: UnitSummary;
+    robot: string;
+    instance: string;
+    isStopping: boolean;
+}
+
+function robotsOf(modules: ModuleInfo[], instances: InstanceInfo[], unitsOfBackend: typeof unitsOf): RunningRobot[] {
+    const backends = launchSections(modules).find(({ takesRobot }) => takesRobot)?.units ?? [];
+    return backends.flatMap((backend) => unitsOfBackend(modules, instances, backend).flatMap(({ name, state, job, robot }) => (
+        robot ? [{ backend, robot, instance: name.slice(backend.name.length), isStopping: job === 'stop' || state === 'deactivating' }] : []
+    )));
+}
+
+export function runningRobot(modules: ModuleInfo[], instances: InstanceInfo[], selected?: string): RunningRobot | null {
+    const running = robotsOf(modules, instances, liveUnitsOf);
+    const hasRobot = selected !== undefined && robotOfInstance(modules, instances, selected) !== undefined;
+    return (hasRobot ? running.find(({ instance }) => instance === selected) : running[0]) ?? null;
+}
+
+export function robotOfInstance(modules: ModuleInfo[], instances: InstanceInfo[], instance: string): RunningRobot | undefined {
+    return [...robotsOf(modules, instances, liveUnitsOf), ...robotsOf(modules, instances, unitsOf)]
+        .find((robot) => robot.instance === instance);
+}
+
 export interface StartPlan {
     /**
      * Units to stop first: lucyd refuses a second robot while one is live, even stopping,
