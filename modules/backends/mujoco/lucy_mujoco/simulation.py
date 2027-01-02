@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from lucy_mujoco.scene import build_model
 from lucy_mujoco.scene import released_dynamics
 from lucy_mujoco.scene import stall_and_no_load_amps
+from lucy_mujoco.scene_restart import SceneRestart
 from lucy_mujoco.servo_group import servo_groups
 from lucy_mujoco.servo_group import ServoGroup
 import mujoco
@@ -59,9 +60,12 @@ class Simulation:
                 group.default
             )
             self.release(group)
+        self._restart = None
         for pose in ET.fromstring(urdf_xml).iterfind("lucy_start_pose"):
             for joint, angle in pose.attrib.items():
                 self.data.joint(joint).qpos = float(angle)
+            if (self.model.jnt_type == mujoco.mjtJoint.mjJNT_FREE).any():
+                self._restart = SceneRestart(self.model, self.data, self._angle_index)
         mujoco.mj_forward(self.model, self.data)
 
     @property
@@ -85,6 +89,8 @@ class Simulation:
         self.command(group, group.default, np.zeros(len(group.joints), dtype=bool))
 
     def advance_to(self, time_s: float) -> None:
+        if self._restart:
+            self._restart.follow(self.data.ctrl, self._released)
         share = self.model.opt.timestep / TORQUE_AVERAGE_S
         while self.data.time < time_s:
             self._ease_released_gears()
