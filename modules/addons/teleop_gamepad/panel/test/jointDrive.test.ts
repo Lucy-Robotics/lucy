@@ -398,7 +398,7 @@ test('fine is a switch, shown in the window, and off again once the gamepad is l
     await robot.done();
 });
 
-async function reaching(t: TestContext) {
+async function reaching(t: TestContext, stepMm = 5) {
     t.mock.method(RobotDescriptionHandler.getInstance(), 'subscribe', (listener: (urdf: string) => void) => { listener(ARM_URDF); return () => {}; });
     const robot = await arm(t);
     const at: Record<string, number> = { Base: 0, Shoulder: 0.2, Elbow: 0.2, Wrist: 0 };
@@ -417,7 +417,7 @@ async function reaching(t: TestContext) {
             ...STATUS.actions.slice(0, 3),
             { action: 'side', input: 'axis', label: 'Side', hint: '', along: 'y', mm_per_s: 100 },
             { action: 'tilt', input: 'button', label: 'Tilt', hint: '', joint: 'Wrist', degrees_per_s: 60 },
-            { action: 'step', input: 'button', label: 'Step', hint: '', along: 'y', step_mm: 5 },
+            { action: 'step', input: 'button', label: 'Step', hint: '', along: 'y', step_mm: stepMm },
             { action: 'forward', input: 'axis', label: 'Forward', hint: '', along: 'x', mm_per_s: 100 },
         ],
         controls: { deadman: DEADMAN, stop: STOP, fine: FINE, side: { axis: 3, invert: false, deadzone: 0.15 }, step: 12, tilt: 1 },
@@ -447,6 +447,20 @@ test('a stick moves the gripper, and a D-pad press moves it by one step that sta
     const sent = robot.published.length;
     await robot.send(joyOf(1), 5);
     assert.equal(robot.published.length, sent + 1);
+    await robot.done();
+});
+
+test('releasing the deadman drops what is left of a step', async (t) => {
+    const { side, arrive, ...robot } = await reaching(t, 40);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(0, DEADMAN, 12), 2);
+    await robot.send(joyOf(0, 12));
+    arrive();
+    const stopped = side();
+    assert.ok(stopped > 5 && stopped < 15, `${stopped}`);
+    await robot.send(joyOf(0, DEADMAN, 12), 5);
+    arrive();
+    assert.ok(Math.abs(side() - stopped) < 0.3, `${side()}`);
     await robot.done();
 });
 

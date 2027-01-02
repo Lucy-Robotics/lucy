@@ -12,7 +12,7 @@ import struct
 
 import numpy as np
 
-# Same layout and name as ActuatorSharedState (ros2_control_hardware) and SharedTable
+# Same layout and name as ActuatorSharedState (drivers/control_chain) and SharedTable
 # (common/core/src/data.rs) in modules/backends/hardware: keep the three in step.
 MAX_ACTUATORS_OFFSET = 136
 HEADER = {

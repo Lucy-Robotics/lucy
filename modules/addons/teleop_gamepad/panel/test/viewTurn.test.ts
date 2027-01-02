@@ -29,7 +29,7 @@ function onScreen(velocity: Vector3) {
 }
 
 for (const [side, from] of Object.entries<Vec3>({
-    front: [0, 1, 3], back: [0, 1, -3], left: [-3, 1, 0], right: [3, 1, 0], corner: [2, 0.5, -1], above: [0.001, 3, 0], below: [1, -2, 1],
+    front: [0, 1, 3], back: [0, 1, -3], left: [-3, 1, 0], right: [3, 1, 0], corner: [2, 0.5, -1], above: [0.001, 3, 0], 'top view': [3e-6, 3, 0], below: [1, -2, 1],
 })) {
     test(`seen from the ${side}, left is left on the screen and forward goes away`, () => {
         look(from);

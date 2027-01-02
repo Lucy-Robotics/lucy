@@ -13,7 +13,7 @@ export const CalibrationBlockedNotice: React.FC<{ failing: HealthCheck[] }> = ({
         type="error"
         showIcon
         data-testid="calibration-blocked"
-        message="Calibration is blocked until every check is green"
+        title="Calibration is blocked until every check is green"
         description={failing.length > 0 ? <CalibrationHealthChecks health={failing} /> : undefined}
         style={{ marginBottom: 12 }}
     />

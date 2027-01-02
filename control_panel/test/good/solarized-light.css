@@ -15,7 +15,7 @@
   --color-text-secondary: #586e75;
 }
 
-.ant-modal-content {
+.ant-modal-container {
   background-color: var(--color-main-surface) !important;
   color: var(--color-text-primary) !important;
 }

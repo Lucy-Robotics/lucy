@@ -87,7 +87,7 @@ def test_the_fix_of_a_ci_failure_can_be_in_the_test_that_failed():
     assert settled(patch(test='[ "$(bash add.sh 2 1)" = 1 ]\n'), verdict(), remarks=[ci])[0]["verdict"] == "fixed"
 
 
-@pytest.mark.parametrize("place", ["backends__hardware__drivers", "robots__so_arm101_urdf__config", "addons__teleop_hand__ros"])
+@pytest.mark.parametrize("place", ["backends__hardware__drivers", "drivers__control_chain__scripts", "robots__so_arm101_urdf__config", "addons__teleop_hand__ros"])
 def test_code_that_moves_the_robot_is_left_to_a_person(place):
     answer = settled(patch(**{f"modules__{place}__a": "exit 0\n"}, test=TEST), verdict())[0]
     assert answer["verdict"] == "human" and "moves the robot" in answer["reason"]
