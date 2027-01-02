@@ -455,10 +455,10 @@ export class CssSecurityService {
         } catch (fetchErr: unknown) {
             const errName = fetchErr instanceof Error ? fetchErr.name : '';
             if (errName === 'AbortError') {
-                throw new Error(`Connection timed out after ${policy.timeoutMs / 1000} seconds fetching stylesheet.`);
+                throw new Error(`Connection timed out after ${policy.timeoutMs / 1000} seconds fetching stylesheet.`, { cause: fetchErr });
             }
             const errMsg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
-            throw new Error(`Network error while fetching stylesheet: ${errMsg}`);
+            throw new Error(`Network error while fetching stylesheet: ${errMsg}`, { cause: fetchErr });
         } finally {
             clearTimeout(timeoutId);
         }

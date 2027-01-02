@@ -64,12 +64,14 @@ def main() -> None:
     bootstrap = rclpy.create_node("lucy_config_pipeline_bootstrap")
     bootstrap.declare_parameter("robot_package", "so_arm101_urdf")
     bootstrap.declare_parameter("config_dir", "")
+    bootstrap.declare_parameter("backend", "")
     robot_package = (
         bootstrap.get_parameter("robot_package").get_parameter_value().string_value
     )
     config_dir = (
         bootstrap.get_parameter("config_dir").get_parameter_value().string_value
     )
+    backend = bootstrap.get_parameter("backend").get_parameter_value().string_value
     paths = _resolve_paths(robot_package, config_dir)
     bootstrap.destroy_node()
 
@@ -82,7 +84,9 @@ def main() -> None:
         urdf_xacro=paths.urdf_xacro,
         base_path=paths.base_path,
     )
-    action_node = PipelineActionServer(paths=paths, config_store=store)
+    action_node = PipelineActionServer(
+        paths=paths, config_store=store, launch_backend=backend or None
+    )
 
     # 11 threads: 1 for the action's _execute (which blocks for minutes during
     # build/flash and seconds during reload), 1 for the reload service-client

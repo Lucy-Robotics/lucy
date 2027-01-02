@@ -5,8 +5,6 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from lucy_config_generator.backend_stack import BACKENDS
-from lucy_config_generator.backend_stack import write_backend_stack
 from lucy_config_generator.definition import seeded_text
 from lucy_gazebo import generated
 from lucy_gazebo import stack
@@ -27,7 +25,9 @@ def test_a_robot_of_the_repo_gets_a_complete_run_folder(robot_root, tmp_path):
     assert stack.main([str(robot_root), str(run_dir)]) == 0
 
     urdf = ET.parse(run_dir / "robot.urdf").getroot()
-    hardware = [plugin.text for plugin in urdf.findall("./ros2_control/hardware/plugin")]
+    hardware = [
+        plugin.text for plugin in urdf.findall("./ros2_control/hardware/plugin")
+    ]
     assert set(hardware) == {"gz_ros2_control/GazeboSimSystem"}
     plugins = [plugin.get("filename") for plugin in urdf.findall("./gazebo/plugin")]
     assert any("gz_ros2_control" in name for name in plugins)
@@ -38,15 +38,16 @@ def test_a_robot_of_the_repo_gets_a_complete_run_folder(robot_root, tmp_path):
     assert rsp["robot_state_publisher"]["ros__parameters"]["use_sim_time"] is True
     bridge = yaml.safe_load((run_dir / "gazebo_bridge.yaml").read_text("utf-8"))
     assert "/clock" in [entry["ros_topic_name"] for entry in bridge]
-    assert isinstance(yaml.safe_load((run_dir / "cameras.yaml").read_text("utf-8")), list)
+    assert isinstance(
+        yaml.safe_load((run_dir / "cameras.yaml").read_text("utf-8")), list
+    )
 
 
 def test_a_robot_without_a_gazebo_folder_writes_nothing(tmp_path, capsys):
-    robot_root = tmp_path / "robocar_urdf"
-    robot_root.mkdir()
+    robot_root = SO_ARM101.with_name("robocar_urdf")
     assert stack.main([str(robot_root), str(tmp_path / "run")]) == 1
     assert "robocar_urdf cannot run in Gazebo" in capsys.readouterr().err
-    assert not (tmp_path / "run").exists()
+    assert not any(tmp_path.iterdir())
 
 
 def test_the_core_cache_is_neither_read_nor_written(tmp_path):
@@ -60,7 +61,9 @@ def test_the_core_cache_is_neither_read_nor_written(tmp_path):
 
 def test_two_robots_keep_their_own_files(tmp_path):
     first, second = ROBOTS[:2]
-    bridge = tmp_path / "cache" / "robots" / first.name / "gazebo" / "gazebo_bridge.yaml"
+    bridge = (
+        tmp_path / "cache" / "robots" / first.name / "gazebo" / "gazebo_bridge.yaml"
+    )
     assert stack.main([str(first), str(tmp_path / "first")]) == 0
     before = bridge.stat().st_mtime_ns
     assert stack.main([str(second), str(tmp_path / "second")]) == 0
@@ -138,13 +141,35 @@ def test_calibrated_limits_reach_the_simulated_urdf(tmp_path, monkeypatch):
     assert len(limits) == 6
 
 
-def test_a_failed_gazebo_render_leaves_the_other_backends_working(tmp_path, monkeypatch):
+def test_a_given_configuration_replaces_the_active_one(tmp_path, monkeypatch):
+    def rate(value):
+        return lambda data: data["controller_manager"].update(update_rate=value)
+
+    for name, value in (("config", 100), ("given", 37)):
+        _write_active(tmp_path / name, SO_ARM101, rate(value))
+    monkeypatch.setenv("LUCY_CONFIG_DIR", str(tmp_path / "config"))
+    given = tmp_path / "given" / "active.yaml"
+    run_dir = tmp_path / "run"
+    assert stack.main([str(SO_ARM101), str(run_dir), "--config", str(given)]) == 0
+    assert "update_rate: 37" in (run_dir / "controllers.yaml").read_text("utf-8")
+    assert (run_dir / "source.yaml").read_bytes() == given.read_bytes()
+
+
+def test_a_failure_keeps_the_previous_run_folder(tmp_path, monkeypatch, capsys):
     def broken(*_args):
         raise ValueError("broken template")
 
+    argv = [str(SO_ARM101), str(tmp_path / "run")]
+    assert stack.main(argv) == 0
+    before = {path.name: path.read_bytes() for path in (tmp_path / "run").iterdir()}
+    _write_active(
+        tmp_path / "config",
+        SO_ARM101,
+        lambda data: data["controller_manager"].update(update_rate=37),
+    )
+    given = ["--config", str(tmp_path / "config" / "active.yaml")]
     monkeypatch.setattr(generated, "render_gazebo_xacro", broken)
-    with pytest.raises(ValueError, match="broken template"):
-        stack.main([str(ROBOTS[0]), str(tmp_path / "run")])
-    for backend in BACKENDS:
-        write_backend_stack(ROBOTS[0], backend, tmp_path / backend)
-        assert (tmp_path / backend / "robot.urdf").is_file()
+    assert stack.main([*argv, *given]) == 1
+    assert "broken template" in capsys.readouterr().err
+    after = {path.name: path.read_bytes() for path in (tmp_path / "run").iterdir()}
+    assert after == before

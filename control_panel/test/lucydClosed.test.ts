@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { render, waitFor } from './react-harness.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
+import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { RobotInstancesProvider, useRobotInstancesContext } from '../src/contexts/RobotInstancesContext.tsx';
 
 const Shown = () => {
@@ -12,7 +13,7 @@ const Shown = () => {
 
 test('Lucy is closed from the moment lucyd says so until it answers again', async () => {
     const lucyd = fakeLucyd(['emulator']);
-    const page = await render(React.createElement(RobotInstancesProvider, null, React.createElement(Shown)));
+    const page = await render(React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, React.createElement(Shown))));
     const shows = (text: string) => waitFor(() => page.container.textContent === text);
     assert.ok(await shows('open connected'));
     await lucyd.shutDown();

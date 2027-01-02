@@ -121,6 +121,23 @@ try {
     const command = lastCommand();
     assert.ok(Math.abs(command.Rotation - 0.1) < 1e-6, 'a joint with torque keeps its target');
 
+    await act(async () => fakeRos.emit('/lucy/active_client', { data: 'another-panel' }));
+    await act(async () => fakeRos.emit('/joint_states', { name: ['Rotation', 'Pitch', 'Elbow'], position: [0.7, 0.27, 0.37] }));
+    await act(() => wait(150));
+    await act(async () => fakeRos.emit('/so_arm_controller/joint_trajectory', {
+        joint_names: ['Rotation', 'Pitch', 'Elbow'], points: [{ positions: [1.2, 0.3, 0.4] }],
+    }));
+    await act(() => wait(150));
+    const commandsBefore = published('/so_arm_controller/joint_trajectory').length;
+    await act(async () => fakeRos.emit('/lucy/active_client', { data: ControlModeHandler.getInstance().clientId }));
+    assert.equal(published('/so_arm_controller/joint_trajectory').length, commandsBefore + 1, 'control taken from another panel stops its last move at once');
+    assert.ok(Math.abs(lastCommand().Rotation - 0.7) < 1e-6, 'the arm stays where it is, not where the sliders were');
+    assert.ok(Math.abs(lastCommand().Elbow - 0.4) < 1e-6, 'a joint that hangs just under its target keeps it, so it does not sink further');
+    assert.ok(Math.abs(lastCommand().Pitch - 0.27) < 1e-6, 'a limp joint is commanded where it hangs');
+    await act(() => wait(650));
+    assert.ok(published('/so_arm_controller/joint_trajectory').length > commandsBefore + 1, 'the sliders are sent again after that');
+    assert.ok(Math.abs(lastCommand().Rotation - 0.7) < 1e-6, 'the sliders moved to where the arm is');
+
     await act(async () => fakeRos.emit('/lucy/active_client', { data: '' }));
     controlReply = { success: false, message: 'servos are not powered' };
     await act(async () => toggle().click());
@@ -136,6 +153,18 @@ try {
     assert.match(banner()!.textContent ?? '', /^Servos are not powered/, 'the banner says why, as the registry does');
     await blocked('');
     assert.ok(await waitFor(() => banner() === null), 'the banner goes once the registry unblocks control');
+
+    const setConnection = (status: string) => act(async () => (bridge as unknown as { setConnectionStatus(status: string): void }).setConnectionStatus(status));
+    await setConnection('disconnected');
+    await setConnection('connected');
+    await act(async () => fakeRos.emit('/lucy/active_client', { data: ControlModeHandler.getInstance().clientId }));
+    assert.ok(await waitFor(() => toggle()?.getAttribute('aria-pressed') === 'true'), 'control is back with the connection');
+    const commandsBeforeMeasure = published('/so_arm_controller/joint_trajectory').length;
+    await act(() => wait(700));
+    assert.equal(published('/so_arm_controller/joint_trajectory').length, commandsBeforeMeasure, 'nothing is sent until the arm says where it is');
+    await encoderAt(-0.3, 0.3);
+    assert.ok(await waitFor(() => published('/so_arm_controller/joint_trajectory').length > commandsBeforeMeasure), 'the arm is commanded once it did');
+    assert.ok(Math.abs(lastCommand().Rotation - -0.3) < 1e-6, 'the first command after a reconnection is where the arm is');
 } finally {
     Date.now = realNow;
     await page.unmount();

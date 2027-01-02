@@ -185,7 +185,7 @@ const ConfigurationPage = () => {
                 <Alert
                     type="error"
                     style={{ marginBottom: 12 }}
-                    message="SYSTEM VALIDATION (FROM CONFIG/SAVE)"
+                    title="SYSTEM VALIDATION (FROM CONFIG/SAVE)"
                     description={
                         <div style={{ maxHeight: 220, overflow: 'auto' }}>
                             <ul style={{ marginBottom: 8, paddingLeft: 18 }}>
@@ -218,7 +218,7 @@ const ConfigurationPage = () => {
                 <Alert
                     type="warning"
                     style={{ marginBottom: 12 }}
-                    message="URDF CROSS-CHECK WARNINGS (SAVED ANYWAY IF SUCCESS)"
+                    title="URDF CROSS-CHECK WARNINGS (SAVED ANYWAY IF SUCCESS)"
                     description={
                         <ul style={{ marginBottom: 0, paddingLeft: 18 }}>
                             {hw.urdfWarnings.map((w, i) => (
@@ -258,7 +258,6 @@ const ConfigurationPage = () => {
                 runPreparing={hw.runPreparing}
                 onConfirmPendingEnable={hw.confirmPendingEnableAndRun}
                 onCancelPendingEnable={hw.cancelPendingEnableConfirm}
-                generatedFileNames={hw.generatedFileNames}
             />
 
             {hw.yamlDoc ? (
