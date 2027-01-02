@@ -57,7 +57,6 @@ function parseRunningOffsets(urdfXml: string): Map<string, number> {
   return out;
 }
 
-/** Where a simulator starts the joints, such as around the object to grab. The other backends ignore it. */
 export function parseStartPose(urdfXml: string): Map<string, number> {
   const robot = new DOMParser().parseFromString(urdfXml, 'text/xml').documentElement;
   const pose = declaresSimulated(robot) && robot.querySelector('lucy_start_pose');

@@ -20,12 +20,6 @@ sts3215:
       # https://github.com/TheRobotStudio/SO-ARM100/blob/main/Simulation/SO101/so101_new_calib.xml
       # The rest measured by Rhoban (Apache-2.0), put together as its bam/feetech/actuator.py does:
       # https://github.com/Rhoban/bam/blob/main/bam/params/feetech_sts3215_12V/m6.json
-      # load_per_rad: 0.166 * error_gain_ratio * P, where P is the 16 of PositionGains::SO101 (gains.rs)
-      # stiffness: load_per_rad * 12 V * kt / R
-      # velocity_gain: kt^2 / R
-      # damping: friction_viscous
-      # goal_speed: max_velocity
-      # goal_acceleration: MAXIMUM_ACCELERATION (gains.rs) * 100 steps/s^2, 4096 steps per turn
       # friction, to start: friction_base / (1 - load_friction_external - load_friction_external_stribeck)
       # moving_friction, above moving_rad_s (dtheta_stribeck): friction_base / (1 - load_friction_external)
       dynamics:

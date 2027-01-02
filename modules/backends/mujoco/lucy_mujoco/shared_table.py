@@ -91,7 +91,6 @@ class SharedTable:
         return int(self._table["command_seq"])
 
     def read_command(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-        """Return the goals, where the torque is on, and the speeds: 0 sets no limit."""
         seq = self.command_seq
         goals = self._table["commands"].copy()
         torque_on = self._table["torque_enabled"] >= 0.5

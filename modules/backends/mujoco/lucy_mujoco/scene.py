@@ -169,7 +169,6 @@ def _joint_dynamics(actuator_model: str | None, gain: float) -> dict[str, float]
 
 
 def released_dynamics(actuator_model: str | None, gain: float) -> tuple[float, float]:
-    """Return the friction once moving without power, and the speed it starts at."""
     dynamics = _joint_dynamics(actuator_model, gain)
     return (
         dynamics.get("moving_friction", 0.0),
@@ -180,7 +179,6 @@ def released_dynamics(actuator_model: str | None, gain: float) -> tuple[float, f
 def firmware_figures(
     actuator_model: str | None, gain: float
 ) -> tuple[float, float, float]:
-    """Return the speed and acceleration of the goal inside the servo, and its load by error."""
     dynamics = _joint_dynamics(actuator_model, gain)
     return (
         dynamics.get("goal_speed", NO_LIMIT),

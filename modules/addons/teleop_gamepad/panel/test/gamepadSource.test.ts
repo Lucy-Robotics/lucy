@@ -163,6 +163,29 @@ test('a gamepad that appears during a rebind does not answer for the one of the 
     assert.match(page.text(), /Press a button\.\.\./);
 });
 
+test('a gamepad unplugged during a rebind does not let the one of the robot answer with an input it already holds', async (t) => {
+    const page = await openWindow(t, { plugged: DUALSENSE });
+    const holding = (...held: number[]) => ({ ...REST, buttons: REST.buttons.map((_, i) => Number(held.includes(i))) });
+    await page.robotGamepad(holding(3));
+    assert.equal(page.source(), 'browser');
+    await page.click('button[aria-label="Rebind Stop"]');
+    await page.plug(null);
+    await page.robotGamepad(holding(3));
+    assert.equal(page.source(), 'car');
+    assert.match(page.text(), /Press a button\.\.\./);
+    await page.robotGamepad(holding(3, 7));
+    assert.doesNotMatch(page.text(), /Press a button\.\.\./);
+});
+
+test('a click on the gamepad taken by itself is a choice too', async (t) => {
+    const page = await openWindow(t);
+    await page.robotGamepad();
+    assert.equal(page.source(), 'car');
+    assert.equal(chosenSource(), null);
+    await page.choose('car');
+    assert.equal(chosenSource(), 'car');
+});
+
 test('a DualSense is drawn as a PlayStation gamepad and nothing is saved by itself', async (t) => {
     const page = await openWindow(t, { plugged: DUALSENSE });
     assert.match(page.drawing()!, /PlayStation/);
@@ -209,14 +232,22 @@ test('the DualSense panel and Vibrate stay whichever source is chosen', async (t
     assert.doesNotMatch(page.text(), /touchpad/);
 });
 
-test('the DualSense can be connected before any press, unless the gamepad is on another computer', async (t) => {
+function supportHid(t: TestContext) {
     const hid = Object.assign(new EventTarget(), { getDevices: async () => [], requestDevice: async () => [] });
     Object.defineProperty(navigator, 'hid', { configurable: true, value: hid });
     t.after(() => Reflect.deleteProperty(navigator, 'hid'));
+}
+
+test('the DualSense can be connected before any press on the computer that runs Lucy', async (t) => {
+    supportHid(t);
     const here = await openWindow(t, { lucyOn: 'localhost' });
     assert.ok(here.button('Connect the DualSense'));
     await here.robotGamepad();
     assert.ok(here.button('Connect the DualSense'));
+});
+
+test('elsewhere it can be too, unless the gamepad is on the computer that runs Lucy', async (t) => {
+    supportHid(t);
     const away = await openWindow(t);
     assert.ok(away.button('Connect the DualSense'));
     await away.robotGamepad();

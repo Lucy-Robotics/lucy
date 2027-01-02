@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import type { ActionInfo, Controls } from '../bindings.ts';
 import { jointSpeeds, triggerAngles } from '../jointSpeeds.ts';
-import { jointTarget, MAX_LEAD_RAD, triggerGoals } from '../jointTarget.ts';
+import { jointTarget, loadedJaws, MAX_LEAD_RAD, triggerGoals } from '../jointTarget.ts';
 
 const DEGREE = Math.PI / 180;
 const ACTIONS: ActionInfo[] = [
@@ -79,6 +79,21 @@ test('a joint still on its way to another pose is held where it is', () => {
     assert.deepEqual(pose, { Elbow: 0.2, Roll: 0.05 });
 });
 
+function heldWith(measured: number[], loads: [string, number][], unbound = jaw(0, 1)) {
+    const target = jointTarget();
+    for (const angle of measured) target.watchGrips(loadedJaws(ACTIONS, new Map(loads)), [{ ...unbound, actualValue: angle }]);
+    return target.advance({ Elbow: 1 }, [joint(), unbound], 0.05)!;
+}
+
+test('moving another joint keeps the grip of a jaw without a trigger, and stops one still on its way', () => {
+    const still = Array(4).fill(1);
+    assert.equal(heldWith(still, [['Jaw', 0.5]]).Jaw, undefined);
+    assert.equal(heldWith(still, []).Jaw, undefined);
+    assert.equal(heldWith(still, [['Jaw', 0.02]]).Jaw, 1);
+    assert.equal(heldWith([1.4, 1.2, 1.1, 1], [['Jaw', 0.5]]).Jaw, 1);
+    assert.equal(heldWith([1], [['Jaw', 0.5]]).Jaw, 1);
+});
+
 test('a joint stops where it is when its stick is released, while another one goes on', () => {
     const target = jointTarget();
     const arm = [joint({ actualValue: 0 }), joint({ name: 'Roll' })];
@@ -114,6 +129,11 @@ function releasedJaw(held: number, goals: number[], measured: number[]) {
 
 test('a jaw that presses on an object keeps its grip when the deadman is released', () => {
     assert.equal(releasedJaw(0, Array(8).fill(0), Array(8).fill(1)), 0);
+});
+
+test('a jaw that settled on the object just before the release keeps its grip too', () => {
+    assert.equal(releasedJaw(2, Array(5).fill(0.9), [1.2, 1, 1, 1, 1]), 0.9);
+    assert.equal(releasedJaw(0, [0], [1]), 0);
 });
 
 test('a jaw on its way stops where it is when the deadman is released', () => {

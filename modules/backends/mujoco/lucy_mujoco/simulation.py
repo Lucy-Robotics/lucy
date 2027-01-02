@@ -18,6 +18,7 @@ import numpy as np
 
 # A slider moves the goal in small jumps, and each one asks for the full torque for an instant.
 TORQUE_AVERAGE_S = 0.2
+NO_SPEED_LIMIT = 0.0
 
 
 class Simulation:
@@ -83,9 +84,8 @@ class Simulation:
         group: ServoGroup,
         servo_angles: np.ndarray,
         torque_on: np.ndarray,
-        servo_speeds: np.ndarray | float = 0.0,
+        servo_speeds: np.ndarray | float = NO_SPEED_LIMIT,
     ) -> None:
-        """Move to the angles, at the speeds for a servo of known firmware: 0 sets no limit."""
         servos = self._servos[group.node]
         waking = self._released[servos] & torque_on
         angles = self.data.qpos[self._angle_index[servos]]
@@ -94,7 +94,7 @@ class Simulation:
         )
         self._ramp_speeds[servos] *= ~waking
         self._goals[servos] = group.joint_angles(servo_angles)
-        is_limited = (servo_speeds > 0) & ~np.isnan(self._load_per_rad[servos])
+        is_limited = (servo_speeds > NO_SPEED_LIMIT) & ~np.isnan(self._load_per_rad[servos])
         self._speed_limits[servos] = np.minimum(
             self._goal_speed[servos],
             np.where(is_limited, servo_speeds * np.abs(group.gain), np.inf),
@@ -131,7 +131,6 @@ class Simulation:
         )
 
     def _ramp_goals(self) -> None:
-        """Move each servo's own goal to the one it received, braking in time to stop on it."""
         step_s = self.model.opt.timestep
         speed_step = self._goal_acceleration * step_s
         error = self._goals - self._ramped_goals
@@ -144,7 +143,6 @@ class Simulation:
         self._ramped_goals += self._ramp_speeds * step_s
 
     def _drive_errors(self) -> np.ndarray:
-        """Return how far each ramped goal is, up to the error that drives the motor fully."""
         errors = self._ramped_goals - self.data.qpos[self._angle_index]
         return np.clip(errors, -self._full_drive_errors, self._full_drive_errors)
 
@@ -156,11 +154,6 @@ class Simulation:
         return group.servo_torques(self._torques[self._servos[group.node]])
 
     def servo_loads(self, group: ServoGroup) -> np.ndarray:
-        """
-        Return the share of the full drive, -1 to 1: what colours the panel's heat map.
-
-        A servo of known firmware drives its motor by its error, whatever torque comes out.
-        """
         servos = self._servos[group.node]
         drives = (self._drive_errors() * self._load_per_rad)[servos]
         loads = np.where(
