@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import json
+from pathlib import Path
+import tomllib
 
 from car import CAR
+from lucy_teleop_gamepad import gamepad_node
 from lucy_teleop_gamepad.gamepad_node import DriveTeleop
 from lucy_teleop_gamepad.robot_controls import RobotControls
 from lucy_teleop_gamepad.settings_node import GamepadSettings
@@ -42,6 +45,43 @@ def test_the_car_keeps_the_bindings_saved_before_robots_had_their_own(state):
     assert status["controls"] == SAVED_BEFORE
     assert status["max_speed"] == 4.0
     assert status["actions"] == CAR.actions
+
+
+def test_only_the_first_car_takes_them(state):
+    DriveTeleop("car", CAR)
+    assert DriveTeleop("car", CAR)._status_fields()["controls"] == SAVED_BEFORE
+    second = DriveTeleop("second_car", CAR)
+    assert second._status_fields()["controls"] == CAR.defaults["xbox"]
+
+
+def test_an_outdated_file_of_the_robot_gives_its_defaults(state):
+    state.mkdir()
+    outdated = {"controller": "xbox", "controls": {"deadman": 10, "gone": 1}}
+    (state / "car.json").write_text(json.dumps(outdated))
+    status = DriveTeleop("car", CAR)._status_fields()
+    assert status["controls"] == CAR.defaults["xbox"]
+
+
+def test_the_unit_reads_a_robot_that_has_no_ros_package(state, tmp_path, monkeypatch):
+    rclpy.try_shutdown()
+    config = tmp_path / "modules" / "robots" / "my_arm" / "config"
+    config.mkdir(parents=True)
+    actions = [
+        {"label": "", "hint": "", "degrees_per_s": 60, **action}
+        for action in ARM.actions
+    ]
+    described = {"actions": actions, "defaults": ARM.defaults["xbox"]}
+    (config / "gamepad.yaml").write_text(json.dumps(described))
+    manifest = tomllib.loads((Path(__file__).parents[2] / "module.toml").read_text())
+    for name, value in manifest["units"]["gamepad@"]["env"].items():
+        value = value.replace("%w", str(tmp_path)).replace("%1", "my_arm")
+        monkeypatch.setenv(name, value)
+    started = []
+    monkeypatch.setattr(
+        rclpy, "spin", lambda node: started.append(node._status_fields())
+    )
+    gamepad_node.main()
+    assert started[0]["controls"] == {"deadman": 9, "elbow": None}
 
 
 def test_another_robot_ignores_them_and_saves_its_own(state):
