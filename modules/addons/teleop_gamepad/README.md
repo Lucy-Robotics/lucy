@@ -9,7 +9,8 @@ Its parameters are in `ros/config/joy.yaml`.
 ## Controllers and rebinding
 
 GAMEPAD in the left bar of the control page opens a window that picks the controller: Xbox (also the Logitech F710 in X mode), PlayStation, or any gamepad as raw values: each numbered button on or off, and a bar per axis.
-You choose between the gamepad of the robot (host), the computer that runs Lucy, and the one of the web browser (this device): the window opens on the first that sends, and only you change it.
+You choose between the gamepad of the robot (host), the computer that runs Lucy, and the one of the web browser (this device): the click applies at once, without Save, and this browser remembers it.
+Until you choose, the connected one is taken; a chosen one that is absent says so, and the other does not replace it.
 A Sony or an Xbox gamepad that the web browser sees is drawn as itself, without changing what is saved.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 Its three parts are Input, what the gamepad sends, Effects, what you can send to it, and Controls, what each input does on the robot: a pressed one turns green there too.
@@ -53,7 +54,8 @@ The gamepad of the web browser (this device) is read with the Gamepad API: press
 The drive pad in the wheel drive card drives while pressed: up is forward, left steers left, and releasing it stops.
 Its knob follows that gamepad and the keyboard too, gray until the deadman is held.
 W or Up and S or Down drive, A or Left and D or Right steer, and Space stops; keys typed in a text field are ignored.
-The gamepad of the robot (host) wins while its deadman is held, otherwise the panel does.
+With Robot (host) chosen, the panel does not send the gamepad of the web browser.
+The gamepad of the robot (host) wins while its deadman is held, whatever the choice, otherwise the panel does.
 A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dropped Wi-Fi link stops it too.
 When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.
 The panel sends one released message when the tab is hidden, the window loses focus or its gamepad disconnects.

@@ -6,6 +6,7 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { TAKE_CONTROL_TOOLTIP, WheelDrive } from '../WheelDrive.tsx';
+import { chooseSource } from '../gamepadSource.ts';
 import module from '../index.tsx';
 import { usePauseDrive } from '../settingsOpen.ts';
 import { REST_AFTER_CONTROL_MS, TRIED_LINGER_MS } from '../usePanelDrive.ts';
@@ -233,7 +234,7 @@ test('taking control sends the deadman released for a moment, so the first key p
 /** W3C index of the button that is number 5 of game_controller_node, the deadman here. */
 const GUIDE = 16;
 
-test('a gamepad deadman held while taking control is never reported released', async () => {
+test('a gamepad deadman held while taking control is never reported released, and choosing the one of the robot releases it', async () => {
     const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === GUIDE, value: i === GUIDE ? 1 : 0, touched: false }));
     const pad = { connected: true, id: 'pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
@@ -243,9 +244,13 @@ test('a gamepad deadman held while taking control is never reported released', a
         const { ros, view, joys } = await renderWheelDrive(true, DRIVING);
         await act(() => wait(120));
         assert.ok(joys().length > 0 && joys().every((joy) => joy.buttons[5] === 1));
+        await act(async () => chooseSource('car'));
+        await act(() => wait(60));
+        assert.equal(joys().at(-1)!.buttons[5], 0);
         await view.unmount();
         await ros.setConnection('disconnected');
     } finally {
+        localStorage.clear();
         Reflect.deleteProperty(navigator, 'getGamepads');
         Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
         Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');

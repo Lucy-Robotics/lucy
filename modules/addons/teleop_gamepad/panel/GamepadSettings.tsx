@@ -18,6 +18,7 @@ import { DualSensePanel } from './DualSensePanel.tsx';
 import { DualSenseSensors } from './DualSenseSensors.tsx';
 import { useDualSenseDevice } from './dualSenseDevice.ts';
 import { isDualSenseId } from './dualsenseReport.ts';
+import { chooseSource, drivingSource, useChosenSource, type GamepadSource } from './gamepadSource.ts';
 import { JOY_TOPIC, robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
 import { useBindingCapture } from './useBindingCapture.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
@@ -27,9 +28,9 @@ const { Text } = Typography;
 const JOY_THROTTLE_MS = 50;
 /** game_controller_node repeats its last message, so a silent /joy means an unplugged gamepad. */
 const JOY_LOST_MS = 1000;
-const SOURCES = { car: 'Robot (host)', browser: 'Web browser (this device)' };
+const SOURCES: Record<GamepadSource, string> = { car: 'Robot (host)', browser: 'Web browser (this device)' };
+const ABSENT: Record<GamepadSource, string> = { car: 'no gamepad', browser: 'press a button' };
 const FOLLOWED = { car: 'its own gamepad', panel: 'the control panel' };
-type Source = keyof typeof SOURCES;
 
 const PRESSED = 0.5;
 const NO_MARKS: Record<'l2' | 'r2', number[]> = { l2: [], r2: [] };
@@ -53,7 +54,6 @@ const Part = ({ title, width, children }: { title: string; width: string; childr
 
 export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const [carJoy, setCarJoy] = useState<JoyState | null>(null);
-    const [source, setSource] = useState<Source | null>(null);
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [layout, setLayout] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
@@ -72,8 +72,8 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     const seen = useBrowserGamepad();
     const { supported, device } = useDualSenseDevice();
     if (!device && marks !== NO_MARKS) setMarks(NO_MARKS);
-    const sending = seen ? 'browser' : carJoy ? 'car' : null;
-    if (!source && sending) setSource(sending);
+    const chosen = useChosenSource();
+    const source = drivingSource({ car: !!carJoy, browser: !!seen });
     const robotHere = robotIsHere();
     const drawn = robotHere || source === 'browser' ? seen : null;
     const controllerId = mapping?.controller ?? 'xbox';
@@ -117,10 +117,13 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Space wrap size={[16, 8]}>
                 <Radio.Group
-                    aria-label="Show the gamepad"
-                    value={source ?? 'car'}
-                    onChange={(event) => setSource(event.target.value as Source)}
-                    options={Object.entries(SOURCES).map(([value, label]) => ({ value, label }))}
+                    aria-label="Gamepad"
+                    value={source}
+                    onChange={(event) => chooseSource(event.target.value as GamepadSource)}
+                    options={(Object.keys(SOURCES) as GamepadSource[]).map((value) => ({
+                        value,
+                        label: <>{SOURCES[value]}{value === chosen && !joy && <Text type="warning">, {ABSENT[value]}</Text>}</>,
+                    }))}
                 />
                 {joy && (
                     <Select
