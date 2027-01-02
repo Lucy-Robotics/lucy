@@ -10,7 +10,7 @@ import React from 'react';
 import type { JointControlState } from '../src/Constants/robotTypes.ts';
 import { JointCategory } from '../src/Components/ControlPage/JointCategory.tsx';
 import { JointControl } from '../src/Components/ControlPage/JointControl.tsx';
-import { JointMoveContext } from '../src/hooks/useJointMove.ts';
+import { createJointMoveStore, JointMoveContext } from '../src/hooks/useJointMove.ts';
 import { ToggleSwitch } from '../src/Components/ToggleSwitch.tsx';
 import { MovableModal } from '../src/Components/MovableModal.tsx';
 
@@ -168,6 +168,45 @@ test('a click on the rest mark sets exactly the default value, a drag from it mo
         await release();
         assert.ok(sent[1]! > 0.2, `the drag left the mark: ${sent[1]}`);
         assert.equal(sent.length, 2, 'one value for one release');
+    } finally {
+        await view.unmount();
+    }
+});
+
+test('a click anywhere on the rest mark sends the default that its bubble says', async () => {
+    const joint = { ...jaw, currentValue: 1, restValue: 0, minValue: -103.9 * Math.PI / 180, maxValue: 95.1 * Math.PI / 180 };
+    for (const x of [98.43, 98.5, 100, 110.35, 110.41]) {
+        const sent: number[] = [];
+        const { view, slider, press, release, shown } = await hoverSlider({ joint, onValueChange: (_, value) => sent.push(value) }, x);
+        try {
+            assert.equal(shown()?.textContent, 'Default: 0.0°', `at ${x} px`);
+            await press(slider, x);
+            await release();
+            assert.deepEqual(sent, [0], `at ${x} px`);
+        } finally {
+            await view.unmount();
+        }
+    }
+});
+
+test('emptying the number box sends nothing, and leaving it shows the angle again', async () => {
+    const sent: number[] = [];
+    const view = await render(React.createElement(JointControl, { joint: { ...jaw, currentValue: 0.8 }, onValueChange: (_: string, value: number) => sent.push(value), showDegrees: true }));
+    const box = view.container.querySelector('.ant-input-number-input') as HTMLInputElement;
+    const type = (text: string) => act(async () => {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(box, text);
+        box.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    try {
+        await act(async () => box.focus());
+        await type('');
+        assert.deepEqual(sent, []);
+        await act(async () => box.blur());
+        assert.equal(box.value, '45.8');
+        await act(async () => box.focus());
+        await type('');
+        await type('50');
+        assert.deepEqual(sent.map((value) => (value * 180 / Math.PI).toFixed(1)), ['50.0']);
     } finally {
         await view.unmount();
     }
@@ -364,6 +403,30 @@ test('a click after an arrow key pressed at the limit goes where it points', asy
         await press(slider, 150);
         await release();
         assert.deepEqual(sent.map((value) => (value * 180 / Math.PI).toFixed(1)), ['54.5']);
+    } finally {
+        await view.unmount();
+    }
+});
+
+test('a press beside the slider while an arrow key is held gives up the move, for the ghost too', async () => {
+    const store = createJointMoveStore();
+    const sent: number[] = [];
+    const view = await render(React.createElement(JointMoveContext.Provider, { value: store },
+        React.createElement(JointControl, { joint: { ...jaw, currentValue: 0.5 }, onValueChange: (_: string, value: number) => sent.push(value), showDegrees: true })));
+    const handle = () => view.container.querySelector('.ant-slider-handle')!;
+    const shown = () => (view.container.querySelector('.ant-input-number-input') as HTMLInputElement).value;
+    const before = shown();
+    const fire = (target: Element, event: Event) => act(async () => { target.dispatchEvent(event); });
+    try {
+        await fire(handle(), new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        await wait();
+        assert.notEqual(shown(), before);
+        await fire(view.container.querySelector('[aria-label^="Actual:"]')!, new window.Event('pointerdown', { bubbles: true }));
+        await fire(handle(), new window.FocusEvent('focusout', { bubbles: true }));
+        await wait();
+        assert.equal(shown(), before);
+        assert.equal(store.get(), null, 'the ghost goes back to the joint');
+        assert.deepEqual(sent, []);
     } finally {
         await view.unmount();
     }

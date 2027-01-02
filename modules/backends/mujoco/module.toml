@@ -63,6 +63,7 @@ type = "service"
 description = "MuJoCo, in place of the firmware of the robot"
 exec = ["ros2", "run", "lucy_mujoco", "mujoco-bridge", "%t/%i/robot.urdf", "%w/.lucy/headless"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
+ready = { exec = ["python", "-m", "lucy_mujoco.wait_for_simulation", "%t/%i/robot.urdf"], timeout = 90 }
 requires = ["mujoco.control@%i"]
 after = ["mujoco.control@%i"]
 restart = "on-failure"

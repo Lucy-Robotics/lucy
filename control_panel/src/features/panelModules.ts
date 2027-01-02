@@ -92,10 +92,12 @@ const BUILT = import.meta.glob<PanelModule>(
     { eager: true, import: 'default' },
 );
 
+const moduleId = (path: string) => path.split('/').at(-3) ?? '';
+
 /** The panel of the packages holds every module and its page lists the installed ones. Vite builds only those. */
 export function installedModules<T>(built: Record<string, T>, installed?: string[]): T[] {
     return Object.entries(built)
-        .filter(([path]) => !installed || installed.includes(path.split('/').at(-3) ?? ''))
+        .filter(([path]) => !installed || installed.includes(moduleId(path)))
         .map(([, module]) => module);
 }
 
@@ -109,6 +111,8 @@ export function isAnotherPage(html: string): boolean {
     const script = document.querySelector('script[src*="/assets/"]')?.getAttribute('src');
     return !!script && html.includes('/assets/') && !html.includes(script);
 }
+
+const MODULE_IDS = new Map(Object.entries(BUILT).map(([path, module]) => [module as object, moduleId(path)]));
 
 const WINDOW_MODULES = MODULES.filter((module): module is PanelModule & Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
 
@@ -127,7 +131,10 @@ const withoutControl = (page: ControlPage): ControlPage =>
 export function useModuleWindows(page: ControlPage) {
     const { pathname } = useLocation();
     const isCovered = CONTROL_PATHS.includes(pathname);
-    return WINDOW_MODULES.map((module) => module.useWindow(isCovered && module.controlPath !== pathname ? withoutControl(page) : page));
+    return WINDOW_MODULES.map((module) => ({
+        ...module.useWindow(isCovered && module.controlPath !== pathname ? withoutControl(page) : page),
+        id: MODULE_IDS.get(module) ?? '',
+    }));
 }
 
 
