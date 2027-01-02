@@ -34,7 +34,6 @@ import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
 import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
-import type { StackStatus } from '../Utils/stackStatus.ts';
 import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { useHeld, useSwitchHold } from '../hooks/useSwitchHold.ts';
 import { usePublishTargetPose } from '../hooks/usePublishTargetPose.ts';
@@ -182,7 +181,7 @@ export const RobotControlPanel: React.FC = () => {
     const launcher = useRobotSelection(isConnected, launcherStatus);
     const lucyd = useLucydRobotSelection(isConnected);
     const { isAsking: isAskingLucyd, moduleUpdate } = useRobotInstancesContext();
-    const launchedStatus = lucyd ? lucyd.stackStatus : launcherStatus;
+    const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
     const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
     const launcherModules = useLucyModules(isConnected);
@@ -216,10 +215,6 @@ export const RobotControlPanel: React.FC = () => {
         () => ControlModeHandler.getInstance().blockedReason
     );
     const calibrationIdentity = useCalibrationIdentity();
-    const isSimulationRestarting = simulated && blockedReason !== '' && !!robots?.active;
-    const stackStatus: StackStatus | null = isSimulationRestarting && launchedStatus?.status === 'running'
-        ? { ...launchedStatus, ready: false, status: 'loading', label: '' }
-        : launchedStatus;
     const stackNotReady = stackStatus && (stackStatus.status !== 'running' || !stackStatus.ready)
         ? `Lucy is not ready (${stackStatus.label || stackStatus.status})`
         : '';

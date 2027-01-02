@@ -91,7 +91,7 @@ export function robotTemplateOf(modules: ModuleInfo[], instance: string): string
 
 /** Where an instance stands, as the control page shows it. */
 export interface InstanceStack {
-    /** The unit that launched the instance is active and nothing of the instance is still starting or stopping. */
+    /** The unit that launched the instance is active, nothing of the instance has a pending job and its backend restarts no unit. */
     ready: boolean;
     /** Units that failed: a target stays active when a `wants` member fails, so they must be shown. */
     failed: string[];
@@ -100,11 +100,14 @@ export interface InstanceStack {
 /** Whether the robot of `instance` is up, from its concrete units (`<module>.<unit>@<instance>`). */
 export function instanceStack(modules: ModuleInfo[], instance: string): InstanceStack {
     const suffix = `@${instance}`;
-    const units = modules.flatMap((module) => module.units).filter((unit) => !unit.template && unit.name.endsWith(suffix));
+    const unitsOf = (from: ModuleInfo[]) => from.flatMap((module) => module.units).filter((unit) => !unit.template && unit.name.endsWith(suffix));
+    const units = unitsOf(modules);
+    // Only the backend: an addon or the bridge of an unplugged board restarts for ever beside a robot that runs.
+    const isBackendRestarting = unitsOf(modules.filter((module) => module.module_type === 'backend')).some((unit) => unit.state === 'activating');
     const template = robotTemplateOf(modules, instance);
     const root = template === undefined ? undefined : units.find((unit) => unit.name === `${template}${instance}`);
     return {
-        ready: root?.state === 'active' && units.every((unit) => !unit.job),
+        ready: root?.state === 'active' && !isBackendRestarting && units.every((unit) => !unit.job),
         failed: units.filter((unit) => unit.state === 'failed').map((unit) => unit.name),
     };
 }
