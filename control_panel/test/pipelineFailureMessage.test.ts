@@ -80,7 +80,7 @@ test('activating the preset of the plugged arm tells which boards were flashed b
         useBootRouting();
         return null;
     };
-    const view = await render(React.createElement(MemoryRouter, null, React.createElement(Probe)));
+    const view = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null, React.createElement(Probe))));
     assert.ok(await waitFor(() => warning.mock.callCount() > 0));
     assert.match(String(warning.mock.calls[0].arguments[0].description), EXPECTED);
     await view.unmount();

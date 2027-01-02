@@ -54,7 +54,7 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `restart`, `restart_sec` | `no`, `on-failure` or `always`; delay in seconds (default 1) |
 | `relaunch` | `false` on a template: after a lucyd crash the instance's leftovers are killed but it is not started again (default `true`). Starting such a unit, directly or as a dependency, bans the relaunch until the whole instance is stopped, even if that unit stops first. `hardware.robot@`, `hardware.stack@`, `hardware.control@`, `lucy.hardware@` and the `robot@` of each robot set it: a robot may move |
 | `restart_on` | Module types (`["addon"]`) the unit reads at startup: a `reload` restarts it when a module of that type was installed or removed |
-| `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped; `exclusive = [...]` values two instances may not share |
+| `resources` | `tcp_ports = 1` allocates one port per unit and instance (`%p`; more than 1 is refused), kept until the whole instance is stopped, unless another program took it while the unit was down; `exclusive = [...]` values two instances may not share |
 | `stop_timeout` | Seconds between the terminate signal and the kill (default 10) |
 | `ready` | `{ tcp = <port> }` or `{ exec = [...] }`, plus `timeout` (default 30 s): the service stays `activating` until the probe passes. A service that exits 5 times in a row before that is `failed`, whatever its `restart` |
 | `description` | Shown by the clients |
@@ -63,8 +63,8 @@ A unit is named `<module>.<name>`, for example `core.rsp@`.
 | `unit`, `on_active_sec`, `on_unit_active_sec`, `on_unit_inactive_sec` | Timers only, see below |
 
 A tag declared `exclusive` at the top of a `module.toml` allows at most one running unit with
-that tag per instance: lucyd refuses to start `lucy.hardware@arm` while `lucy.emulator@arm` is
-not inactive (a robot runs on one backend at a time). Any module may declare it.
+that tag per instance: lucyd refuses to start `lucy.hardware@arm` until `lucy.emulator@arm` and every
+process it started are down (a robot runs on one backend at a time). Any module may declare it.
 
 ```toml
 [tags.robot]
@@ -313,7 +313,7 @@ client, store); the client reconnects with a growing delay while the daemon is u
 
 | Task | Purpose |
 |------|---------|
-| `pixi run lucyd` | Daemon in the foreground; Ctrl-C stops every unit |
+| `pixi run lucyd` | Daemon in the foreground; Ctrl-C or closing the terminal stops every unit, unless it runs with `nohup` |
 | `pixi run lucy-tui` | Terminal interface |
 | `pixi run lucyctl -- start emulator.robot@so_arm101_urdf --wait` | Command line |
 | `eval "$(pixi run lucyctl -- env)"` | In any shell: the ROS tools see the running robot (`env so1` when several run) |

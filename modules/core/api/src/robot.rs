@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use parking_lot::Mutex;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
@@ -33,6 +34,7 @@ pub struct RobotLink {
     pub joint_names: watch::Sender<Vec<String>>,
     pub description: watch::Sender<String>,
     pub active_client: watch::Sender<String>,
+    pub is_handing_over: Arc<AtomicBool>,
     pub clients: Arc<Mutex<BTreeMap<String, usize>>>,
     pub sockets: watch::Sender<i32>,
     pub requests: mpsc::UnboundedSender<Request>,
@@ -54,6 +56,7 @@ impl RobotLink {
             joint_names: watch::channel(Vec::new()).0,
             description: watch::channel(String::new()).0,
             active_client: watch::channel(String::new()).0,
+            is_handing_over: Arc::default(),
             clients: Arc::default(),
             sockets: watch::channel(0).0,
             requests,
@@ -81,7 +84,12 @@ impl RobotLink {
     }
 
     pub fn is_active(&self, client_id: &str) -> bool {
-        *self.active_client.borrow() == client_id
+        !self.is_handing_over.load(Ordering::SeqCst) && *self.active_client.borrow() == client_id
+    }
+
+    pub fn is_held_by_another(&self, client_id: &str) -> bool {
+        let active = self.active_client.borrow();
+        !active.is_empty() && *active != client_id
     }
 
     pub fn active_target(&self, target: Option<&Target>) -> Option<JointFrame> {

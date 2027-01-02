@@ -7,12 +7,15 @@ import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
+import { describeRobot } from './describeRobot.ts';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { completeTour, replayTour } from '../src/features/controlTour/tourCompletion.ts';
 import { USB_ARM_TOPIC } from '../src/hooks/useUsbArm.ts';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
+
+const drivenBy = (plugin: string) => `<robot name="arm"><ros2_control><hardware><plugin>${plugin}</plugin></hardware></ros2_control></robot>`;
 
 Object.assign(globalThis, { Event: (window as unknown as { Event: typeof Event }).Event });
 
@@ -117,8 +120,22 @@ test('an alert of the toolbar takes the place of the offer', async () => {
     const { plug, notice, button, close } = await renderRunning({ services: { '/lucy/control': { success: false, message: 'refused' } } });
     await plug('follower', 1);
     assert.ok(notice());
+    await describeRobot(drivenBy('lucy_emulator_control/EmulatorSystem'));
+    assert.ok(await waitFor(() => !button('Control Robot')!.disabled));
     await act(async () => button('Control Robot')!.click());
     assert.ok(await waitFor(() => document.querySelector('.control-error')?.textContent === 'Refused'));
     assert.equal(notice(), null);
+    await describeRobot(null);
+    await close();
+});
+
+test('no arm is offered while the robot that answers is not the one lucyd runs', async () => {
+    const { plug, notice, close } = await renderRunning();
+    await plug('follower', 1);
+    assert.ok(notice());
+    await describeRobot(drivenBy('lucy_ros2_control_hardware/LucySystemHardware'));
+    assert.ok(await waitFor(() => /Not your robot/.test(document.body.textContent!)));
+    assert.equal(notice(), null);
+    await describeRobot(null);
     await close();
 });

@@ -111,7 +111,7 @@ async fn stopping_the_backend_frees_its_slot() {
         .await
         .unwrap();
     daemon
-        .wait_for("demo.emulator_stack@arm", ActiveState::Inactive)
+        .wait_for("demo.worker@arm", ActiveState::Inactive)
         .await;
     daemon.send(start("demo.arm_robot@arm")).await.unwrap();
     daemon.shutdown().await;
