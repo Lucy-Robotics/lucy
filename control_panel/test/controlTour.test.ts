@@ -261,7 +261,7 @@ test('without a robot the tour counts choosing one, and keeps counting it afterw
 
 test('each switch passes its own step only, even while the robot has no name yet', async () => {
     localStorage.clear();
-    const state = { hasRobot: true, hasSliders: false, isControlling: true, jointMoves: 0, robot: 'inmoov_urdf', backend: 'emulator', robotChoices: 2, backendChoices: 2, isPaused: false };
+    const state = { hasRobot: true, hasSliders: false, isControlling: true, jointMoves: 0, robot: 'inmoov_urdf', backend: 'mock', robotChoices: 2, backendChoices: 2, isPaused: false };
     const { rerender, container, unmount } = await render(React.createElement(ControlTour, state));
     const show = (change: Partial<typeof state>) => rerender(React.createElement(ControlTour, { ...state, isControlling: false, ...change }));
     await show({});

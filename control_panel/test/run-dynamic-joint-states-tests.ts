@@ -58,7 +58,7 @@ fakeRos.emit('/dynamic_joint_states', {
     interface_values: [{ interface_names: ['load', 'link_lost'], values: [0.2, 0] }],
 });
 description.setUrdf(MOCK_URDF);
-assert.deepEqual(reporting, [true, false], 'the emulator that replaces a simulator with efforts reports none');
+assert.deepEqual(reporting, [true, false], 'the mock that replaces a simulator with efforts reports none');
 stopReporting();
 description.setUrdf(null);
 

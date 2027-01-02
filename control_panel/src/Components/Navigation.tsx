@@ -58,14 +58,14 @@ const NavItem: React.FC<NavItemProps> = ({ to, label, icon, compact }) => {
 
 export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
-    const { emulated } = useActiveHardwareRos();
+    const { mocked } = useActiveHardwareRos();
 
     const compact = !screens.xl;
 
     return (
         <nav style={{ display: 'flex', justifyContent: screens.md ? 'center' : 'flex-start', gridColumn: 2 }}>
             <Space size={8}>
-                {navigationItems.filter(({ to }) => !emulated || to !== ROUTES.robotConfiguration).map(item => (
+                {navigationItems.filter(({ to }) => !mocked || to !== ROUTES.robotConfiguration).map(item => (
                     <NavItem key={item.to} {...item} compact={compact} />
                 ))}
             </Space>

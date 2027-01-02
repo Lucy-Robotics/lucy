@@ -16,7 +16,7 @@ test('the menu lists the installed backends with the running one selected', () =
 });
 
 test('a backend is shown with the name its module gives, else with its id', () => {
-    assert.deepEqual(['mujoco', 'emulator', 'simulation'].map(backendLabel), ['MuJoCo', 'Emulator', 'Simulation']);
+    assert.deepEqual(['mujoco', 'mock', 'simulation'].map(backendLabel), ['MuJoCo', 'Mock', 'Simulation']);
 });
 
 test('picking the running backend does nothing, another one selects it, manage opens the window', () => {
