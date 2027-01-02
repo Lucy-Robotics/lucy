@@ -21,6 +21,17 @@ def _sample_data() -> dict:
     }
 
 
+def _flash(**options) -> tuple[list[str], list[str]]:
+    failed: list[str] = []
+    flashed: list[str] = []
+    pipeline_flash.run_flash_phase(
+        on_confirmed=flashed.append,
+        on_failed=lambda board, _exc: failed.append(board),
+        **options,
+    )
+    return failed, flashed
+
+
 def test_run_flash_phase_skips_board_without_serial(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -40,10 +51,9 @@ def test_run_flash_phase_skips_board_without_serial(
     monkeypatch.setattr(pipeline_flash, "_run_command", fake_run_command)
     monkeypatch.setattr(pipeline_flash, "_wait_for_usb_serial", lambda *_a, **_k: True)
 
-    failed, flashed = pipeline_flash.run_flash_phase(
+    failed, flashed = _flash(
         data=_sample_data(),
         selected_boards=None,
-        boards_built_ok={"rp2040_right_arm", "rp2040_left_arm"},
         workspace_src=tmp_path,
         picotool_timeout_seconds=30,
         usb_wait_seconds=1,
@@ -60,40 +70,6 @@ def test_run_flash_phase_skips_board_without_serial(
     assert "E6617C93E37A6629" in calls[0]
 
 
-def test_run_flash_phase_skips_board_not_built_ok(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    monkeypatch.setenv("LUCY_PIPELINE_FLASH_POST_LOAD_DELAY_SEC", "0")
-    fw_src = tmp_path / "fw"
-    fw_build = fw_src / "build"
-    fw_build.mkdir(parents=True)
-    (fw_build / "pico_micro_ros_right_arm.uf2").write_bytes(b"uf2")
-
-    calls: list[list[str]] = []
-
-    def fake_run_command(*, cmd: list[str], **_kwargs):
-        calls.append(cmd)
-
-    monkeypatch.setattr(pipeline_flash, "_run_command", fake_run_command)
-
-    failed, flashed = pipeline_flash.run_flash_phase(
-        data=_sample_data(),
-        selected_boards=None,
-        boards_built_ok=set(),
-        workspace_src=tmp_path,
-        picotool_timeout_seconds=30,
-        usb_wait_seconds=1,
-        uptime_wait_seconds=0,
-        wait_uptime=None,
-        feedback=lambda **_kwargs: None,
-        log_error=lambda _msg: None,
-    )
-
-    assert failed == []
-    assert flashed == []
-    assert calls == []
-
-
 def test_run_flash_phase_missing_uf2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("LUCY_PIPELINE_FLASH_POST_LOAD_DELAY_SEC", "0")
     fw_src = tmp_path / "fw"
@@ -103,10 +79,9 @@ def test_run_flash_phase_missing_uf2(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     monkeypatch.setattr(pipeline_flash, "_run_command", lambda **_k: None)
 
-    failed, flashed = pipeline_flash.run_flash_phase(
+    failed, flashed = _flash(
         data=_sample_data(),
         selected_boards={"rp2040_right_arm"},
-        boards_built_ok={"rp2040_right_arm"},
         workspace_src=tmp_path,
         picotool_timeout_seconds=30,
         usb_wait_seconds=1,
@@ -145,10 +120,9 @@ def test_run_flash_phase_uptime_timeout_fails_board(
 
     monkeypatch.setattr(pipeline_flash, "_run_command", lambda **_k: None)
     monkeypatch.setattr(pipeline_flash, "_wait_for_usb_serial", lambda *_a, **_k: True)
-    failed, flashed = pipeline_flash.run_flash_phase(
+    failed, flashed = _flash(
         data=_sample_data(),
         selected_boards={"rp2040_right_arm"},
-        boards_built_ok={"rp2040_right_arm"},
         workspace_src=tmp_path,
         picotool_timeout_seconds=30,
         usb_wait_seconds=1,
@@ -171,6 +145,7 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
     lock = Path("/tmp/.lucy_mcu_flashing_TESTMEGA0")
     calls: list[list[str]] = []
     locked: list[bool] = []
+    commands_before_write: list[int] = []
 
     def run(*, cmd, **_k):
         calls.append(cmd)
@@ -183,7 +158,7 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
     monkeypatch.setattr(pipeline_flash.time, "sleep", lambda _s: None)
     locks = ExitStack()
 
-    failed, flashed = pipeline_flash.run_flash_phase(
+    failed, flashed = _flash(
         data={
             "firmware": {"source_dir": "fw", "build_dir": "build"},
             "boards": {
@@ -195,7 +170,6 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
             },
         },
         selected_boards=None,
-        boards_built_ok={"mega_left"},
         workspace_src=tmp_path,
         picotool_timeout_seconds=30,
         usb_wait_seconds=1,
@@ -204,6 +178,7 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
         feedback=lambda **_kwargs: None,
         log_error=lambda _msg: None,
         locks=locks,
+        before_write=lambda: commands_before_write.append(len(calls)),
     )
 
     assert (failed, flashed) == ([], ["mega_left"])
@@ -224,9 +199,41 @@ def test_mega_board_is_flashed_with_avrdude_on_its_serial_port(
         ]
     ]
     assert locked == [True]
+    assert commands_before_write == [0]
     assert lock.exists()
     locks.close()
     assert not lock.exists()
+
+
+def test_board_without_serial_does_not_require_the_uf2_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    (tmp_path / "fw").mkdir()
+    monkeypatch.setattr(pipeline_flash, "_flash_mega", lambda *_args: None)
+
+    failed, flashed = _flash(
+        data={
+            "firmware": {"source_dir": "fw", "build_dir": "build"},
+            "boards": {
+                "mega_left": {
+                    "serial_id": "TESTMEGA0",
+                    "board_class": "i2c_pwm_only",
+                    "firmware_target": "arduino_mega",
+                },
+                "pico_spare": {"serial_id": "", "firmware_target": "pico"},
+            },
+        },
+        selected_boards=None,
+        workspace_src=tmp_path,
+        picotool_timeout_seconds=30,
+        usb_wait_seconds=1,
+        uptime_wait_seconds=5,
+        wait_uptime=None,
+        feedback=lambda **_kwargs: None,
+        log_error=lambda _msg: None,
+    )
+
+    assert (failed, flashed) == ([], ["mega_left"])
 
 
 def test_run_flash_phase_waits_for_uptime_on_the_board_topic(
@@ -242,10 +249,9 @@ def test_run_flash_phase_waits_for_uptime_on_the_board_topic(
     monkeypatch.setattr(pipeline_flash, "_wait_for_usb_serial", lambda *_a, **_k: True)
     waited: list[tuple[str, float]] = []
 
-    failed, flashed = pipeline_flash.run_flash_phase(
+    failed, flashed = _flash(
         data=_sample_data(),
         selected_boards={"rp2040_right_arm"},
-        boards_built_ok={"rp2040_right_arm"},
         workspace_src=tmp_path,
         picotool_timeout_seconds=30,
         usb_wait_seconds=1,

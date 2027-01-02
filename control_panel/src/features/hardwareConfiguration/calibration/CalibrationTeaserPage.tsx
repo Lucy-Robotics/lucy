@@ -39,7 +39,7 @@ const flatButton: React.CSSProperties = {
 /** The 404 page's lighter sibling, shown in place of the Calibrate wizard. */
 export const CalibrationTeaserPage: React.FC<{
     teaser: CalibrationTeaser;
-    onManualConfiguration: () => void;
+    onManualConfiguration?: () => void;
 }> = ({ teaser, onManualConfiguration }) => {
     const navigate = useNavigate();
     return (
@@ -68,9 +68,11 @@ export const CalibrationTeaserPage: React.FC<{
                     >
                         RETURN HOME
                     </Button>
-                    <Button icon={<TableOutlined />} onClick={onManualConfiguration} style={flatButton}>
-                        MANUAL CONFIGURATION
-                    </Button>
+                    {onManualConfiguration && (
+                        <Button icon={<TableOutlined />} onClick={onManualConfiguration} style={flatButton}>
+                            MANUAL CONFIGURATION
+                        </Button>
+                    )}
                 </Space>
             </Card>
         </div>

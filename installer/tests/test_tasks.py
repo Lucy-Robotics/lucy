@@ -235,6 +235,15 @@ def test_the_flow_runs_the_steps_in_the_historical_order(monkeypatch, tmp_path):
     assert summary["warnings"] == ["tmux warning", "path warning"]
 
 
+@pytest.mark.parametrize("mode, developer", [("install", False), ("repair", True), ("build-only", False)])
+def test_the_flow_opens_the_planned_steps(monkeypatch, tmp_path, mode, developer):
+    patch_flow(monkeypatch, [], tmp_path)
+    lines = []
+    install.run_flow(tmp_path, mode, developer=developer, modules=["core"], run_command=lambda *a, **k: 0, log=lines.append)
+    assert [line.removesuffix(" ...") for line in lines if line.endswith(" ...")] == install.planned_steps(
+        mode, False, developer, ["core"], "full")
+
+
 def test_developer_mode_has_no_production_panel_build(monkeypatch, tmp_path):
     calls = []
     patch_flow(monkeypatch, calls, tmp_path)

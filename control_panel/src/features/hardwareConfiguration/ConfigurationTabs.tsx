@@ -4,8 +4,9 @@
  */
 
 import { useContext, useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Grid, Tabs } from 'antd';
+import { ROUTES } from '../../Constants/routes.ts';
 import { getScreenPadding } from '../../Constants/theme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
 import './configurationTabs.css';
@@ -47,8 +48,13 @@ const ConfigurationTabs = () => {
     const [askedToCalibrate, setAskedToCalibrate] = useState(Boolean(useLocation().state?.calibrate));
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
-    const { simulated } = useActiveHardwareRos();
+    const { simulated, emulated } = useActiveHardwareRos();
     const { modules } = useRobotInstancesContext();
+
+    if (emulated) {
+        const teaser = askedToCalibrate && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported !== false, true);
+        return teaser ? <CalibrationTeaserPage teaser={teaser} /> : <Navigate to={ROUTES.control} replace />;
+    }
 
     if (session.supported === null) {
         const teaser = askedToCalibrate && simulated && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);

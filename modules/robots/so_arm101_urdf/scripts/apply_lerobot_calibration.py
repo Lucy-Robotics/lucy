@@ -60,11 +60,13 @@ except ImportError:  # Unsourced checkout: the packages live in the repo's modul
     from lucy_calibration import rules as _rules
 from lucy_config_generator import data_dir as _data_dir  # noqa: E402
 from lucy_config_generator import limits as _limits  # noqa: E402
+from lucy_config_generator.file_lock import LockBusy  # noqa: E402
 from lucy_config_store import seeding as _seeding  # noqa: E402
 
 from apply_lerobot_calibration_apply import run  # noqa: E402 (needs the path fix above)
 from apply_lerobot_calibration_cli import build_parser  # noqa: E402
 from apply_lerobot_calibration_io import now as _now  # noqa: E402
+from apply_lerobot_calibration_io import written_configs_locked  # noqa: E402
 
 CalibrationError = _rules.CalibrationError
 apply_to_file = _rules.apply_to_file
@@ -93,17 +95,22 @@ def main(argv: list[str] | None = None) -> int:
 
     package_root = Path(__file__).resolve().parents[1]
     hardware_dir = _data_dir.resolve_config_dir(PACKAGE_NAME)
-    if not args.dry_run:
-        _seeding.prepare_config_dir(PACKAGE_NAME, package_root)
-    return run(
-        args,
-        package_root,
-        _now(),
-        STOCK_PRESET_NAME,
-        args.urdf,
-        hardware_dir=hardware_dir,
-        robot_package=PACKAGE_NAME,
-    )
+    try:
+        if not args.dry_run:
+            _seeding.prepare_config_dir(PACKAGE_NAME, package_root)
+        with written_configs_locked(args, hardware_dir):
+            return run(
+                args,
+                package_root,
+                _now(),
+                STOCK_PRESET_NAME,
+                args.urdf,
+                hardware_dir=hardware_dir,
+                robot_package=PACKAGE_NAME,
+            )
+    except LockBusy as busy:
+        print(f'error: {busy}', file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

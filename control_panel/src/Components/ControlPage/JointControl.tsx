@@ -3,14 +3,17 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { useMemo, useCallback, useState, useEffect, useContext } from 'react';
+import React, { useCallback, useState, useEffect, useContext, useRef } from 'react';
 import { Card, Slider, InputNumber, Typography, Space, Button, Tooltip } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import type { JointControlState } from '../../Constants/robotTypes.ts';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from './ReadOnlyHint.tsx';
+import { SliderHoverValue } from './SliderHoverValue.tsx';
+import { useHeldArrow } from '../../hooks/useHeldArrow.ts';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
+import { clampRad, restValueOf } from '../../Utils/actuatorJointMapping.ts';
 import {
   UI_ACCENT_BLUE,
   UI_BORDER_SOFT,
@@ -37,19 +40,16 @@ interface TrackMarkerProps {
   label: string;
   valueText: string;
   description: string;
-  onRail?: boolean;
-  open?: boolean;
 }
 
 const MARKER_HIT_SIZE = 12;
-const SLIDER_RAIL_CENTER_PX = 6;
 
-// Track marker (actual feedback / rest). Uses transform, not `left: %`, so updates skip layout.
+// Track marker (actual feedback). Uses transform, not `left: %`, so updates skip layout.
 // Memoized to avoid re-rendering on every slider drag.
-const TrackMarker = React.memo(({ percent, top, color, label, valueText, description, onRail = false, open }: TrackMarkerProps) => (
+const TrackMarker = React.memo(({ percent, top, color, label, valueText, description }: TrackMarkerProps) => (
   <Tooltip
     placement="bottom"
-    open={open}
+    mouseLeaveDelay={0}
     title={
       <span style={{ fontSize: '11px' }}>
         <strong style={{ color }}>{label}: {valueText}</strong>
@@ -63,6 +63,8 @@ const TrackMarker = React.memo(({ percent, top, color, label, valueText, descrip
       aria-label={`${label}: ${valueText}. ${description}`}
       style={{
         position: 'absolute',
+        // Above the zone of the handle, which covers it when the joint is where it was sent.
+        zIndex: 2,
         left: 0,
         top,
         width: MARKER_HIT_SIZE,
@@ -72,19 +74,13 @@ const TrackMarker = React.memo(({ percent, top, color, label, valueText, descrip
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        ...(onRail ? { pointerEvents: 'none' } : { cursor: 'help' }),
+        cursor: 'help',
         transform: `translateX(${percent}cqw)`,
         willChange: 'transform',
       }}
     >
       <div
-        style={onRail ? {
-          width: 2,
-          height: 14,
-          backgroundColor: color,
-          borderRadius: 1,
-          boxShadow: '0 0 0 1px var(--color-main)',
-        } : {
+        style={{
           width: 4,
           height: 4,
           backgroundColor: color,
@@ -108,6 +104,8 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   const [localValue, setLocalValue] = useState(joint.currentValue);
   const movingValue = useMovingValue(joint.name);
   const jointMove = useContext(JointMoveContext);
+  const restSnapDistance = useRef(0);
+  const [isSliderHeld, setIsSliderHeld] = useState(false);
 
   useEffect(() => {
     setLocalValue(joint.currentValue);
@@ -115,20 +113,16 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
 
   const handleSliderChange = useCallback((value: number) => {
     setLocalValue(value);
+    setIsSliderHeld(true);
     jointMove?.move(joint.name, value);
   }, [joint.name, jointMove]);
 
   const handleSliderAfterChange = useCallback((value: number) => {
     onValueChange(joint.name, value);
     jointMove?.release();
+    setIsSliderHeld(false);
+    restSnapDistance.current = 0;
   }, [joint.name, onValueChange, jointMove]);
-
-  const handleInputChange = useCallback((value: number | null) => {
-    if (value !== null) {
-      const clampedValue = Math.max(joint.minValue, Math.min(joint.maxValue, value));
-      onValueChange(joint.name, clampedValue);
-    }
-  }, [joint.name, joint.minValue, joint.maxValue, onValueChange]);
 
   const handleReset = useCallback(() => {
     onReset?.(joint.name);
@@ -136,47 +130,18 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
 
   const actuatorValue = Boolean(joint.valueInActuatorDegrees);
 
-  const displayValues = useMemo(() => {
-    const getDisplayValue = (value: number): number => {
-      if (actuatorValue) {
-        const displayValue = showDegrees ? value : degreeToRadian(value);
-        return Math.round(displayValue * (showDegrees ? 100 : 1000)) / (showDegrees ? 100 : 1000);
-      }
-      return showDegrees
-        ? Math.round(radianToDegree(value) * 100) / 100
-        : Math.round(value * 1000) / 1000;
-    };
+  const toDisplayValue = useCallback((value: number): number => {
+    if (showDegrees) {
+      return Math.round((actuatorValue ? value : radianToDegree(value)) * 10) / 10;
+    }
+    return Math.round((actuatorValue ? degreeToRadian(value) : value) * 1000) / 1000;
+  }, [showDegrees, actuatorValue]);
 
-    const getDisplayRange = (): [number, number] => {
-      if (actuatorValue) {
-        if (!showDegrees) {
-          return [
-            Math.round(degreeToRadian(joint.minValue) * 1000) / 1000,
-            Math.round(degreeToRadian(joint.maxValue) * 1000) / 1000,
-          ];
-        }
-        return [
-          Math.round(joint.minValue * 100) / 100,
-          Math.round(joint.maxValue * 100) / 100,
-        ];
-      }
-      if (showDegrees) {
-        return [
-          Math.round(radianToDegree(joint.minValue) * 100) / 100,
-          Math.round(radianToDegree(joint.maxValue) * 100) / 100,
-        ];
-      }
-      return [
-        Math.round(joint.minValue * 1000) / 1000,
-        Math.round(joint.maxValue * 1000) / 1000,
-      ];
-    };
-
-    const [minDisplay, maxDisplay] = getDisplayRange();
-    const currentDisplay = getDisplayValue(movingValue ?? localValue);
-
-    return { minDisplay, maxDisplay, currentDisplay };
-  }, [joint.minValue, joint.maxValue, localValue, movingValue, showDegrees, actuatorValue]);
+  const step = showDegrees ? 0.1 : 0.001;
+  const minDisplay = toDisplayValue(joint.minValue);
+  const maxDisplay = toDisplayValue(joint.maxValue);
+  const shownValue = movingValue ?? localValue;
+  const currentDisplay = toDisplayValue(shownValue);
 
   const convertInputValue = useCallback((displayValue: number): number => {
     if (actuatorValue) {
@@ -185,62 +150,85 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     return showDegrees ? degreeToRadian(displayValue) : displayValue;
   }, [showDegrees, actuatorValue]);
 
-  const { minDisplay, maxDisplay, currentDisplay } = displayValues;
+  /** Where the slider puts a joint value on its rail, from 0 to 1. */
+  const toFraction = (jointValue: number) => clampRad((toDisplayValue(jointValue) - minDisplay) / (maxDisplay - minDisplay), 0, 1);
 
-  const actualBarPercent = useMemo(() => {
-    if (joint.actualValue === undefined) return undefined;
-    const actualDisplay = actuatorValue
-      ? showDegrees
-        ? Math.round(joint.actualValue * 100) / 100
-        : Math.round(degreeToRadian(joint.actualValue) * 1000) / 1000
-      : showDegrees
-        ? Math.round(radianToDegree(joint.actualValue) * 100) / 100
-        : Math.round(joint.actualValue * 1000) / 1000;
-    const pct = ((actualDisplay - minDisplay) / (maxDisplay - minDisplay)) * 100;
-    return Math.max(0, Math.min(100, pct));
-  }, [joint.actualValue, minDisplay, maxDisplay, showDegrees, actuatorValue]);
+  const restValue = restValueOf(joint);
+  const restDisplay = toDisplayValue(restValue);
+  const restFraction = joint.restValue === undefined ? undefined : toFraction(restValue);
 
-  const restBarPercent = useMemo(() => {
-    if (joint.restValue === undefined) return undefined;
-    const restDisplay = actuatorValue
-      ? showDegrees
-        ? Math.round(joint.restValue * 100) / 100
-        : Math.round(degreeToRadian(joint.restValue) * 1000) / 1000
-      : showDegrees
-        ? Math.round(radianToDegree(joint.restValue) * 100) / 100
-        : Math.round(joint.restValue * 1000) / 1000;
-    const pct = ((restDisplay - minDisplay) / (maxDisplay - minDisplay)) * 100;
-    return Math.max(0, Math.min(100, pct));
-  }, [joint.restValue, minDisplay, maxDisplay, showDegrees, actuatorValue]);
+  const [hovered, setHovered] = useState<'handle' | number | null>(null);
 
-  const formatMarkerValue = useCallback((value: number): string => {
-    if (actuatorValue) {
-      const displayValue = showDegrees ? value : degreeToRadian(value);
-      return `${Math.round(displayValue * (showDegrees ? 10 : 1000)) / (showDegrees ? 10 : 1000)}${showDegrees ? '°' : ' rad'}`;
-    }
-    if (showDegrees) {
-      return `${Math.round(radianToDegree(value) * 10) / 10}°`;
-    }
-    return `${Math.round(value * 1000) / 1000} rad`;
-  }, [actuatorValue, showDegrees]);
-
-  const [restMarkerHovered, setRestMarkerHovered] = useState(false);
-
-  const handleTrackMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (restBarPercent === undefined || e.buttons !== 0) {
-      setRestMarkerHovered(false);
-      return;
-    }
+  const targetAt = (e: React.MouseEvent<HTMLDivElement>): 'handle' | number | null => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const markerX = (restBarPercent / 100) * rect.width;
-    const half = MARKER_HIT_SIZE / 2;
-    setRestMarkerHovered(
-      Math.abs(e.clientX - rect.left - markerX) <= half &&
-      Math.abs(e.clientY - rect.top - SLIDER_RAIL_CENTER_PX) <= half
-    );
-  }, [restBarPercent]);
+    const x = e.clientX - rect.left;
+    const target = e.target as Element;
+    if (target.closest('.ant-slider-handle')) return 'handle';
+    if (!target.closest('.ant-slider')) return null;
+    if (restFraction !== undefined && Math.abs(x - restFraction * rect.width) <= MARKER_HIT_SIZE / 2) return restFraction;
+    return Math.max(0, Math.min(1, x / rect.width));
+  };
 
-  const handleTrackMouseLeave = useCallback(() => setRestMarkerHovered(false), []);
+  const handleTrackMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.buttons === 0) setHovered(targetAt(e));
+  };
+
+  const handleTrackMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const markFraction = MARKER_HIT_SIZE / 2 / e.currentTarget.getBoundingClientRect().width;
+    const target = targetAt(e);
+    const isOnRest = !disabled && target === restFraction;
+    const roundingOfSlider = step;
+    restSnapDistance.current = isOnRest ? markFraction * (maxDisplay - minDisplay) + roundingOfSlider : 0;
+    // The press brings the handle under the mouse.
+    if (target !== null) setHovered('handle');
+  };
+
+  // Limits, rest and current value are rarely multiples of the step: their displayed number stands for the exact value.
+  const toJointValue = (displayValue: number) => {
+    const shown = toDisplayValue(convertInputValue(displayValue));
+    if (Math.abs(shown - restDisplay) <= restSnapDistance.current) return restValue;
+    if (shown === toDisplayValue(joint.currentValue)) return joint.currentValue;
+    if (shown <= minDisplay) return joint.minValue;
+    if (shown >= maxDisplay) return joint.maxValue;
+    return convertInputValue(shown);
+  };
+
+  const heldArrow = useHeldArrow({ shown: currentDisplay, step, toDisplayValue, toJointValue, onMove: handleSliderChange, onRelease: handleSliderAfterChange });
+  const { forget: forgetHeldArrow } = heldArrow;
+
+  const cancelHold = useCallback(() => {
+    forgetHeldArrow();
+    jointMove?.release();
+    setLocalValue(joint.currentValue);
+    setIsSliderHeld(false);
+  }, [joint.currentValue, jointMove, forgetHeldArrow]);
+
+  useEffect(() => {
+    if (!disabled) return;
+    // The slider is mounted again: it never ends the press that set this.
+    restSnapDistance.current = 0;
+    forgetHeldArrow();
+    if (isSliderHeld) cancelHold();
+  }, [disabled, isSliderHeld, cancelHold, forgetHeldArrow]);
+
+  const formatSliderValue = (value: number) => {
+    const digits = showDegrees ? 1 : 3;
+    // Adding 0 turns -0 into 0, which would show as "-0.0".
+    const rounded = (Number(value.toFixed(digits)) + 0).toFixed(digits);
+    return `${rounded}${showDegrees ? '°' : ' rad'}`;
+  };
+
+  const restText = formatSliderValue(restDisplay);
+  const defaultText = `Default: ${restText}`;
+
+  const handleFraction = toFraction(shownValue);
+  // One bubble for the rail, the handle and the drag: it never closes between two of them.
+  const bubbleAt = isSliderHeld || hovered === 'handle' ? handleFraction : hovered;
+  const bubbleText = (fraction: number) => {
+    if (fraction === handleFraction) return formatSliderValue(currentDisplay);
+    if (fraction === restFraction) return defaultText;
+    return formatSliderValue(minDisplay + fraction * (maxDisplay - minDisplay));
+  };
 
   const readOnlyReason = disabled ? disabledReason : undefined;
 
@@ -264,57 +252,68 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
           <div
             style={{ position: 'relative', containerType: 'inline-size' }}
             onMouseMove={handleTrackMouseMove}
-            onMouseLeave={handleTrackMouseLeave}
+            onMouseLeave={() => setHovered(null)}
+            onPointerDownCapture={() => heldArrow.isHeld() ? cancelHold() : heldArrow.finish()}
+            onMouseDownCapture={handleTrackMouseDown}
+            onKeyDownCapture={disabled ? undefined : heldArrow.handleKeyDown}
+            onKeyUpCapture={heldArrow.handleKeyUp}
+            onBlur={() => heldArrow.isHeld() && cancelHold()}
           >
             <ReadOnlyHint reason={readOnlyReason} block>
               <Slider
                 min={minDisplay}
                 max={maxDisplay}
-                step={showDegrees ? 0.1 : 0.001}
+                step={step}
                 value={currentDisplay}
-                onChange={(value) => handleSliderChange(convertInputValue(value))}
-                onChangeComplete={(value) => handleSliderAfterChange(convertInputValue(value))}
+                onChange={(value) => handleSliderChange(toJointValue(value))}
+                onChangeComplete={(value) => handleSliderAfterChange(toJointValue(value))}
                 disabled={disabled}
                 className={movingValue === undefined ? undefined : 'joint-slider-moving'}
                 style={{ margin: 0 }}
-                tooltip={{
-                  formatter: (value) => `${value}${showDegrees ? '°' : 'rad'}`,
-                  placement: 'top'
-                }}
+                tooltip={{ formatter: null }}
               />
             </ReadOnlyHint>
-            {restBarPercent !== undefined && (
-              <TrackMarker
-                percent={restBarPercent}
-                top={SLIDER_RAIL_CENTER_PX}
-                onRail
-                open={restMarkerHovered}
-                color={UI_TEXT_SECONDARY_MUTED}
-                label="Default"
-                valueText={formatMarkerValue(joint.restValue!)}
-                description="Rest position of this joint: where the reset button sends it back to."
-              />
+            {!disabled && bubbleAt !== null && (
+              <SliderHoverValue from={handleFraction} to={bubbleAt}>{bubbleText(bubbleAt)}</SliderHoverValue>
             )}
-            {actualBarPercent !== undefined && (
+            {restFraction !== undefined && (
+              <>
+                <div
+                  role="img"
+                  aria-label={defaultText}
+                  className="joint-rest-mark"
+                  style={{ left: `${restFraction * 100}%` }}
+                />
+                {bubbleAt === null && (
+                  <div className="joint-rest-value">
+                    <SliderHoverValue from={restFraction} to={restFraction}>{defaultText}</SliderHoverValue>
+                  </div>
+                )}
+              </>
+            )}
+            {joint.actualValue !== undefined && (
               <TrackMarker
-                percent={actualBarPercent}
+                percent={toFraction(joint.actualValue) * 100}
                 top={19}
                 color={UI_ACCENT_BLUE}
                 label="Actual"
-                valueText={formatMarkerValue(joint.actualValue!)}
+                valueText={formatSliderValue(toDisplayValue(joint.actualValue))}
                 description="Real position reported by the simulator: it may lag behind the value you command."
               />
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div
+            // Above the zone of a handle at the end of the rail.
+            style={{ display: 'flex', alignItems: 'center', gap: 8, position: 'relative', zIndex: 3 }}
+          >
           <ReadOnlyHint reason={readOnlyReason}>
             <InputNumber
               min={minDisplay}
               max={maxDisplay}
-              step={showDegrees ? 0.1 : 0.001}
+              step={step}
               value={currentDisplay}
-              onChange={(value) => handleInputChange(convertInputValue(value || 0))}
+              onChange={(value) => value !== null && onValueChange(joint.name, toJointValue(value))}
               disabled={disabled}
               size="small"
               style={{ width: 100 }}
@@ -325,6 +324,8 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
           {onReset && (
             <ReadOnlyHint reason={readOnlyReason}>
               <Button
+                className="joint-reset"
+                aria-label={`Reset ${joint.displayName ?? joint.name} to default: ${restText}`}
                 size="small"
                 icon={<ReloadOutlined />}
                 disabled={disabled}
@@ -337,9 +338,6 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
                   borderColor: UI_BORDER_SOFT,
                   color: UI_TEXT_PRIMARY_ON_DARK
                 }}
-                title={disabled
-                  ? undefined
-                  : `Reset ${joint.displayName ?? joint.name} to its rest value`}
               />
             </ReadOnlyHint>
           )}

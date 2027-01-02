@@ -33,6 +33,7 @@ The `poses` build must not bundle mediapipe. CI also builds and tests with `modu
 
 - Never move, torque-enable or take control of a real robot. Test against `test/fakeRosBridge.ts` or a simulated stack.
 - Topic, service and action names, message types and hardware YAML keys are shared with `modules/core`, `modules/backends` and `modules/robots`. Run `git grep` for the name across the whole repo before changing one.
+- The panel knows no robot, addon or backend: in `src`, never write the name of one, nor a case for one. A module describes itself (`module.toml`, `<lucy_capabilities>` in its URDF, `PanelModule` in its `panel/index.tsx`): read that, and add a field there when it lacks one. `test/knowsNoModule.test.ts` checks the names.
 - The audio topics `/mic_audio` and `/audio` are set in `src/Constants/rosConfig.ts`.
 - Panel code in `modules/addons/*/panel` is built and tested with this package. Check it when you change shared types.
 - `yarn.lock` changes only with `package.json`. Do not edit it by hand.

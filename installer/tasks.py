@@ -32,7 +32,7 @@ class Task:
     needs: tuple[str, ...] = ()
     when: Callable[[], bool] = field(default=lambda: True)  # False: skipped, dependents still run
     interactive: bool = False  # prompts, sudo: runs alone, nothing else runs meanwhile
-    steps: int = 1  # steps the display opens for it (for the total shown), not used to schedule
+    step: str = ""  # what the display calls it, from the start; without one, it is not shown
 
 
 def order(tasks: list[Task]) -> list[str]:
