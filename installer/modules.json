@@ -243,6 +243,7 @@
       "when": {},
       "default": true,
       "packages": [
+        "lucy_emulator",
         "lucy_emulator_control"
       ],
       "panel": false,
@@ -288,6 +289,7 @@
       "when": {},
       "default": false,
       "packages": [
+        "lucy_hardware",
         "lucy_ros2_control_hardware"
       ],
       "panel": false,
@@ -651,7 +653,7 @@
         "core"
       ],
       "when": {},
-      "default": true,
+      "default": false,
       "packages": [],
       "panel": true,
       "pixi_feature": false,
@@ -990,7 +992,6 @@
       "poses",
       "random",
       "reset",
-      "sensors",
       "teleop_hand",
       "so_arm101_urdf",
       "hardware"

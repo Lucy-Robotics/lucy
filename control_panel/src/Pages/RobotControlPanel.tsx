@@ -199,6 +199,7 @@ export const RobotControlPanel: React.FC = () => {
         refetchActiveHardware,
         serverRobotPackage,
         activeHardwareDoc,
+        simulated,
     } = useActiveHardwareRos();
 
     const [joints, setJoints] = useState<JointControlState[]>([]);
@@ -256,7 +257,8 @@ export const RobotControlPanel: React.FC = () => {
     const switchReason = pickedRobot !== null || pickedBackend === null
         ? `Starting ${robotLabel(pickedRobot ?? '', menus.robots?.names)}`
         : `Switching to ${backendLabel(pickedBackend)}`;
-    const hudBlockedReason = serverRobotPackage && armUnreachable(calibrationIdentity) ? '' : blockedReason;
+    const isBlockExplained = (simulated && !!lucyd?.failedStart) || (serverRobotPackage && armUnreachable(calibrationIdentity));
+    const hudBlockedReason = isBlockExplained ? '' : blockedReason;
     const motorOverheat = useMotorOverheatGuard(isConnected, isSending, controllerConfigsFromActive);
     const trippedJointsRef = useRef(motorOverheat.trippedJoints);
     trippedJointsRef.current = motorOverheat.trippedJoints;

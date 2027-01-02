@@ -27,14 +27,7 @@ joint_state_broadcaster:
 {{ c.name }}:
   ros__parameters:
 {% for name, value in c.parameters %}
-{% if value is sequence and value is not string %}
-    {{ name }}:
-{% for item in value %}
-      - {{ item }}
-{% endfor %}
-{% else %}
-    {{ name }}: {{ value | lower if value is boolean else value }}
-{% endif %}
+    {{ name }}: {{ value | tojson }}
 {% endfor %}
 
 {% endfor %}
