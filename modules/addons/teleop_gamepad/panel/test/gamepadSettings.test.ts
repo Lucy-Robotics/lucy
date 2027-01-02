@@ -53,11 +53,17 @@ async function renderPage(t: TestContext) {
     const clickText = (text: string) => act(async () => {
         [...view.container.querySelectorAll('button')].find((button) => button.textContent === text)!.click();
     });
+    const choose = async (name: string) => {
+        const select = view.container.querySelector<HTMLElement>('.ant-select')!;
+        await act(async () => { select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+        const option = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((item) => item.textContent === name)!;
+        await act(async () => option.click());
+    };
     const done = async () => {
         await view.unmount();
         await ros.setConnection('disconnected');
     };
-    return { ros, view, row, binding, click, clickText, press, unplug, done };
+    return { ros, view, row, binding, click, clickText, choose, press, unplug, done };
 }
 
 test('the rail button waits for the gamepad node', async () => {
@@ -140,6 +146,27 @@ test('without a gamepad the window only asks for one', async (t) => {
     assert.doesNotMatch(text(), /Xbox|Deadman|Throttle|Save|reaches the robot/);
     await page.press(REST);
     assert.match(text(), /Deadman/);
+    await page.done();
+});
+
+test('the controller list opens above the window', async (t) => {
+    const page = await renderPage(t);
+    const select = page.view.container.querySelector<HTMLElement>('.ant-select')!;
+    await act(async () => { select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+    const list = getComputedStyle(document.querySelector('.ant-select-dropdown')!);
+    const settings = getComputedStyle(page.view.container.parentElement!);
+    assert.ok(Number(list.getPropertyValue('--ant-select-z-index-popup')) > Number(settings.zIndex));
+    await page.done();
+});
+
+test('any gamepad shows each button on or off and the value of each axis', async (t) => {
+    const page = await renderPage(t);
+    await page.choose('Any gamepad (raw values)');
+    await page.press({ axes: [0, -0.5, 1], buttons: Array.from({ length: 21 }, (_, i) => (i === 20 ? 1 : 0)) });
+    const drawing = page.view.container.querySelector('svg[aria-label="Raw gamepad values"]')!;
+    assert.equal(drawing.querySelectorAll('[data-button]').length, 21);
+    assert.deepEqual([...drawing.querySelectorAll('[data-on="true"]')].map((button) => button.textContent), ['20']);
+    assert.deepEqual([...drawing.querySelectorAll('[data-axis]')].map((axis) => axis.textContent), ['00.00', '1-0.50', '21.00']);
     await page.done();
 });
 

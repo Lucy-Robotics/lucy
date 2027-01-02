@@ -30,8 +30,8 @@ const Holder = () => {
 test('the header keeps the clients count and the stop button while the bridge restarts for a switch', async () => {
     const ros = fakeRosConnection({ services: { '/lucy/get_client_count': { value: 3 } } });
     await ros.setConnection('connected');
-    const page = await render(React.createElement(RobotInstancesProvider, null, React.createElement(PaginatedCategoriesProvider, null,
-        React.createElement(ActiveHardwareRosProvider, null,
+    const page = await render(React.createElement(PaginatedCategoriesProvider, null, React.createElement(ActiveHardwareRosProvider, null,
+        React.createElement(RobotInstancesProvider, null,
             React.createElement(SwitchHoldProvider, null, React.createElement(AppHeader), React.createElement(Holder))))));
     const count = () => page.container.querySelector('.header-status-box')?.textContent;
     const stop = () => page.container.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!;
