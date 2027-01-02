@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Callable
 
 import running_lucy
+import shell_startup
 from clones import another_lucy, clones_file, home_folder, lucy_command, start_instead, started_by_command, state_folder
 from env_file import load_dotenv
 from own_work import work_in_lucy
@@ -49,7 +50,7 @@ def cache_folders() -> list[Path]:
 
 def work() -> list[str]:
     """What is lost with the folder of Lucy, the data included when the user chose to have it there."""
-    inside = [folder for folder in (ROOT / lucy_data_dir(), state_folder()) if ROOT in folder.resolve().parents and folder.is_dir() and any(folder.iterdir())]
+    inside = [folder for folder in (ROOT / lucy_data_dir(), state_folder()) if ROOT in folder.resolve().parents and user_files(folder)]
     return work_in_lucy() + [str(folder) for folder in inside]
 
 
@@ -58,24 +59,26 @@ def outside_folder() -> list[Path]:
     if another_lucy():
         return []
     shared = home_folder("XDG_DATA_HOME", ".local/share")
-    clones = clones_file() if user_settings() else state_folder()
-    paths = [clones, *cache_folders(), shared / "bash-completion" / "completions" / "lucy", shared / "zsh" / "site-functions" / "_lucy"]
+    written = [path if user_files(path.parent) else path.parent for path in written_beside_user_files()]
+    paths = [*written, *cache_folders(), shared / "bash-completion" / "completions" / "lucy", shared / "zsh" / "site-functions" / "_lucy"]
     if started_by_command():
         paths.insert(0, lucy_command())
     return [path for path in dict.fromkeys(paths) if os.path.lexists(path)]
 
 
-def user_settings() -> list[Path]:
-    folder = state_folder()
-    return [path for path in folder.iterdir() if path != clones_file()] if folder.is_dir() else []
+def written_beside_user_files() -> list[Path]:
+    return [clones_file(), *shell_startup.completion_scripts()]
+
+
+def user_files(folder: Path) -> list[Path]:
+    return [path for path in folder.iterdir() if path not in written_beside_user_files()] if folder.is_dir() else []
 
 
 def user_data() -> list[Path]:
     """The robot configurations, the recordings and the journal, then the settings, such as the buttons of the gamepad."""
     if another_lucy():
         return []
-    return [folder for folder in dict.fromkeys(data_folders())
-            if (user_settings() if folder == state_folder() else folder.is_dir() and any(folder.iterdir()))]
+    return [folder for folder in dict.fromkeys(data_folders()) if user_files(folder)]
 
 
 def names(folders: list[Path]) -> str:
@@ -93,6 +96,8 @@ def remove_outside(with_data: bool) -> None:
     other = another_lucy()
     if other and started_by_command() == ROOT:
         start_instead(other)
+    if not other:
+        shell_startup.turn_off_completion()
     for path in [*outside_folder(), *(user_data() if with_data else [])]:
         if os.path.lexists(path):  # One can hold the next.
             remove(path)

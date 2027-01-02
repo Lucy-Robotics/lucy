@@ -112,6 +112,7 @@ install_with_packages() {
     ./lucy install </dev/null
     [ "$os" != Darwin ] || pixi run --quiet --locked --manifest-path .lucy/packages/pixi.toml python installer/prebuilt/warm_up.py </dev/null || true
   fi
+  pixi run --quiet --locked --manifest-path .lucy/packages/pixi.toml python installer/shell_startup.py </dev/null || true
   add_lucy_command
   say_installed
 }

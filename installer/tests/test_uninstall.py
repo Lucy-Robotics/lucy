@@ -10,7 +10,8 @@ import pytest
 from lucy_folder import INSTALLER, Lucy
 
 posix = pytest.mark.skipif(sys.platform == "win32", reason="Lucy.exe asks the questions on Windows")
-HOME_FILES = (".cache/lucy/meshes/arm.stl", ".local/share/bash-completion/completions/lucy", ".local/share/zsh/site-functions/_lucy")
+HOME_FILES = (".cache/lucy/meshes/arm.stl", ".local/share/bash-completion/completions/lucy", ".local/share/zsh/site-functions/_lucy",
+              ".local/share/lucy/completion.zsh")
 CONFIG = ".local/share/lucy/robots/my_arm/hardware/active.yaml"
 GAMEPAD = ".local/state/lucy/gamepad.json"
 DATA = (CONFIG, GAMEPAD)
@@ -136,13 +137,34 @@ def test_a_folder_of_lucy_that_holds_the_data_is_kept(lucy, tmp_path):
 
 @posix
 def test_nothing_is_asked_about_data_that_does_not_exist(lucy, tmp_path):
-    shutil.rmtree(tmp_path / ".local" / "share" / "lucy")
+    shutil.rmtree(tmp_path / ".local" / "share" / "lucy" / "robots")
     shutil.rmtree(tmp_path / ".local" / "state" / "lucy")
     run_python(lucy, lucy.root / "installer", "import clones; clones.remember(clones.ROOT)")
     assert json.loads(script(lucy, "plan"))["data"] is None
     result = uninstall(lucy, "y")
     assert result.returncode == 0 and "configurations" not in result.stdout
     assert not (tmp_path / ".local" / "state" / "lucy").exists()
+    assert not (tmp_path / ".local" / "share" / "lucy").exists()
+
+
+@posix
+@pytest.mark.parametrize("has_another", [False, True])
+def test_only_the_line_of_the_completion_leaves_the_startup_file(lucy, tmp_path, has_another):
+    mine = "alias ll='ls -l'\n"
+    startup = tmp_path / ".zshrc"
+    write(startup, mine)
+    lucy.env["SHELL"] = "/bin/zsh"
+    script_of_the_install = [sys.executable, str(lucy.root / "installer" / "shell_startup.py")]
+    subprocess.run(script_of_the_install, check=True, env=lucy.env, capture_output=True)
+    startup.write_text(startup.read_text() + "export MINE=1\n")
+    with_completion = startup.read_text()
+    assert "completion.zsh" in with_completion
+    if has_another:
+        other = tmp_path / "other"
+        write(other / "installer" / "lucy_cli.py")
+        write(command(lucy), f"#!/bin/sh\nexec '{other}/lucy' \"$@\"\n")
+    assert uninstall(lucy, "y", "n").returncode == 0
+    assert startup.read_text() == (with_completion if has_another else f"{mine}export MINE=1\n")
 
 
 def test_it_runs_on_a_python_without_tomllib(lucy):
@@ -159,14 +181,14 @@ def test_the_configurations_go_only_on_a_second_yes(lucy, tmp_path):
 @pytest.mark.parametrize("answer", ["", "n"])
 def test_nothing_is_removed_without_a_yes(lucy, tmp_path, answer):
     assert uninstall(lucy, answer).returncode == 1
-    assert lucy.root.exists() and command(lucy).exists() and len(left(tmp_path)) == 5
+    assert lucy.root.exists() and command(lucy).exists() and len(left(tmp_path)) == 6
 
 
 @posix
 def test_nothing_is_removed_when_nobody_can_answer(lucy, tmp_path):
     result = lucy("uninstall")
     assert result.returncode == 1 and "terminal" in result.stderr
-    assert lucy.root.exists() and len(left(tmp_path)) == 5
+    assert lucy.root.exists() and len(left(tmp_path)) == 6
 
 
 @posix
@@ -187,7 +209,7 @@ def test_a_folder_with_work_of_the_user_is_kept(lucy, tmp_path, work):
     expected = {"edit": "pixi.toml", "new file": "modules/robots/my_arm/module.toml", "commit": "my change",
                 "stash": "WIP on", "worktree": "other Git worktrees"}[work]
     assert result.returncode == 1 and expected in result.stderr
-    assert lucy.root.exists() and len(left(tmp_path)) == 5
+    assert lucy.root.exists() and len(left(tmp_path)) == 6
 
 
 @posix
@@ -214,7 +236,7 @@ def test_a_folder_that_git_cannot_check_is_kept(lucy, tmp_path):
     (lucy.root / ".git" / "HEAD").write_text("broken")
     result = uninstall(lucy, "y", "y")
     assert result.returncode == 1 and "nothing was removed" in result.stderr
-    assert lucy.root.exists() and len(left(tmp_path)) == 5
+    assert lucy.root.exists() and len(left(tmp_path)) == 6
 
 
 @posix
@@ -264,7 +286,7 @@ def test_what_another_lucy_uses_stays(lucy, tmp_path):
     write(command(lucy), f'#!/bin/sh\nexec "{sys.executable}" "{other}/installer/lucy_cli.py" "$@"\n')
     result = uninstall(lucy, "y", "y")
     assert result.returncode == 0 and str(other) in result.stdout
-    assert not lucy.root.exists() and command(lucy).exists() and len(left(tmp_path)) == 5
+    assert not lucy.root.exists() and command(lucy).exists() and len(left(tmp_path)) == 6
 
 
 @posix
@@ -283,7 +305,7 @@ def test_the_lucy_installed_before_this_one_gets_its_command_back(lucy, tmp_path
         run_python(lucy, INSTALLER.parent, f"import install; install.install_lucy_command({str(lucy.root)!r})")
     result = uninstall(lucy, "y", "y")
     assert result.returncode == 0 and str(other) in result.stdout, result.stderr
-    assert not lucy.root.exists() and len(left(tmp_path)) == 5
+    assert not lucy.root.exists() and len(left(tmp_path)) == 6
     command(lucy).chmod(0o755)
     assert subprocess.run([command(lucy)], env=lucy.env, capture_output=True, text=True).stdout == "the other one\n"
 
