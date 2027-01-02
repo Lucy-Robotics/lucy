@@ -5,16 +5,16 @@ summary = "InMoov i2 humanoid."
 requires = ["rp2040"]
 
 # Firmware bridges of the hardware backend, one unit per board (the boards are fixed
-# per robot). `bridge_exec.py` resolves the board's serial from the active hardware
-# config and execs the bridge. Start the robot with its argument:
+# per robot). `bridge_exec.py` resolves the board's serial from the source.yaml
+# that hardware.urdf@ wrote and execs the bridge. Start the robot with its argument:
 #   lucyctl start inmoov_i2_urdf.robot@<instance> --arg inmoov_i2_urdf
 [units."bridge_rp2040_left_arm@"]
 type = "service"
 description = "MCU bridge of the rp2040_left_arm board"
-exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_left_arm"]
+exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_left_arm", "%t/%i"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
 requires = ["hardware.stack@%i"]
-after = ["hardware.control@%i"]
+after = ["hardware.urdf@%i", "hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
 
@@ -24,10 +24,10 @@ exclusive = ["board:rp2040_left_arm"]
 [units."bridge_rp2040_right_arm@"]
 type = "service"
 description = "MCU bridge of the rp2040_right_arm board"
-exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_right_arm"]
+exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_right_arm", "%t/%i"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
 requires = ["hardware.stack@%i"]
-after = ["hardware.control@%i"]
+after = ["hardware.urdf@%i", "hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
 
@@ -37,10 +37,10 @@ exclusive = ["board:rp2040_right_arm"]
 [units."bridge_rp2040_torso_head@"]
 type = "service"
 description = "MCU bridge of the rp2040_torso_head board"
-exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_torso_head"]
+exec = ["python", "%w/modules/backends/hardware/scripts/bridge_exec.py", "%m", "rp2040_torso_head", "%t/%i"]
 env = { LUCY_SHM_DIR = "%t/%i/shm" }
 requires = ["hardware.stack@%i"]
-after = ["hardware.control@%i"]
+after = ["hardware.urdf@%i", "hardware.control@%i"]
 restart = "on-failure"
 restart_sec = 2
 

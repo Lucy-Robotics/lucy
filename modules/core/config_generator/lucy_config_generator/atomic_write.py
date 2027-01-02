@@ -15,7 +15,7 @@ WINDOWS_ATTEMPTS = 20
 WINDOWS_WAIT_S = 0.05
 
 
-def _replace(tmp: str, target: Path) -> None:
+def replace_file(tmp: str | Path, target: Path) -> None:
     # Windows refuses to replace a file another process is reading or replacing.
     for _ in range(WINDOWS_ATTEMPTS - 1 if sys.platform == "win32" else 0):
         try:
@@ -32,7 +32,7 @@ def atomic_write_text(target: Path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             out.write(text)
-        _replace(tmp, target)
+        replace_file(tmp, target)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise

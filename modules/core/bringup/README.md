@@ -14,7 +14,7 @@ System launch files of Lucy (package `lucy_bringup`). The tmux helpers and the R
 | **`domain_id`** | `$ROS_DOMAIN_ID`, else `0` | **`ROS_DOMAIN_ID`** (0-101) for every process of the launch. One domain per robot on a shared network; tools run beside it (`ros2 topic`, rqt, lucy-cli) need the same `ROS_DOMAIN_ID`. |
 | **`robot_package`** | sole installed robot package, else `inmoov_urdf` | **`control.launch.py`**, config paths, RViz config share |
 | **`config_dir`** | *(empty)* | Override hardware YAML dir for **lucy_config_pipeline** |
-| **`urdf_path`**, **`base_path`**, **`controllers_yaml`** | *(empty = robot package defaults)* | Overrides of the robot package's `config/control.launch.yaml` |
+| **`urdf_path`**, **`base_path`** | *(empty = robot package defaults)* | Overrides of the robot package's `config/control.launch.yaml` |
 
 ## Running
 
@@ -43,7 +43,7 @@ pixi run lucyctl -- start so_arm101_urdf.robot@so1 --arg so_arm101_urdf
 
 ## Launch Arguments
 
-**`lucy.launch.py`:** **`backend`**, **`rviz`**, **`domain_id`**, `robot_package`, `config_dir`, `urdf_path`, `base_path`, `controllers_yaml` (see **Overview** table, or `ros2 launch lucy_bringup lucy.launch.py --show-args`).
+**`lucy.launch.py`:** **`backend`**, **`rviz`**, **`domain_id`**, `robot_package`, `config_dir`, `urdf_path`, `base_path` (see **Overview** table, or `ros2 launch lucy_bringup lucy.launch.py --show-args`).
 
 ## Jetson requirements
 
