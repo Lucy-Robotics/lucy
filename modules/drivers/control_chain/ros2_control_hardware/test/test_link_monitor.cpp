@@ -84,6 +84,19 @@ TEST_F(LinkMonitorTest, HeartbeatFrozenOnlyPastTheTimeout)
   EXPECT_EQ(step(milliseconds(1), 1, kUp), LinkHealth::FirmwareFrozen);
 }
 
+TEST_F(LinkMonitorTest, ARealRobotIsGivenUpAfter250Ms)
+{
+  EXPECT_EQ(LinkMonitor::kHeartbeatTimeout, milliseconds(250));
+}
+
+TEST_F(LinkMonitorTest, AGivenTimeoutReplacesTheDefault)
+{
+  monitor_ = LinkMonitor(now_, milliseconds(2000));
+  ASSERT_EQ(step(milliseconds(50), 1, kUp), LinkHealth::Healthy);
+  EXPECT_EQ(step(milliseconds(2000), 1, kUp), LinkHealth::Healthy);
+  EXPECT_EQ(step(milliseconds(1), 1, kUp), LinkHealth::FirmwareFrozen);
+}
+
 TEST_F(LinkMonitorTest, FrozenTakesPrecedenceOverLinkState)
 {
   // A dead firmware no longer updates link_state, whichever value it left behind.
