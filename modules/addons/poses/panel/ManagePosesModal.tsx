@@ -54,7 +54,9 @@ import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { ToggleSwitch } from '@panel/Components/ToggleSwitch.tsx';
 import { CustomTitle } from '@panel/Components/CustomTitle.tsx';
 import { CONTROL_OFF_HINT, ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
+import { useActiveHardwareRos } from '@panel/contexts/ActiveHardwareRosContext.tsx';
 import { SERVO_POSE_HINT } from './poses.ts';
+import { isPoseOfRobot } from './poseRobot.ts';
 import { isJointAnglePose } from './poseUnits.ts';
 
 const { Text } = Typography;
@@ -91,11 +93,20 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
         onVisibleChange?.(nextVisible);
     };
     const [poseName, setPoseName] = useState<string>('');
-    const [poses, setPoses] = useState<SavedPose[]>([]);
+    const { serverRobotPackage } = useActiveHardwareRos();
+    const [savedPoses, setSavedPoses] = useState<SavedPose[]>([]);
+    const poses = useMemo(() => {
+        const jointNames = joints.map(joint => joint.name);
+        return savedPoses.filter(pose => isPoseOfRobot(pose, serverRobotPackage, jointNames));
+    }, [savedPoses, serverRobotPackage, joints]);
     const [poseSearch, setPoseSearch] = useState<string>('');
     const [posePage, setPosePage] = useState<number>(1);
     const [poseNames, setPoseNames] = useState<Record<string, string>>({});
-    const [animations, setAnimations] = useState<SavedAnimation[]>([]);
+    const [savedAnimations, setSavedAnimations] = useState<SavedAnimation[]>([]);
+    const animations = useMemo(() => {
+        const otherPoseIds = savedPoses.filter(pose => !poses.includes(pose)).map(pose => pose.id);
+        return savedAnimations.filter(animation => !animation.poseIds.every(id => otherPoseIds.includes(id)));
+    }, [savedAnimations, savedPoses, poses]);
     const [animationSearch, setAnimationSearch] = useState<string>('');
     const [animationPage, setAnimationPage] = useState<number>(1);
     const [editorOpen, setEditorOpen] = useState<boolean>(false);
@@ -139,9 +150,9 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
             storageService.loadPoses(),
             storageService.loadAnimations(),
         ]);
-        setPoses(loadedPoses);
+        setSavedPoses(loadedPoses);
         setPoseNames(Object.fromEntries(loadedPoses.map(pose => [pose.id, pose.name])));
-        setAnimations(loadedAnimations);
+        setSavedAnimations(loadedAnimations);
     }, []);
 
     useEffect(() => {
@@ -228,7 +239,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
         }
         setLoading(true);
         try {
-            await storageService.savePose(poseName.trim(), joints);
+            await storageService.savePose(poseName.trim(), joints, serverRobotPackage);
             setPoseName('');
             await loadData();
             message.success('Pose saved');
@@ -281,7 +292,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
 
         try {
             const renamedPose = await storageService.renamePose(id, name);
-            setPoses(current => current.map(item => item.id === id ? renamedPose : item));
+            setSavedPoses(current => current.map(item => item.id === id ? renamedPose : item));
             setPoseNames(current => ({ ...current, [id]: renamedPose.name }));
             if (renamedPose.name !== name.trim()) {
                 message.info(`Pose renamed to "${renamedPose.name}" to avoid a duplicate name`);
@@ -476,7 +487,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
 
                     <section>
                         <CustomTitle prefix="" title="LOAD POSE" level={4} style={{ marginBottom: 12 }} />
-                        {poses.length === 0 ? <Empty description="No saved poses yet" /> : (
+                        {poses.length === 0 ? <Empty description="No saved poses for this robot yet" /> : (
                             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                                 <Input.Search
                                     value={poseSearch}
@@ -656,7 +667,7 @@ export const ManagePosesModal: React.FC<ManagePosesModalProps> = ({
                                                 dataSource={sequence}
                                                 locale={{ emptyText: 'Add poses below to build the sequence' }}
                                                 renderItem={(id, index) => {
-                                                    const pose = poses.find(item => item.id === id);
+                                                    const pose = savedPoses.find(item => item.id === id);
                                                     return (
                                                         <List.Item
                                                             actions={[

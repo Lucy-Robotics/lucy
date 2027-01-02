@@ -4,6 +4,7 @@
  */
 
 import type { JointControlState, JointConfiguration } from '@panel/Constants/robotTypes.ts';
+import { isPoseOfRobot } from './poseRobot.ts';
 
 export class PoseInUseError extends Error {
   constructor(public animationNames: string[]) {
@@ -19,6 +20,7 @@ export interface SavedPose {
   date?: string;
   joints: Record<string, number>; // joint name -> value mapping
   unit?: 'joint';
+  robot?: string;
 }
 
 export interface SavedAnimation {
@@ -32,7 +34,7 @@ export interface SavedAnimation {
 }
 
 export interface StorageService {
-  savePose(name: string, joints: JointControlState[]): Promise<SavedPose>;
+  savePose(name: string, joints: JointControlState[], robot?: string): Promise<SavedPose>;
   loadPoses(): Promise<SavedPose[]>;
   renamePose(id: string, name: string): Promise<SavedPose>;
   deletePose(id: string, force?: boolean): Promise<void>;
@@ -83,7 +85,7 @@ class LocalStorageService implements StorageService {
     }
   }
 
-  async savePose(name: string, joints: JointControlState[]): Promise<SavedPose> {
+  async savePose(name: string, joints: JointControlState[], robot?: string): Promise<SavedPose> {
     const existingPoses = this.loadPosesFromStorage();
 
     // Convert joints array to object for more efficient storage
@@ -99,10 +101,13 @@ class LocalStorageService implements StorageService {
       date: new Date().toISOString(),
       joints: jointValues,
       unit: 'joint',
+      robot,
     };
 
     // Check for duplicate names and add counter if needed
-    const existingNames = existingPoses.map(p => p.name);
+    const existingNames = existingPoses
+      .filter(pose => isPoseOfRobot(pose, robot, Object.keys(jointValues)))
+      .map(pose => pose.name);
     let finalName = newPose.name;
     let counter = 1;
     while (existingNames.includes(finalName)) {
@@ -135,8 +140,9 @@ class LocalStorageService implements StorageService {
       throw new Error('Pose name cannot be empty');
     }
 
+    const { robot, joints } = poses[poseIndex];
     const existingNames = poses
-      .filter(pose => pose.id !== id)
+      .filter(pose => pose.id !== id && isPoseOfRobot(pose, robot, Object.keys(joints)))
       .map(pose => pose.name);
     let finalName = trimmedName;
     let counter = 1;
