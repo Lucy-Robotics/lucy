@@ -941,6 +941,7 @@
       "features": [
         "core",
         "hardware",
+        "mujoco",
         "cli"
       ]
     },
@@ -984,7 +985,8 @@
       "sensors",
       "teleop_hand",
       "so_arm101_urdf",
-      "hardware"
+      "hardware",
+      "mujoco"
     ],
     "default_inmoov": [
       "core",

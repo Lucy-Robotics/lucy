@@ -82,6 +82,7 @@ requirements:
     - pyyaml
     - jinja2
     - pyserial
+    - mujoco-python >=3.17,<4
     - if: linux
       then: libudev
     - if: osx

@@ -9,11 +9,13 @@ controllers -> LucySystemHardware -> shared memory -> lucy_mujoco (or lucy_host,
 The controllers, the web API and the panel are therefore the same as with the real robot: torque
 switch, effort, link state and servo angles included.
 
+The default install has it. To add it to another one:
+
 ```bash
 lucy add mujoco
 ```
 
-Then pick **MuJoCo** in the Backend section of the TUI or in the panel. For a run without the
+Pick **MuJoCo** in the Backend section of the TUI or in the panel. For a run without the
 window, create the file `.lucy/headless` first.
 
 The model is built at each start from the robot's URDF, the one the other backends use. Each joint
