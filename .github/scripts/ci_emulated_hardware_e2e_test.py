@@ -4,13 +4,15 @@ from __future__ import annotations
 import faulthandler
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import contextmanager
 
-from ci_lucyd import join_robot_graph, lucyctl, lucyd_running, print_unit_logs, stop_lucy, wait_for
+from ci_lucyd import RUN, join_robot_graph, lucyctl, lucyd_running, print_unit_logs, stop_lucy, wait_for
 from ci_lucyd_smoke import check_nothing_left, connect, kill, processes, start_lucyd
 from ci_stack import (
     CLEANUP_TIMEOUT_S,
@@ -28,7 +30,11 @@ from lucyd_client import LucydError
 ROBOT = "so_arm101_urdf"
 HARDWARE = f"lucy.hardware@{ROBOT}"
 EMULATOR = f"lucy.emulator@{ROBOT}"
+EMULATED_HARDWARE = f"lucy.emulated_hardware@{ROBOT}"
+SERVOS_LOG = RUN / "logs" / f"emulated_hardware.servos@{ROBOT}.log"
 EMULATED_USB = ROOT / ".lucy" / "emulated_usb"
+USB_OF_THE_BACKEND = RUN / ROBOT / "emulated_usb"
+HOLD = "servos that hold"
 STILL_RAD = 0.03
 START_TIMEOUT_S = 180.0
 PAGE_TIMEOUT_S = 60.0
@@ -38,7 +44,7 @@ CLICK_TIMEOUT_MS = 5000
 class PluggedArm:
 
     def __init__(self) -> None:
-        command = f"ros2 run lucy_emulated_hardware simulated-arm modules/robots/{ROBOT}"
+        command = f"ros2 run lucy_emulated_hardware simulated-arm modules/robots/{ROBOT} .lucy/headless"
         self.process = subprocess.Popen(
             command.split(), cwd=ROOT, start_new_session=True,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -54,12 +60,20 @@ class PluggedArm:
             log(f"arm: {line.strip()}")
             if "plugged in" in line:
                 self.is_plugged_in.set()
-            if "servos that hold" in line:
+            if HOLD in line:
                 self.is_holding = "limp" not in line
 
     def unplug(self) -> None:
         os.killpg(self.process.pid, signal.SIGHUP)
         self.process.wait(CLEANUP_TIMEOUT_S)
+
+
+class ArmOfTheBackend:
+
+    @property
+    def is_holding(self) -> bool:
+        holds = [line for line in SERVOS_LOG.read_text(errors="replace").splitlines() if HOLD in line]
+        return bool(holds) and "limp" not in holds[-1]
 
 
 def open_panel(browser):
@@ -92,7 +106,21 @@ def apply_calibration_of_the_arm(page) -> None:
     badge.wait_for(state="detached")
 
 
-def take_control(page, arm: PluggedArm, ros: Ros) -> None:
+@contextmanager
+def robot_graph():
+    ros = join_robot_graph(ROBOT)
+    import rclpy
+
+    ros.backup_heartbeat = sys.platform != "linux"
+    try:
+        yield ros
+    finally:
+        ros.close()
+        rclpy.shutdown()
+
+
+def take_control(page, arm: PluggedArm | ArmOfTheBackend, ros: Ros) -> None:
+    ros.wait_for("the arm", bool, START_TIMEOUT_S)
     before = ros.wait_settled()
     page.locator("button[aria-label='Control Robot']:enabled").click()
     in_control = page.locator("button[aria-label='Control Robot'][aria-pressed='true']")
@@ -124,6 +152,20 @@ def switch_to_the_emulator(client, arm: PluggedArm) -> None:
     log("the arm was limp when the emulator started")
 
 
+def run_from_the_menu(page, plugged: PluggedArm) -> None:
+    lucyctl("start", EMULATED_HARDWARE, "--wait")
+    apply_calibration_of_the_arm(page)
+    arm = ArmOfTheBackend()
+    with robot_graph() as ros:
+        take_control(page, arm, ros)
+    if plugged.is_holding:
+        raise CheckFailed("the backend reached an arm plugged in elsewhere")
+    lucyctl("stop", EMULATED_HARDWARE, "--wait")
+    if arm.is_holding:
+        raise CheckFailed("the emulated arm still holds once its backend stopped")
+    log("the backend of the menu drove its own arm only")
+
+
 def stop_lucyd(lucyd: subprocess.Popen, arm: PluggedArm) -> None:
     os.killpg(lucyd.pid, signal.SIGTERM)
     wait_for("the arm limp once lucyd is told to stop", lambda: not arm.is_holding)
@@ -137,21 +179,21 @@ def exercise(lucyd: subprocess.Popen, arm: PluggedArm) -> None:
     lucyctl("start", "control_panel.session", "--wait")
     lucyctl("start", HARDWARE, "--wait")
     wait_for("the control panel", lambda: port_open(PANEL_PORT), START_TIMEOUT_S)
-    ros = join_robot_graph(ROBOT)
-    ros.backup_heartbeat = sys.platform != "linux"
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         first = open_panel(browser)
         apply_calibration_of_the_arm(first)
-        ros.wait_for("the arm", bool, START_TIMEOUT_S)
-        take_control(first, arm, ros)
-        second = open_panel(browser)
-        take_control(second, arm, ros)
-        switch_to_the_emulator(client, arm)
+        with robot_graph() as ros:
+            take_control(first, arm, ros)
+            second = open_panel(browser)
+            take_control(second, arm, ros)
+            switch_to_the_emulator(client, arm)
         lucyctl("stop", EMULATOR, "--wait")
+        run_from_the_menu(second, arm)
         lucyctl("start", HARDWARE, "--wait")
-        take_control(second, arm, ros)
-        stop_lucyd(lucyd, arm)
+        with robot_graph() as ros:
+            take_control(second, arm, ros)
+            stop_lucyd(lucyd, arm)
 
 
 def main() -> int:
@@ -159,6 +201,7 @@ def main() -> int:
         log("FAIL: Lucy already runs in this clone, stop it first")
         return 1
     os.environ["LUCY_EMULATED_USB"] = str(EMULATED_USB)
+    shutil.rmtree(USB_OF_THE_BACKEND, ignore_errors=True)
     calibrations = tempfile.TemporaryDirectory()
     os.environ["LUCY_DATA_DIR"] = calibrations.name
     arm = lucyd = None

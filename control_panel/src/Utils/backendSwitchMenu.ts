@@ -9,8 +9,9 @@ import { AppstoreAddOutlined } from '@ant-design/icons';
 import { robotLabel } from './robotPackages.ts';
 import { NewLabel } from '../Components/NewDot.tsx';
 
-export const HARDWARE_BACKEND = 'hardware';
 const MANAGE_BACKENDS_KEY = 'manage-backends';
+
+export const runsHardwareStack = (backend: string): boolean => backend.endsWith('hardware');
 
 export const backendLabel = (backend: string): string => {
     const name = robotLabel(backend);

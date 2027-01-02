@@ -349,6 +349,17 @@ for (const [answer, backend, urdf, robot] of [
     });
 }
 
+test('the emulated hardware, described as the real robot, can be controlled', async () => {
+    const { ros, control, close, text } = await renderPage(['emulated_hardware', 'hardware'], ['lucy.emulated_hardware@inmoov_urdf', 'active'], { '/config/get': HARDWARE_CONFIG() });
+    await ros.setConnection('connected');
+    await describeRobot(REAL);
+    const isOpen = await waitFor(() => !control().disabled);
+    const isRefused = /Not your robot/.test(text());
+    await describeRobot(null);
+    await close();
+    assert.deepEqual({ isOpen, isRefused }, { isOpen: true, isRefused: false });
+});
+
 test('a robot whose port another Lucy answers on can be started again, even while a client of that one controls it', async () => {
     const { ros, lucyd, button, close, text } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'active']);
     await ros.setConnection('connected');
@@ -771,6 +782,17 @@ test('a real robot that does not start gives way to the simulated one, with its 
     assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'), 'failing again the same way is seen too');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
     assert.ok(await waitFor(() => /USB blocked/.test(text())));
+    await close();
+});
+
+test('the emulated hardware never takes over from a real robot that does not start', async () => {
+    const { ros, lucyd, button, pick, close } = await renderPage(['emulated_hardware', 'emulator', 'hardware'], ['lucy.emulator@inmoov_urdf', 'active']);
+    await ros.setConnection('connected');
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
+    await pick('Backend', 'Hardware');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('lucy.hardware@inmoov_urdf', 'failed');
+    assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@inmoov_urdf'));
     await close();
 });
 

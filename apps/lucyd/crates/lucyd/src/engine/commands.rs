@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, HashSet};
 use std::ops::RangeInclusive;
 
-use lucyd_proto::DaemonPhase;
+use lucyd_proto::{DaemonPhase, JobKind, UnitKind};
 
 use super::runtime::{world, UnitRuntime};
 use super::snapshot::{self, InstanceSnapshot, SnapshotUnit};
 use super::{Engine, InstanceEntry};
+use crate::environment::Environment;
 use crate::graph::{closure, start_order};
 use crate::name::{StartRequest, UnitName};
 use crate::plan::{restart_set, stop_set};
@@ -128,10 +129,53 @@ impl Engine {
             args,
             port_of: plan.port_of,
             exclusive: plan.exclusive,
+            env: recorded.env.clone(),
             no_relaunch: recorded.no_relaunch,
         };
         self.set_entry(instance, Some(entry));
+        let env = self.plan_env(name, instance, &recorded.env)?;
+        if let Some(entry) = self.instances.get_mut(instance) {
+            entry.no_relaunch |= !env.is_empty();
+            entry.env = env;
+        }
         Ok(())
+    }
+
+    fn plan_env(
+        &self,
+        name: &UnitName,
+        instance: &str,
+        recorded: &Environment,
+    ) -> Result<Environment, String> {
+        let of_instance = |def: &UnitDef| def.name.instance.as_deref() == Some(instance);
+        let is_target = |def: &UnitDef| of_instance(def) && def.kind == UnitKind::Target;
+        let stops = |key: &str| {
+            let job = self.scheduler.job(key);
+            job.is_some_and(|job| job.kind == JobKind::Stop)
+        };
+        let live = self
+            .units
+            .iter()
+            .filter(|(key, unit)| of_instance(&unit.def) && self.is_live(key, unit));
+        let (stopping, kept): (Vec<_>, Vec<_>) = live.partition(|(key, _)| stops(key));
+        let started = self.closure_of(name)?;
+        let targets: Vec<&UnitDef> = kept
+            .iter()
+            .map(|(_, unit)| &unit.def)
+            .filter(|def| is_target(def))
+            .collect();
+        let env: Environment = targets
+            .iter()
+            .copied()
+            .chain(started.values().filter(|def| is_target(def)))
+            .flat_map(|def| def.env.clone())
+            .collect();
+        if env != *recorded && !(stopping.is_empty() && targets.is_empty()) {
+            return Err(format!(
+                "instance `{instance}` runs with another `env` than `{name}`: stop it first"
+            ));
+        }
+        Ok(env)
     }
 
     /// Runs every check that can refuse the start of `name` (resources, exclusive
@@ -406,6 +450,7 @@ impl Engine {
                 args: entry.args.clone(),
                 port_of: entry.port_of.clone(),
                 exclusive: entry.exclusive.clone(),
+                env: Environment::new(),
                 no_relaunch: false,
             };
             self.set_entry(&entry.instance, Some(recorded));

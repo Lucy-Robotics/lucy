@@ -5,3 +5,22 @@ requires = ["core", "hardware", "mujoco"]
 
 [e2e]
 platforms = ["linux", "macos"]
+
+[units."robot@"]
+type = "target"
+description = "Real robot stack on emulated servos: no real USB port is opened"
+requires = ["emulated_hardware.servos@%i", "hardware.robot@%i", "?%1.robot@%i"]
+env = { LUCY_EMULATED_USB = "%t/%i/emulated_usb", LUCY_CONFIG_DIR = "%t/%i/emulated_usb/calibration" }
+relaunch = false
+
+[[units."robot@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+module_files = ["config/hardware/calibration_profile.yaml"]
+
+[units."servos@"]
+type = "service"
+description = "Feetech servos on an emulated USB port, moved by MuJoCo"
+exec = ["ros2", "run", "lucy_emulated_hardware", "simulated-arm", "%w/modules/robots/%1", "%w/.lucy/headless"]
+before = ["hardware.usb_access@%i"]

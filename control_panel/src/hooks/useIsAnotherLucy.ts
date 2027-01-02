@@ -8,7 +8,7 @@ import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext.tsx';
 import type { RobotInstancesValue } from '../contexts/RobotInstancesContext.tsx';
 import { isRobotListed } from '../Services/lucyd/instances.ts';
 import { robotOfInstance, shortName } from '../Services/lucyd/launch.ts';
-import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
+import { runsHardwareStack } from '../Utils/backendSwitchMenu.ts';
 
 type LucydRobots = Pick<RobotInstancesValue, 'status' | 'isAsking' | 'modules' | 'instances' | 'running' | 'selected'>;
 
@@ -22,7 +22,7 @@ function useComparisonWithLucyd({ status, isAsking, modules, instances, running,
     }
     if (status !== 'connected' || selected === undefined) return null;
     if (serverRobotPackage !== '' && serverRobotPackage !== robot.robot) return true;
-    if (described && simulated === (shortName(robot.backend) === HARDWARE_BACKEND)) return true;
+    if (described && simulated === runsHardwareStack(shortName(robot.backend))) return true;
     return serverRobotPackage !== '' && described ? false : null;
 }
 
