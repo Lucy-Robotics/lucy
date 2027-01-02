@@ -73,12 +73,6 @@ REQUIRED_BOARD = (
     "topic_sensors",
     "controller",
 )
-REQUIRED_CAMERA = (
-    "name",
-    "topic",
-    "message_type",
-    "external",
-)
 
 # Generated-artifact filenames. Directories are fixed by repo convention
 # (``description/ros2_control/`` and ``config/``); only the basename is
@@ -685,6 +679,17 @@ def _validate_panel_components(components: Any) -> None:
             raise ValueError(f"panel_components[{i}].params must be a map")
 
 
+def _validate_cameras(cameras: Any) -> None:
+    if not isinstance(cameras, list):
+        raise ValueError("cameras must be a list")
+    for i, camera in enumerate(cameras):
+        if not isinstance(camera, dict):
+            raise ValueError(f"cameras[{i}] must be a map")
+        name = camera.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"cameras[{i}].name must be a non-empty string")
+
+
 def validate_hardware_yaml(data: dict[str, Any]) -> None:
     """Raise ValueError if the mapping is structurally invalid."""
     check_safe_strings(data)
@@ -692,6 +697,8 @@ def validate_hardware_yaml(data: dict[str, Any]) -> None:
         _validate_calibration_block(data["calibration"])
     if "panel_components" in data:
         _validate_panel_components(data["panel_components"])
+    if "cameras" in data:
+        _validate_cameras(data["cameras"])
     if FITTED_ACTUATORS_KEY in data:
         validate_fitted_actuators(data)
     for key in REQUIRED_ROOT:

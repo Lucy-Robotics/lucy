@@ -1,0 +1,1 @@
+refused: robocar_urdf cannot run in Gazebo: its gazebo/ folder lacks physics.xacro and gazebo.yaml (docs/adding_robot_packages.md)
