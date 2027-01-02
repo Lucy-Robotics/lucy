@@ -50,6 +50,7 @@ class ArmUsb(context: Context, private val image: UbuntuImage) {
 
     fun disconnect() {
         bridgePid?.let { runCatching { Os.kill(it, OsConstants.SIGKILL) } }
+        bridgePid = null
         File(image.root, "tmp/lucy_serial").delete()
     }
 

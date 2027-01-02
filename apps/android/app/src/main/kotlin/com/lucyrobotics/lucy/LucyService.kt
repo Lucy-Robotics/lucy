@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.ZipFile
 
 class LucyService : Service() {
-    private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, LinkedBlockingQueue())
     private lateinit var image: UbuntuImage
     private lateinit var stack: LucyStack
     private lateinit var arm: ArmUsb
@@ -44,13 +43,7 @@ class LucyService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        if (intent?.action == ACTION_STOP) {
-            worker.execute { stop(LucyStatus.Stopped) }
-        } else {
-            if (!wakeLock.isHeld) wakeLock.acquire()
-            worker.execute(::follow)
-        }
+        worker.execute { if (intent?.action == ACTION_STOP) stop(LucyStatus.Stopped) else follow() }
         return START_NOT_STICKY
     }
 
@@ -59,8 +52,7 @@ class LucyService : Service() {
     }
 
     override fun onDestroy() {
-        worker.shutdown()
-        if (wakeLock.isHeld) wakeLock.release()
+        worker.execute { if (stack.running) stop(LucyStatus.Stopped) }
     }
 
     private fun follow() {
@@ -73,7 +65,10 @@ class LucyService : Service() {
                 return
             }
             val allowed = adapter?.takeIf(arm::allowed)
-            if (allowed != null && !arm.connected) arm.connect(allowed)
+            if (allowed != null) {
+                keepRunningInTheBackground()
+                if (!arm.connected) arm.connect(allowed)
+            }
             run(if (allowed != null) Backend.HARDWARE else stack.backend ?: Backend.EMULATOR)
         } catch (e: NotEnoughSpace) {
             stop(LucyStatus.NoSpace(e.neededGb))
@@ -83,24 +78,30 @@ class LucyService : Service() {
         }
     }
 
+    private fun keepRunningInTheBackground() {
+        startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (!wakeLock.isHeld) wakeLock.acquire()
+    }
+
     private fun run(backend: Backend) {
         if (status == LucyStatus.Ready(backend) && stack.running) return
         if (!stack.running || stack.backend != backend) {
             stack.stop()
             publish(LucyStatus.Starting(StartStep.LAUNCHING))
-            stack.start(backend, ::advance) { ended ->
-                worker.execute { stop(LucyStatus.Failed(ended.lastLine)) }
+            stack.start(backend, ::advance) { exitCode ->
+                worker.execute { stop(if (exitCode == 0) LucyStatus.Stopped else LucyStatus.Failed(stack.lastLine)) }
             }
         }
         if (stack.awaitRobot(givenUp = worker.queue::isNotEmpty)) {
             publish(LucyStatus.Ready(backend))
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification())
+            if (backend == Backend.HARDWARE) getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification())
         }
     }
 
     private fun stop(status: LucyStatus) {
         stack.stop()
         arm.disconnect()
+        if (wakeLock.isHeld) wakeLock.release()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
         publish(status)
@@ -110,11 +111,7 @@ class LucyService : Service() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = when ((status as? LucyStatus.Ready)?.backend) {
-            Backend.HARDWARE -> R.string.running_arm
-            Backend.EMULATOR -> R.string.running_emulator
-            null -> R.string.starting
-        }
+        val text = if (status == LucyStatus.Ready(Backend.HARDWARE)) R.string.running_arm else R.string.starting
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_name))
@@ -131,7 +128,7 @@ class LucyService : Service() {
             .build()
     }
 
-    private fun command(action: String, mutability: Int): PendingIntent = PendingIntent.getForegroundService(
+    private fun command(action: String, mutability: Int): PendingIntent = PendingIntent.getService(
         this, 0, intent(this, action), mutability or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -143,6 +140,8 @@ class LucyService : Service() {
         private const val ACTION_START = "com.lucyrobotics.lucy.START"
         private const val ACTION_STOP = "com.lucyrobotics.lucy.STOP"
 
+        private val worker = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, LinkedBlockingQueue())
+
         @Volatile
         var status: LucyStatus = LucyStatus.Starting(StartStep.LAUNCHING)
             private set
@@ -151,7 +150,7 @@ class LucyService : Service() {
         var onStatus: ((LucyStatus) -> Unit)? = null
 
         fun start(context: Context) {
-            context.startForegroundService(intent(context, ACTION_START))
+            context.startService(intent(context, ACTION_START))
         }
 
         private fun intent(context: Context, action: String) =

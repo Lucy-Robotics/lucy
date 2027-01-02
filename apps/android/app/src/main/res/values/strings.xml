@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name">Lucy</string>
     <string name="channel">Lucy is running</string>
-    <string name="running_emulator">Running a simulated arm</string>
     <string name="running_arm">Connected to the arm</string>
     <string name="stop">Stop</string>
     <string name="installing">Installing Lucy: %1$d%%</string>

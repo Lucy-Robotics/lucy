@@ -23,7 +23,7 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
 
     val running get() = process?.isAlive == true
 
-    fun start(backend: Backend, onStep: (StartStep) -> Unit, onExit: (LucyStack) -> Unit) {
+    fun start(backend: Backend, onStep: (StartStep) -> Unit, onExit: (exitCode: Int) -> Unit) {
         pidFile.delete()
         val started = proot.start("/opt/lucy/start", backend.launchName)
         process = started
@@ -38,8 +38,8 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
             } catch (e: IOException) {
                 Log.w(TAG, "Lucy's output was cut", e)
             }
-            started.waitFor()
-            if (process === started) onExit(this)
+            val exitCode = started.waitFor()
+            if (process === started) onExit(exitCode)
         }
     }
 

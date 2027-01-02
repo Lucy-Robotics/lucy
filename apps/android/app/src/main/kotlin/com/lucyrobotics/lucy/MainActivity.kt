@@ -67,9 +67,12 @@ class MainActivity : Activity() {
                 }
             },
         )
-        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         LucyService.onStatus = statusListener
         show(LucyService.status)
+    }
+
+    override fun onStart() {
+        super.onStart()
         LucyService.start(this)
     }
 
@@ -93,6 +96,7 @@ class MainActivity : Activity() {
         progress.isIndeterminate = percent == 0
         progress.setProgress(percent ?: 0, true)
         if (ready) panel.loadUrl(LucyStack.PANEL_URL) else message.text = describe(status)
+        if (status == LucyStatus.Ready(Backend.HARDWARE)) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
 
     private fun percent(status: LucyStatus): Int? = when (status) {

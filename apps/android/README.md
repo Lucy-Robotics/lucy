@@ -3,7 +3,7 @@
 One app, without Termux: it runs the prebuilt Lucy on the phone, shows the Control Panel and drives an SO-101 plugged into the phone's USB port. It needs Android 12, a 64-bit ARM phone and 2 GB of free storage.
 
 - With an arm plugged in, Lucy starts on it. Without one, it starts a simulated arm, and switches when you plug the arm in.
-- The screen stays on. If the phone sleeps anyway, Lucy keeps running and keeps control: use **Stop** in the notification.
+- The screen stays on. With an arm, Lucy keeps running and keeps control when the phone sleeps: use **Stop** in the notification. Without one, it stops about a minute after you leave the app.
 - The panel answers on the phone only, on port 4004. Its settings can open it to a network: anyone on it can then take control.
 - The app holds the modules of the [prebuilt package](../../docs/developer_lucy_packages.md): modules cannot be added on the phone.
 
