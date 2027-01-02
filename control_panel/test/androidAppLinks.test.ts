@@ -13,13 +13,13 @@ async function linksSeenBy(userAgent: string): Promise<(string | null)[]> {
     return links;
 }
 
-test('the Android app shows its privacy policy', async () => {
-    assert.deepEqual(
-        await linksSeenBy('Mozilla/5.0 (Linux; Android 16; Pixel 7; wv) LucyAndroid'),
-        ['https://lucy-robotics.com/privacy/android'],
-    );
+test('the Android app shows its privacy policy and its licenses', async () => {
+    assert.deepEqual(await linksSeenBy('Mozilla/5.0 (Linux; Android 16; Pixel 7; wv) LucyAndroid'), [
+        'https://lucy-robotics.com/privacy/android',
+        '/licenses/',
+    ]);
 });
 
-test('another browser does not show it', async () => {
+test('another browser shows neither', async () => {
     assert.deepEqual(await linksSeenBy('Mozilla/5.0 (X11; Linux x86_64)'), []);
 });

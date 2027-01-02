@@ -18,6 +18,7 @@ import module_selection  # noqa: E402
 # What colcon needs to build them, beside the package of Lucy. Their other dependencies are only used once they run.
 HOST = ["python", "colcon-common-extensions", "cmake <4", "setuptools <80", "ros2-distro-mutex 0.21.*", "ros-jazzy-ros-core",
         "ros-jazzy-cv-bridge", "lucy ==${{ version }}"]
+PACKAGED_TYPES = ("addon", "robot", "backend")
 RECIPE = ROOT / "build" / "prebuilt-recipe" / "recipe.yaml"
 BUILD = "lucy-modules"
 SYSTEMS = {"linux": ("linux", "unix"), "darwin": ("osx", "osx-arm64", "unix"), "win32": ("win", "win-64")}
@@ -45,8 +46,8 @@ def with_required(module: str, catalog: dict) -> list[str]:
 
 
 def packaged(catalog: dict) -> list[dict]:
-    """The addons and robots with ROS code that Lucy does not hold."""
-    by_id = {m["id"]: m for m in catalog["modules"] if m["module_type"] in ("addon", "robot") and m["packages"]}
+    """The modules with ROS code that Lucy does not hold, except Gazebo: it is compiled against its own libraries."""
+    by_id = {m["id"]: m for m in catalog["modules"] if m["module_type"] in PACKAGED_TYPES and m["packages"] and m["id"] != "gazebo"}
     inside = in_lucy(catalog)
     return [m for m in by_id.values() if m["id"] not in inside and by_id.keys() >= set(with_required(m["id"], catalog))]
 

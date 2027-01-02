@@ -121,11 +121,11 @@ def test_nothing_in_the_manifest_makes_pixi_warn(packages):
         assert [channel.rsplit("/", 1)[1] for channel in channels] == ["conda-forge", "robostack-jazzy"]
 
 
-def test_every_addon_and_robot_with_ros_code_has_a_package():
+def test_every_addon_robot_and_backend_with_ros_code_has_a_package():
     catalog = module_selection.catalog()
     offered = {m["id"] for m in module_packages.packaged(catalog)}
-    optional = {m["id"] for m in catalog["modules"] if m["module_type"] in ("addon", "robot") and m["packages"]} - set(module_packages.in_lucy(catalog))
-    assert offered == optional
+    optional = {m["id"] for m in catalog["modules"] if m["module_type"] in ("addon", "robot", "backend") and m["packages"]} - set(module_packages.in_lucy(catalog))
+    assert offered == optional - {"gazebo"}
     assert module_packages.with_required("inmoov_urdf", catalog) == ["inmoov_urdf"]  # In simulation: no board firmware.
     assert module_packages.with_required("robocar_urdf", catalog) == ["teleop_gamepad", "video_stream", "robocar_urdf"]
 
@@ -166,7 +166,7 @@ def test_adding_a_module_only_names_its_feature(tmp_path, packages):
     for module in modules:
         module.write_bytes(module.name.encode())
     manifest = tomllib.loads(write_workspace.render(packages, URL, modules))
-    assert manifest["environments"]["modules"]["features"] == ["teleop_gamepad", "video_stream", "robocar_urdf", "gazebo", "mujoco", "ros_gui", "build"]
+    assert manifest["environments"]["modules"]["features"] == ["teleop_gamepad", "video_stream", "robocar_urdf", "gazebo", "ros_gui", "build"]
     assert "features" not in manifest["environments"]["default"]
     robocar = manifest["feature"]["robocar_urdf"]["target"]
     assert set(robocar) == {"osx-arm64", "win-64"} and set(robocar["win-64"]["dependencies"]) == set(names)

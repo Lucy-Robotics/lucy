@@ -163,7 +163,7 @@ test('with one robot and one backend installed, the switch steps tell how to add
     localStorage.clear();
     const { ros, moveJoint, setController, close } = await renderPage();
     await ros.receive('/lucy/stack_status', { ...RUNNING, backend: 'emulator', backends: ['emulator'] });
-    await ros.receive('/lucy/robots', { active: 'inmoov_urdf', available: ['inmoov_urdf'], names: {} });
+    await ros.receive('/lucy/robots', { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: ['inmoov_urdf', 'marty_urdf'], names: {} });
     await setController(ControlModeHandler.getInstance().clientId);
     assert.ok(await waitFor(() => title() === 'Move a joint'));
     await moveJoint();

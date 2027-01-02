@@ -1,8 +1,10 @@
 package com.lucyrobotics.lucy
 
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import org.tukaani.xz.XZInputStream
 
 class NotEnoughSpace(val neededGb: Int) : IOException("$neededGb GB of free storage needed")
 
@@ -11,7 +13,7 @@ class UbuntuImage(
     private val version: String,
     private val packedSize: Long,
     private val open: () -> InputStream,
-    private val unpackCommand: (File) -> List<String> = { listOf("/system/bin/tar", "xzf", "-", "-C", it.path) },
+    private val unpackCommand: (File) -> List<String> = { listOf("/system/bin/tar", "xf", "-", "-C", it.path) },
 ) {
     val root = File(filesDir, "ubuntu")
     val home = File(filesDir, "home")
@@ -32,16 +34,15 @@ class UbuntuImage(
     private fun unpack(onProgress: (Int) -> Unit) {
         val tar = ProcessBuilder(unpackCommand(root)).redirectErrorStream(true).start()
         val copied = runCatching {
-            open().use { image ->
-                tar.outputStream.use { sink ->
+            val packed = CountedInput(open())
+            tar.outputStream.use { sink ->
+                XZInputStream(packed).use { image ->
                     val buffer = ByteArray(1 shl 20)
-                    var done = 0L
                     while (true) {
                         val count = image.read(buffer)
                         if (count < 0) break
                         sink.write(buffer, 0, count)
-                        done += count
-                        onProgress((100 * done / packedSize).toInt())
+                        onProgress((100 * packed.count / packedSize).toInt())
                     }
                 }
             }
@@ -51,8 +52,18 @@ class UbuntuImage(
         copied.getOrThrow()
     }
 
+    private class CountedInput(input: InputStream) : FilterInputStream(input) {
+        var count = 0L
+            private set
+
+        override fun read(): Int = super.read().also { if (it >= 0) count++ }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            super.read(buffer, offset, length).also { if (it > 0) count += it }
+    }
+
     private companion object {
-        const val NEEDED_GB = 2
-        const val UNPACKED_BYTES = 1_600_000_000L
+        const val NEEDED_GB = 1
+        const val UNPACKED_BYTES = 600_000_000L
     }
 }

@@ -10,6 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
 
 class UbuntuImageTest {
     @get:Rule
@@ -18,13 +20,15 @@ class UbuntuImageTest {
     private fun packed(name: String): ByteArray {
         val source = folder.newFolder()
         File(source, name).writeText("lucy")
-        val tar = ProcessBuilder("tar", "czf", "-", "-C", source.path, ".").start()
-        return ByteArrayOutputStream().also { tar.inputStream.copyTo(it) }.toByteArray()
+        val tar = ProcessBuilder("tar", "cf", "-", "-C", source.path, ".").start()
+        val packed = ByteArrayOutputStream()
+        XZOutputStream(packed, LZMA2Options()).use { tar.inputStream.copyTo(it) }
+        return packed.toByteArray()
     }
 
     private fun image(version: String, content: ByteArray) = UbuntuImage(
         folder.root, version, content.size.toLong(), { content.inputStream() },
-        { listOf("tar", "xzf", "-", "-C", it.path) },
+        { listOf("tar", "xf", "-", "-C", it.path) },
     )
 
     @Test

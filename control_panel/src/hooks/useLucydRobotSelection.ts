@@ -10,6 +10,7 @@ import { printedByFailed } from '../Services/lucyd/failure.ts';
 import { instanceStack } from '../Services/lucyd/instances.ts';
 import { allStopped, launchRobots, launchSections, planStart, refusesRobot, shortName, stillStopping } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
+import { canChangeModules } from '../Services/lucyd/updateModules.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
 import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { lucydStackStatus } from '../Utils/lucydStackStatus.ts';
@@ -249,14 +250,16 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         return { ...lucydStackStatus(launch?.robot ?? activeRobot, stack), ...choices };
     }, [backend, backends, launch, failure, fallback, running, activeRobot, isConnected, stack]);
 
+    const isChangeable = canChangeModules(modules);
+
     const robots = useMemo<RobotList>(
-        () => ({ active: running?.robot ?? '', available, supported: supportedRobots, names: moduleNames(modules) }),
-        [running, available, modules],
+        () => ({ active: running?.robot ?? '', available, supported: isChangeable ? supportedRobots : [], names: moduleNames(modules) }),
+        [running, available, isChangeable, modules],
     );
 
     const lucyModules = useMemo<LucyModules | null>(
-        () => ({ modules: catalog, installed: modules.map(({ id }) => id) }),
-        [modules],
+        () => (isChangeable ? { modules: catalog, installed: modules.map(({ id }) => id) } : null),
+        [isChangeable, modules],
     );
 
     const startRobot = useCallback((robot: string, target: UnitSummary | undefined) => {

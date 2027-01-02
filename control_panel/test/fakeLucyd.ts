@@ -77,6 +77,7 @@ export function fakeLucyd(backends: string[]) {
         install: (addon: string) => { modules.push({ id: addon, module_type: 'addon', path: `modules/addons/${addon}`, units: [] }); },
         keepSilent: () => { isSilent = true; },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
+        fixModules: () => { lucy.units = lucy.units.filter(({ name }) => name !== 'lucy.change@'); },
         refuseRobot: (template: string, robot: string) => {
             lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];
         },

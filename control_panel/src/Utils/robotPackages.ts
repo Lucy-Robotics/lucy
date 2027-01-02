@@ -14,6 +14,10 @@ export interface RobotList {
     names: RobotNames;
 }
 
+export const robotChoices = ({ available, supported }: RobotList): number => (
+    available.length > 1 || supported.length > 0 ? available.length : 0
+);
+
 const BUILT_IN_NAMES = new Map(catalog.map(({ id, name }) => [id, name]));
 
 export const robotLabel = (robotPackage: string, names: RobotNames = {}): string =>

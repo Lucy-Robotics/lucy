@@ -29,6 +29,8 @@ const changesOf = (unit: string): ModuleChanges => {
 
 const failure = (unit: string): string => `${modulesCommand(changesOf(unit)).join(', ')} failed`;
 
+export const canChangeModules = (modules: ModuleInfo[]): boolean => allUnits(modules).some(({ name }) => name === CHANGE_UNIT);
+
 /** The module change lucyd runs now, whoever started it. */
 export const runningUpdate = (modules: ModuleInfo[]): string | undefined => allUnits(modules)
     .find((unit) => unit.name.startsWith(CHANGE_UNIT) && isLive(unit))?.name;

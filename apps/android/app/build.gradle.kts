@@ -40,5 +40,6 @@ android {
 }
 
 dependencies {
+    implementation("org.tukaani:xz:1.12")
     testImplementation("junit:junit:4.13.2")
 }

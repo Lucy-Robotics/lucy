@@ -33,9 +33,11 @@ const template = (name: string): UnitSummary => (
     { name, module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }] }
 );
 
+const CHANGE_UNIT: UnitSummary = { name: 'lucy.change@', module: 'lucy', kind: 'service', state: 'inactive', template: true };
+
 /** The `list` reply: lucy with one robot template per backend, the panel, robots and addons. */
 export function lucydModules(backends: string[]): ModuleInfo[] {
-    const lucy: ModuleInfo = { id: 'lucy', module_type: 'core', path: 'modules/lucy', units: backends.map((id) => template(`lucy.${id}@`)) };
+    const lucy: ModuleInfo = { id: 'lucy', module_type: 'core', path: 'modules/lucy', units: [...backends.map((id) => template(`lucy.${id}@`)), CHANGE_UNIT] };
     const robots: ModuleInfo[] = Object.entries(ROBOT_NAMES).map(([id, name]) => ({ id, name, module_type: 'robot', path: `modules/robots/${id}`, units: [] }));
     const panel: ModuleInfo = {
         id: 'control_panel', module_type: 'panel', path: 'control_panel',

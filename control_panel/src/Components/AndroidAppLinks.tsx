@@ -4,10 +4,17 @@
  */
 
 import React from 'react';
+import { Space } from 'antd';
 
 const PRIVACY_URL = 'https://lucy-robotics.com/privacy/android';
+const LICENSES_URL = '/licenses/';
 
 export const AndroidAppLinks: React.FC = () => {
     if (!navigator.userAgent.includes('LucyAndroid')) return null;
-    return <a href={PRIVACY_URL}>Privacy policy</a>;
+    return (
+        <Space size="large">
+            <a href={PRIVACY_URL}>Privacy policy</a>
+            <a href={LICENSES_URL}>Open source licenses</a>
+        </Space>
+    );
 };
