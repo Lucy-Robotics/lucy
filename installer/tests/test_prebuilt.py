@@ -15,6 +15,7 @@ import yaml
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "pixi.toml").is_file())
 PREBUILT = ROOT / "installer" / "prebuilt"
 sys.path[:0] = [str(ROOT / "installer"), str(PREBUILT)]
+import build_workspace  # noqa: E402
 import module_packages  # noqa: E402
 import module_selection  # noqa: E402
 import write_workspace  # noqa: E402
@@ -127,6 +128,26 @@ def test_every_addon_and_robot_with_ros_code_has_a_package():
     assert offered == optional
     assert module_packages.with_required("inmoov_urdf", catalog) == ["inmoov_urdf"]  # In simulation: no board firmware.
     assert module_packages.with_required("robocar_urdf", catalog) == ["teleop_gamepad", "video_stream", "robocar_urdf"]
+
+
+def test_the_packaged_panel_holds_the_interface_of_every_module(tmp_path, monkeypatch):
+    clone, prefix = tmp_path / "clone", tmp_path / "prefix"
+    (clone / "installer").mkdir(parents=True)
+    shutil.copy(ROOT / module_selection.CATALOG, clone / module_selection.CATALOG)
+    (clone / "control_panel" / "dist").mkdir(parents=True)
+    built = []
+
+    def run(command, **options):
+        if command[1:] == ["build"]:
+            built.extend(options["env"]["LUCY_PANEL_MODULES"].split(","))
+
+    monkeypatch.setattr(build_workspace, "ROOT", clone)
+    monkeypatch.setattr(build_workspace, "ros_prefix", lambda: prefix)
+    monkeypatch.setattr(build_workspace.subprocess, "run", run)
+    monkeypatch.setenv("CPU_COUNT", "1")
+    build_workspace.main()
+    with_panel = {m["id"] for m in module_selection.catalog()["modules"] if m["panel"]}
+    assert with_panel and with_panel <= set(built), with_panel - set(built)
 
 
 def test_a_module_package_depends_on_what_the_module_needs():

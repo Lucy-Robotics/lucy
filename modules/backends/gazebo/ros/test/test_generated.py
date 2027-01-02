@@ -7,11 +7,10 @@ from __future__ import annotations
 from pathlib import Path
 import shutil
 
-from lucy_config_generator import ensure
+from lucy_config_generator import control_files
 from lucy_config_generator import stamp as stamping
 from lucy_config_generator.data_dir import backend_dir_for
-from lucy_config_generator.data_dir import generated_dir_for
-from lucy_config_generator.ensure import ensure_generated
+from lucy_config_generator.definition import generation_source
 from lucy_config_generator.publish import STAMP_FILE
 from lucy_config_generator.testing.robot_package import folder_state
 from lucy_config_generator.testing.robot_package import write_robot_package
@@ -28,15 +27,12 @@ def robot(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     return write_robot_package(tmp_path, _FIXTURES)
 
 
-PACKAGES = (Path(ensure.__file__).parent, Path(generated.__file__).parent)
-
-
-def _core(config_dir: Path, root: Path) -> Path:
-    return ensure_generated(config_dir, root).ros2_control_dir
+PACKAGES = (Path(control_files.__file__).parent, Path(generated.__file__).parent)
 
 
 def _gazebo(config_dir: Path, root: Path) -> Path:
-    return ensure_gazebo_files(config_dir, root).folder
+    source_text = generation_source(config_dir, root, root.name)
+    return ensure_gazebo_files(source_text, config_dir, root).folder
 
 
 @pytest.fixture
@@ -52,53 +48,33 @@ def package(monkeypatch, tmp_path) -> Path:
     return copies
 
 
-def test_each_provider_writes_only_its_own_folder(robot):
-    config_dir, root = robot
-    core = generated_dir_for(config_dir)
-    simulated = backend_dir_for(config_dir, "gazebo")
-    assert _gazebo(config_dir, root) == simulated
-    assert not core.exists()
-    shutil.rmtree(simulated)
-    assert _core(config_dir, root) == core
-    assert not simulated.exists()
-    assert not list(core.glob("gazebo*"))
-
-
 @pytest.mark.parametrize(
-    "name, core_changes",
+    "name",
     [
-        ("lucy_gazebo/generated.py", False),
-        ("lucy_gazebo/templates/gazebo.xacro.j2", False),
-        ("lucy_gazebo/templates/gazebo_bridge.yaml.j2", False),
-        ("lucy_config_generator/publish.py", True),
-        ("lucy_config_generator/templates/ros2_control_joint.xacro.j2", True),
-        ("lucy_config_generator/templates/controllers.yaml.j2", True),
-        ("lucy_config_generator/generate.py", True),
-        ("lucy_config_generator/uncalibrated.py", True),
+        "lucy_gazebo/generated.py",
+        "lucy_gazebo/templates/gazebo.xacro.j2",
+        "lucy_gazebo/templates/gazebo_bridge.yaml.j2",
+        "lucy_config_generator/publish.py",
+        "lucy_config_generator/templates/ros2_control_joint.xacro.j2",
+        "lucy_config_generator/templates/controllers.yaml.j2",
+        "lucy_config_generator/generate.py",
+        "lucy_config_generator/uncalibrated.py",
     ],
 )
-def test_a_changed_file_renders_gazebo_and_the_core_only_for_its_own(
-    robot, package, name, core_changes
-):
+def test_a_changed_generator_file_renders_again(robot, package, name):
     config_dir, root = robot
-    core, simulated = _core(config_dir, root), _gazebo(config_dir, root)
-    before = folder_state(core), folder_state(simulated)
+    folder = _gazebo(config_dir, root)
+    before = folder_state(folder)
     with (package / name).open("a", encoding="utf-8") as changed:
         changed.write("\n")
-    _core(config_dir, root)
     _gazebo(config_dir, root)
-    assert (folder_state(core) != before[0]) is core_changes
-    assert folder_state(simulated) != before[1]
+    assert folder_state(folder) != before
 
 
-def test_a_broken_gazebo_template_leaves_the_core_files_working(robot, package):
+def test_a_broken_template_leaves_no_valid_stamp(robot, package):
     config_dir, root = robot
-    core = _core(config_dir, root)
-    before = folder_state(core)
     template = package / "lucy_gazebo" / "templates" / "gazebo.xacro.j2"
     template.write_text("{% broken %}", encoding="utf-8")
     with pytest.raises(Exception, match="broken"):
         _gazebo(config_dir, root)
     assert not (backend_dir_for(config_dir, "gazebo") / STAMP_FILE).exists()
-    assert ensure_generated(config_dir, root).ros2_control_xacro.is_file()
-    assert folder_state(core) == before

@@ -17,13 +17,16 @@ interface RobotMenuButtonProps {
     blockedReason: string | null;
     onSelect: (robotPackage: string) => void;
     onManage: () => void;
+    newModules?: string[];
+    onSeen?: (robotPackage: string) => void;
 }
 
-export const RobotMenuButton = ({ robotPackage, robots, switchingTo, isLoading, blockedReason, onSelect, onManage }: RobotMenuButtonProps) => (
+export const RobotMenuButton = ({ robotPackage, robots, switchingTo, isLoading, blockedReason, onSelect, onManage, newModules = [], onSeen }: RobotMenuButtonProps) => (
     <LaunchMenuButton
         kind="Robot"
         name={robotLabel(switchingTo ?? robotPackage, robots?.names)}
-        menu={robots ? robotSwitchMenu({ ...robots, active: switchingTo ?? robots.active }, onSelect, onManage) : {}}
+        menu={robots ? robotSwitchMenu({ ...robots, active: switchingTo ?? robots.active }, onSelect, onManage, newModules, onSeen) : {}}
+        hasNew={robots?.available.some((id) => newModules.includes(id))}
         isLoading={isLoading}
         blockedReason={blockedReason ?? (robots ? null : 'Waiting for the robot list')}
     />
