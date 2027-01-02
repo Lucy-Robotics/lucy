@@ -12,6 +12,7 @@ from pathlib import Path
 DATA_DIR_ENV = "LUCY_DATA_DIR"
 CACHE_DIR_ENV = "LUCY_CACHE_DIR"
 CONFIG_DIR_ENV = "LUCY_CONFIG_DIR"
+SIM_MESHES_DIR_ENV = "LUCY_SIM_MESHES_DIR"
 DEFINITION_FILE = "robot_definition.yaml"
 
 
@@ -47,18 +48,18 @@ def resolve_config_dir(robot_package: str, override: str = "") -> Path:
     )
 
 
-def generated_dir_for(config_dir: Path) -> Path:
+def _derived_dir_for(config_dir: Path) -> Path:
     config_dir = Path(config_dir).expanduser().resolve()
     robots = (lucy_data_dir() / "robots").expanduser().resolve()
     if config_dir.name == "hardware" and config_dir.parent.parent == robots:
-        return lucy_cache_dir() / "robots" / config_dir.parent.name / "generated"
+        return lucy_cache_dir() / "robots" / config_dir.parent.name
     digest = hashlib.sha256(str(config_dir).encode("utf-8")).hexdigest()[:16]
-    return lucy_cache_dir() / "custom" / digest / "generated"
+    return lucy_cache_dir() / "custom" / digest
 
 
 def backend_dir_for(config_dir: Path, backend: str) -> Path:
-    return generated_dir_for(config_dir).parent / backend
+    return _derived_dir_for(config_dir) / backend
 
 
 def firmware_dir_for(config_dir: Path) -> Path:
-    return generated_dir_for(config_dir).parent / "firmware"
+    return _derived_dir_for(config_dir) / "firmware"

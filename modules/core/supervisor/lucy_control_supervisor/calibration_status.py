@@ -6,23 +6,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from lucy_config_generator.uncalibrated import missing_physical_limits
+from lucy_config_generator import uncalibrated
 from lucy_control_supervisor.stack_config import _StackConfig
-import yaml
-
-UNREADABLE_CONFIG = "(hardware config unreadable)"
 
 
 def uncalibrated_actuators(hardware_yaml: Path | None) -> list[str]:
     if hardware_yaml is None:
         return []
-    try:
-        data = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return [UNREADABLE_CONFIG]
-    if not isinstance(data, dict):
-        return [UNREADABLE_CONFIG]
-    return missing_physical_limits(data)
+    return uncalibrated.uncalibrated_actuators(hardware_yaml)
 
 
 def calibration_message(cfg: _StackConfig, missing: list[str]) -> str:
