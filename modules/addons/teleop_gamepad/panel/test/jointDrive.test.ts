@@ -302,27 +302,73 @@ test('the trigger moves nothing without the deadman, and a release keeps the gri
     await robot.done();
 });
 
-test('the gamepad vibrates on an object, harder with the trigger, and only with the deadman held', async (t) => {
+function macMotor() {
+    let level = 0;
+    let end = 0;
+    const felt = () => (performance.now() < end ? level : 0);
+    return {
+        felt,
+        reset: async () => { end = 0; },
+        playEffect: async (_: string, { duration, strongMagnitude }: { duration: number; strongMagnitude: number }) => {
+            level = strongMagnitude * (felt() || 1);
+            end = performance.now() + duration;
+        },
+    };
+}
+
+async function gripping(t: TestContext) {
     const robot = await jawed(t);
-    const played: number[] = [];
+    const motor = macMotor();
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
-    const vibrationActuator = { playEffect: async (_: string, { strongMagnitude }: { strongMagnitude: number }) => { played.push(strongMagnitude); } };
-    const pad = { id: 'pad', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons, vibrationActuator };
+    const pad = { id: 'pad', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons, vibrationActuator: motor };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
     t.after(() => Reflect.deleteProperty(navigator, 'getGamepads'));
     robot.jaw.actualValue = 1;
     buttons[7].value = 0.6;
     await robot.ticks(8);
-    assert.deepEqual(played, []);
+    assert.equal(motor.felt(), 0);
     buttons[4].pressed = true;
     await robot.ticks(8);
-    const soft = played.at(-1)!;
-    buttons[7].value = 1;
+    return { ...robot, motor, buttons };
+}
+
+test('the gamepad vibrates on an object, up to full strength with the trigger, for as long as it presses', async (t) => {
+    const robot = await gripping(t);
+    const soft = robot.motor.felt();
+    assert.ok(soft > 0 && soft < 1, `${soft}`);
+    robot.buttons[7].value = 1;
     await robot.ticks(8);
-    assert.ok(soft > 0 && played.at(-1)! > soft, `${soft} ${played.at(-1)}`);
-    const count = played.length;
-    buttons[4].pressed = false;
+    assert.equal(robot.motor.felt(), 1);
+    await robot.ticks(150);
+    assert.equal(robot.motor.felt(), 1);
+    robot.buttons[7].value = 0.6;
     await robot.ticks(8);
-    assert.equal(played.length, count);
+    assert.equal(robot.motor.felt(), soft);
     await robot.done();
+});
+
+type Gripping = Awaited<ReturnType<typeof gripping>>;
+const ENDS: Record<string, (robot: Gripping) => Promise<void>> = {
+    'the deadman is released': async (robot) => { robot.buttons[4].pressed = false; },
+    'stop is pressed': async (robot) => { robot.buttons[0].pressed = true; },
+    'control is released': async (robot) => { robot.page.isSending = false; await robot.rerender(); },
+    'the tab is hidden': (robot) => robot.hide(),
+};
+
+for (const [name, end] of Object.entries(ENDS)) {
+    test(`the vibration ends when ${name}`, async (t) => {
+        const robot = await gripping(t);
+        assert.ok(robot.motor.felt() > 0);
+        await end(robot);
+        await robot.ticks(1);
+        assert.equal(robot.motor.felt(), 0);
+        await robot.done();
+    });
+}
+
+test('the vibration ends with the page', async (t) => {
+    const robot = await gripping(t);
+    assert.ok(robot.motor.felt() > 0);
+    await robot.done();
+    assert.equal(robot.motor.felt(), 0);
 });
