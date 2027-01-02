@@ -22,7 +22,7 @@ updates:
         update-types: [minor, patch]
     ignore:
       - dependency-name: "@types/node"
-        versions: [">=25"]
+        versions: [">=27"]
     commit-message:
       prefix: "evol"
       include: scope

@@ -4,10 +4,10 @@ Browser control panel for Lucy robots: React, TypeScript and Vite. It talks to t
 
 ## Commands
 
-CI runs these in `control_panel` with Node 24. Yarn is pinned to 4.18.0 through corepack:
+CI runs these in `control_panel` with Node 26. Yarn is pinned to 4.18.0 through corepack:
 
 ```sh
-corepack enable
+npm install --global corepack
 corepack yarn@4.18.0 install --immutable
 corepack yarn@4.18.0 lint
 corepack yarn@4.18.0 build
