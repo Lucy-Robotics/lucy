@@ -62,7 +62,7 @@ flowchart TB
 | `modules/drivers/control_chain` | ros2_control plugin, torque gate and servo figures of the hardware and MuJoCo backends |
 | `modules/backends/emulator` | Emulator units, ros2_control plugin and generated files |
 | `modules/backends/gazebo` | Gazebo units, worlds and plugins, shared by the robot packages |
-| `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
+| `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`, `unitree_g1_urdf`) |
 | `MCU` | Microcontrollers |
 | `Actuators` | PWM and/or UART bus motors (and related I2C/ADC devices when configured) |
 | `Gazebo_RViz` | Gazebo backend and viewer; no Modbus |

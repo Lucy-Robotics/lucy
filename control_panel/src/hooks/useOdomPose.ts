@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import type * as THREE from 'three';
+import { useEffect } from 'react';
+import { useThree } from '@react-three/fiber';
+import * as THREE from 'three';
 import { subscribeTopic } from '../Services/ros/subscribeTopic';
 
 interface Pose {
@@ -14,18 +14,15 @@ interface Pose {
 }
 
 export function useOdomPose(robot: THREE.Object3D): void {
-    const latest = useRef<Pose | null>(null);
+    const requestFrame = useThree((state) => state.invalidate);
 
     useEffect(() => subscribeTopic<{ pose: { pose: Pose } }>('/odom', 'nav_msgs/msg/Odometry', (msg) => {
-        latest.current = msg.pose.pose;
-    }), []);
-
-    useFrame(({ invalidate }) => {
-        const pose = latest.current;
-        if (!pose) return;
-        latest.current = null;
-        robot.position.set(pose.position.x, pose.position.y, pose.position.z);
-        robot.quaternion.set(pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w);
-        invalidate();
-    });
+        const { position, orientation } = msg.pose.pose;
+        const place = new THREE.Vector3(position.x, position.y, position.z);
+        const turn = new THREE.Quaternion(orientation.x, orientation.y, orientation.z, orientation.w);
+        if (robot.position.equals(place) && robot.quaternion.equals(turn)) return;
+        robot.position.copy(place);
+        robot.quaternion.copy(turn);
+        requestFrame();
+    }), [robot, requestFrame]);
 }

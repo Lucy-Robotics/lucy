@@ -1,4 +1,4 @@
-"""Each robot module declares exactly one bridge unit per board of its robot_definition.yaml."""
+"""Each robot with a bridge declares exactly one bridge unit per board of its robot_definition.yaml."""
 
 from pathlib import Path
 import tomllib
@@ -25,32 +25,46 @@ def definition_boards(robot: Path) -> set[str]:
     return set(yaml.safe_load(path.read_text(encoding="utf-8")).get("boards") or {})
 
 
-ROBOTS_WITH_BOARDS = sorted(
+def has_bridge(robot: Path) -> bool:
+    path = robot / "config" / "control.launch.yaml"
+    return "bridge" in yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+ROBOTS_WITH_BRIDGES = sorted(
     definition.parents[1]
     for definition in ROBOTS.glob("*/config/robot_definition.yaml")
-    if definition_boards(definition.parents[1])
+    if has_bridge(definition.parents[1]) and definition_boards(definition.parents[1])
 )
 
 
-@pytest.mark.parametrize("robot", ROBOTS_WITH_BOARDS, ids=lambda robot: robot.name)
+@pytest.mark.parametrize(
+    "robot",
+    sorted(manifest.parent for manifest in ROBOTS.glob("*/module.toml")),
+    ids=lambda robot: robot.name,
+)
+def test_a_robot_without_a_bridge_declares_no_bridge_unit(robot):
+    assert has_bridge(robot) or not bridge_units(robot)
+
+
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BRIDGES, ids=lambda robot: robot.name)
 def test_one_bridge_unit_per_board_of_the_definition(robot):
     assert set(bridge_units(robot)) == definition_boards(robot)
 
 
-@pytest.mark.parametrize("robot", ROBOTS_WITH_BOARDS, ids=lambda robot: robot.name)
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BRIDGES, ids=lambda robot: robot.name)
 def test_each_unit_execs_its_own_board_with_its_own_shm_dir(robot):
     for board, spec in bridge_units(robot).items():
         assert spec["exec"][-3:] == ["%m", board, "%t/%i"]
         assert spec["env"]["LUCY_SHM_DIR"] == "%t/%i/shm"
 
 
-@pytest.mark.parametrize("robot", ROBOTS_WITH_BOARDS, ids=lambda robot: robot.name)
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BRIDGES, ids=lambda robot: robot.name)
 def test_each_unit_waits_for_the_run_folder_it_reads(robot):
     for spec in bridge_units(robot).values():
         assert "hardware.urdf@%i" in spec["after"]
 
 
-@pytest.mark.parametrize("robot", ROBOTS_WITH_BOARDS, ids=lambda robot: robot.name)
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BRIDGES, ids=lambda robot: robot.name)
 def test_the_robot_target_requires_every_bridge(robot):
     manifest = tomllib.loads((robot / "module.toml").read_text(encoding="utf-8"))
     units = manifest["units"]

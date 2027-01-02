@@ -3,6 +3,11 @@ summary = "Physics simulation behind the real robot's control chain."
 
 requires = ["core", "control_chain"]
 
+[[api.topic]]
+name = "/odom"
+type = "nav_msgs/msg/Odometry"
+access = "subscribe"
+
 [pixi.dependencies]
 mujoco-python = ">=3.17,<4"
 

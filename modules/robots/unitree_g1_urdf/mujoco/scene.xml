@@ -1,0 +1,32 @@
+<mujoco model="stand">
+  <default>
+    <geom type="capsule" size="0.025" rgba="0.38 0.40 0.43 1"/>
+    <site size="0.012" rgba="0.15 0.15 0.15 1"/>
+    <tendon limited="true" width="0.008" rgba="0.15 0.15 0.15 1"/>
+  </default>
+  <worldbody>
+    <body name="stand">
+      <geom name="left_foot" fromto="-0.7 0.5 0.03 0.4 0.5 0.03"/>
+      <geom name="right_foot" fromto="-0.7 -0.5 0.03 0.4 -0.5 0.03"/>
+      <geom name="left_post" fromto="-0.6 0.5 0.03 -0.6 0.5 1.85"/>
+      <geom name="right_post" fromto="-0.6 -0.5 0.03 -0.6 -0.5 1.85"/>
+      <geom name="rear_beam" fromto="-0.6 -0.5 0.3 -0.6 0.5 0.3"/>
+      <geom name="left_boom" fromto="-0.6 0.5 1.85 0 0.5 1.85"/>
+      <geom name="right_boom" fromto="-0.6 -0.5 1.85 0 -0.5 1.85"/>
+      <geom name="hanger" fromto="0 -0.5 1.85 0 0.5 1.85"/>
+      <site name="left_hook" pos="0 0.12 1.825"/>
+      <site name="right_hook" pos="0 -0.12 1.825"/>
+    </body>
+    <body name="base_link" pos="0 0 0.1">
+      <joint type="free" damping="10"/>
+    </body>
+    <body name="torso_link">
+      <site name="left_shoulder" pos="0 0.09 0.305"/>
+      <site name="right_shoulder" pos="0 -0.09 0.305"/>
+    </body>
+  </worldbody>
+  <tendon>
+    <spatial name="left_strap" range="0 0.584"><site site="left_hook"/><site site="left_shoulder"/></spatial>
+    <spatial name="right_strap" range="0 0.584"><site site="right_hook"/><site site="right_shoulder"/></spatial>
+  </tendon>
+</mujoco>
