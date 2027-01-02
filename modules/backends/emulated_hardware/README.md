@@ -12,6 +12,16 @@ the calibration stored in its servos.
 
 This backend opens no real USB port, and keeps its calibration apart from the ones of your robots.
 
+To calibrate the arm again, open **Configuration**, then **Calibrate**, and move its joints by hand in the MuJoCo
+window:
+
+- Double-click a part to hold the arm: it stays where you leave it.
+- Drag with Ctrl and the right button to turn the joint of that part, up to its stops.
+- Double-click the background to let go: the limp arm falls.
+
+Fold the elbow before you move **Pitch**: the table stops the arm before the end of its travel otherwise. The servos
+remember their calibration between two runs.
+
 As real servos, they keep their torque when Lucy dies. To see it, run the arm outside Lucy:
 
 ```bash

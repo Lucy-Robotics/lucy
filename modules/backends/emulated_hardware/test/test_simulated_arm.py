@@ -22,7 +22,7 @@ STILL_TICKS = 6
 
 
 @pytest.fixture
-def arm(monkeypatch):
+def plug_in(monkeypatch, tmp_path):
     drivers = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))
     monkeypatch.setattr(actuators, "catalogue", lambda: drivers)
     uncalibrated = '<param name="offset">0</param><param name="default">0.5</param>'
@@ -30,7 +30,12 @@ def arm(monkeypatch):
         f'<param name="offset">{OFFSET}</param>',
         f'<param name="actuator_model">sts3215/12v_345</param>{uncalibrated}',
     )
-    return simulated_arm.SimulatedArm(Simulation(urdf))
+    return lambda: simulated_arm.SimulatedArm(Simulation(urdf), tmp_path / "memory")
+
+
+@pytest.fixture
+def arm(plug_in):
+    return plug_in()
 
 
 def position(arm) -> int:
@@ -69,6 +74,16 @@ def test_a_new_homing_offset_changes_what_the_servo_reads_not_where_it_is(arm):
     assert position(arm) == pytest.approx(start - 100, abs=STILL_TICKS)
     turned = arm._simulation.servo_angles(arm._group)[0] / simulated_arm.RAD_PER_TICK
     assert turned + 2048 == pytest.approx(start, abs=STILL_TICKS)
+
+
+def test_an_arm_plugged_in_again_reads_the_same_place_as_before(arm, plug_in):
+    before = position(arm)
+    homing = arm.servos.words(simulated_arm.HOMING_OFFSET)
+    arm.servos.set_words(simulated_arm.HOMING_OFFSET, homing + 100)
+    arm.follow_registers(0.0)
+    again = plug_in()
+    assert position(again) == pytest.approx(before - 100, abs=STILL_TICKS)
+    assert again.servos.words(simulated_arm.GOAL_POSITION)[0] == position(again)
 
 
 def test_the_calibration_stored_in_the_arm_spans_the_travel_of_its_joint(arm):
