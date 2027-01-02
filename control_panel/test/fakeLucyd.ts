@@ -18,6 +18,7 @@ export function fakeLucyd(backends: string[]) {
     const sent: ClientRequest[] = [];
     const sockets: FakeSocket[] = [];
     let instances: InstanceInfo[] = [];
+    let isSilent = false;
     const refusals: Partial<Record<ClientRequest['cmd'], string>> = {};
     const details: Record<string, Pick<UnitDetail, 'logs' | 'reason'>> = {};
 
@@ -53,6 +54,7 @@ export function fakeLucyd(backends: string[]) {
         send(text: string) {
             const request = JSON.parse(text) as ClientRequest;
             sent.push(request);
+            if (isSilent) return;
             const refusal = refusals[request.cmd];
             const answer = refusal ? { error: refusal } : { reply: replyTo(request) };
             queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ type: 'response', id: request.id, ...answer }) }));
@@ -72,6 +74,8 @@ export function fakeLucyd(backends: string[]) {
             .map((request) => `${request.cmd} ${startedUnit(request as { unit: string; args?: string[] })}`),
         isAskedToShutDown: () => sent.some(({ cmd }) => cmd === 'shutdown'),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
+        install: (addon: string) => { modules.push({ id: addon, module_type: 'addon', path: `modules/addons/${addon}`, units: [] }); },
+        keepSilent: () => { isSilent = true; },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
         fixModules: () => { lucy.units = lucy.units.filter(({ name }) => name !== 'lucy.change@'); },
         refuseRobot: (template: string, robot: string) => {
@@ -83,9 +87,10 @@ export function fakeLucyd(backends: string[]) {
             const unit = allUnits().find((entry) => entry.name === name);
             if (unit) Object.assign(unit, { state, job });
             else owner.units.push(instanceUnit(name, state, job));
+            const others = instances.filter((entry) => entry.instance !== instance);
             instances = state === 'inactive' && !job
-                ? instances.filter((entry) => entry.instance !== instance)
-                : [{ instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
+                ? others
+                : [...others, { instance, args: [instance], ports: [{ unit: `core.api@${instance}`, port: INSTANCE_API_PORT }] }];
             for (const socket of sockets) socket.onmessage?.({ data: JSON.stringify({ type: 'event', event: 'state', unit: name, state, job }) });
         }),
         shutDown: () => act(async () => {

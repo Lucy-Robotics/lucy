@@ -15,7 +15,7 @@ if str(ROOT.parent) not in sys.path:
     sys.path.insert(0, str(ROOT.parent))
 
 import install  # noqa: E402
-from tasks import Task, TaskGraphError, order, run_graph  # noqa: E402
+from tasks import POLL_INTERVAL, Task, TaskGraphError, order, run_graph  # noqa: E402
 
 WAIT = 10  # seconds a test waits for another thread before deciding it will never come
 
@@ -168,7 +168,7 @@ def test_an_interactive_task_runs_alone():
                 active[0] += 1
                 if interactive and active[0] != 1:
                     overlaps.append(f"{name} started beside another task")
-            threading.Event().wait(0.05)  # long enough for a wrongly started task to show up
+            threading.Event().wait(POLL_INTERVAL * 3 if interactive else 0.05)
             with lock:
                 if interactive and active[0] != 1:
                     overlaps.append(f"another task started during {name}")

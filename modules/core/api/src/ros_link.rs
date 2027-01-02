@@ -1,3 +1,4 @@
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use futures_util::{Stream, StreamExt, stream};
@@ -163,7 +164,9 @@ async fn handle_requests(
                 acquire,
                 reply,
             } => {
-                if acquire && !trajectories.hold_before_control(&interfaces).await {
+                if acquire && link.is_held_by_another(&client_id) {
+                    trajectories.hold_for_takeover().await;
+                } else if acquire && !trajectories.hold_before_control(&interfaces).await {
                     let active_client = link.active_client.borrow().clone();
                     let _ = reply.send(ControlReply {
                         active_client,
@@ -182,6 +185,7 @@ async fn handle_requests(
                     }
                     None => CONTROL_UNANSWERED.into(),
                 };
+                link.is_handing_over.store(false, Ordering::SeqCst);
                 let active_client = link.active_client.borrow().clone();
                 let _ = reply.send(ControlReply {
                     active_client,
