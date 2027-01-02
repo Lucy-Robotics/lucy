@@ -547,19 +547,25 @@ jobs:
       - run: cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings
       - run: cargo test --manifest-path apps/lucyd/Cargo.toml --workspace
 
+  e2e:
+    name: E2E minimal
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    uses: ./.github/workflows/e2e-minimal.yml
+
   ci-ok:
     name: ci-ok
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [changes, markdown, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
+    needs: [changes, markdown, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed, or was skipped on a pull request
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
         run: |
-          echo "$RESULTS"
-          for r in $RESULTS; do
+          results=$(jq -r 'to_entries[] | select(.key != "e2e" or env.EVENT == "pull_request") | .value.result' <<< "$NEEDS")
+          echo "$results"
+          for r in $results; do
             case "$r" in
               success) ;;
               skipped) [ "$EVENT" = pull_request ] || exit 1 ;;

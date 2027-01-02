@@ -1,6 +1,6 @@
 name: Fixer
 
-# Fixes a pull request: called by after-ci.yml and e2e-minimal.yml when tests fail, or when the
+# Fixes a pull request: called by after-ci.yml when tests fail, or when the
 # Reviewer has remarks, and started by a review of CodeRabbit. It pushes only what a test proves, and comments only to call a person.
 
 on:
@@ -15,6 +15,10 @@ on:
         required: false
       LUCY_FIXER_PRIVATE_KEY:
         required: false
+    outputs:
+      pushed:
+        description: Whether a fix was pushed, which starts CI again
+        value: ${{ jobs.push.outputs.pushed }}
   pull_request_review:
     types: [submitted]
 
@@ -95,6 +99,8 @@ jobs:
     needs: [gate, agent]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      pushed: ${{ steps.commit.outcome == 'success' }}
     env:
       ANSWERS: ${{ needs.agent.outputs.answers }}
       CACHE_KEY: reviews-${{ github.event.pull_request.number }}
@@ -111,6 +117,26 @@ jobs:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
           restore-keys: ${{ env.CACHE_KEY }}-
+      # A push of the Fixer starts CI again; one with GITHUB_TOKEN would not.
+      - uses: actions/create-github-app-token@v3
+        id: fixer
+        with:
+          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
+          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
+      - name: Keep robot code out of an approved pull request
+        if: env.FIXED == 'true' && needs.agent.outputs.robot == 'true'
+        env:
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ "$(gh pr view "$PR_NUMBER" --json reviewDecision --jq .reviewDecision)" = APPROVED ] || exit 0
+          if jq -en 'env.ANSWERS | fromjson | any(.verdict == "fixed" and (.kind == "bug" or .kind == "ci"))' > /dev/null; then
+            gh pr review "$PR_NUMBER" --comment --body "A tested fix of robot code waits in [this run]($RUN), as the artifact \`fix\`: this pull request is already approved, so read the fix before adding it."
+          fi
+          {
+            echo FIXED=false
+            echo "ANSWERS=$(jq -cn 'env.ANSWERS | fromjson | map(if .verdict == "fixed" then .verdict = "human" else . end)')"
+          } >> "$GITHUB_ENV"
       - name: Keep the answers in the run, and for the next review
         env:
           REPORT: ${{ needs.agent.outputs.report }}
@@ -123,12 +149,6 @@ jobs:
         with:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
-      # A push of the Fixer starts CI again; one with GITHUB_TOKEN would not.
-      - uses: actions/create-github-app-token@v3
-        id: fixer
-        with:
-          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
-          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
       - name: Call a person
         if: needs.agent.outputs.ask
         run: gh pr review "$PR_NUMBER" --comment --body "$ASK"
@@ -142,6 +162,7 @@ jobs:
           path: ${{ runner.temp }}
       # The push cancels the CI run it comes from: only the threads of CodeRabbit, in a run of their own, come after.
       - name: Commit on the branch
+        id: commit
         if: env.FIXED == 'true'
         env:
           GH_TOKEN: ${{ steps.fixer.outputs.token }}

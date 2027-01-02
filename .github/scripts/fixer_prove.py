@@ -2,7 +2,6 @@
 """Check the work of the Fixer without AI: fixer_prove.py <patch>.
 
 The test of each fix must fail on the commit, then pass with the whole patch, and so must the related tests.
-Reads $REMARKS and the $RESULT of the agent, writes the outputs fixed, subject, answers, report and ask.
 """
 
 from __future__ import annotations
@@ -13,12 +12,15 @@ import subprocess
 import sys
 
 TIMEOUT = 15 * 60
-# Only a person with a robot can try a change of these.
 MOVES_THE_ROBOT = (
-    "modules/robots/", "modules/backends/hardware/", "modules/drivers/",
-    "modules/core/api/src/", "modules/core/calibration/", "modules/core/config_generator/", "modules/core/supervisor/",
-    "modules/addons/navigation/", "modules/addons/poses/", "modules/addons/random/", "modules/addons/reset/",
-    "modules/addons/teleop_",
+    "modules/",
+    "control_panel/src/Constants/rosConfig.ts",
+    "control_panel/src/Pages/RobotControlPanel.tsx",
+    "control_panel/src/Services/api/",
+    "control_panel/src/Services/ros/",
+    "control_panel/src/Utils/motorOverheat",
+    "control_panel/src/features/hardwareConfiguration/",
+    "control_panel/src/hooks/useMotorOverheatGuard.ts",
 )
 
 
@@ -38,6 +40,16 @@ def passes(command: str) -> bool:
         raise Unproved(f"`{command}` takes more than {TIMEOUT // 60} minutes") from None
     finally:
         print("::endgroup::", flush=True)
+
+
+def can_move_the_robot(path: str) -> bool:
+    harmless = path.endswith(".md") or "/test/" in path or "/tests/" in path
+    return path.startswith(MOVES_THE_ROBOT) and not harmless
+
+
+def changed_by(patch: str) -> set[str]:
+    # git refuses a patch without any change.
+    return {line.split("\t")[2] for line in git_apply("--numstat", patch).splitlines()} if os.path.getsize(patch) else set()
 
 
 def needs_a_test(remark: dict) -> bool:
@@ -77,14 +89,9 @@ def settle(remarks: list[dict], result: dict, patch: str) -> list[dict]:
     silent = {"verdict": "left", "reason": "The Fixer gave no answer.", "tests": [], "command": ""}
     answers = [{**remark, **said.get(number, silent)} for number, remark in enumerate(remarks)]
     fixed = [answer for answer in answers if answer["verdict"] == "fixed"]
-    changed = {line.split("\t")[2] for line in git_apply("--numstat", patch).splitlines()} if fixed else set()
-    if any(path.startswith(MOVES_THE_ROBOT) and not path.endswith(".md") for path in changed):
-        for answer in fixed:
-            answer["verdict"] = "human"
-            answer["reason"] += " The fix changes code that moves the robot, try it on one: it is the artifact `fix` of the run."
-    elif fixed:
+    if fixed:
         try:
-            prove(fixed, result["checks"], patch, changed)
+            prove(fixed, result["checks"], patch, changed_by(patch))
         except Unproved as problem:
             for answer in fixed:
                 answer["verdict"] = "left"
@@ -102,15 +109,11 @@ def line(answer: dict) -> str:
 
 def main() -> None:
     result = json.loads(os.environ["RESULT"])
-    # git refuses a patch without any change.
     patch = sys.argv[1]
-    if not os.path.getsize(patch):
-        result["verdicts"] = [
-            {**verdict, "verdict": "left"} if verdict["verdict"] == "fixed" else verdict for verdict in result["verdicts"]
-        ]
     answers = settle(json.loads(os.environ["REMARKS"]), result, patch)
     outputs = {
         "fixed": json.dumps(any(answer["verdict"] == "fixed" for answer in answers)),
+        "robot": json.dumps(any(map(can_move_the_robot, changed_by(patch)))),
         "subject": result["subject"].splitlines()[0] if result["subject"] else "",
         "answers": json.dumps(answers),
         "report": "\n".join(map(line, answers)),

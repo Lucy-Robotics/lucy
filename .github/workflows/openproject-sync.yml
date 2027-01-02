@@ -20,6 +20,6 @@ jobs:
       pull-requests: read
     uses: Lucy-Robotics/.github/.github/workflows/openproject-sync.yaml@master
     with:
-      required_check: ci-ok
+      required_check: After CI / AI review done
     secrets:
       OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}

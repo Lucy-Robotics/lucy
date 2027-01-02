@@ -1,21 +1,16 @@
 name: E2E minimal
 
-# Every PR, on Linux, plus Windows or macOS when it changes files of that platform: install.py with the
+# Every PR, on Linux, plus Windows when it changes files of that platform: install.py with the
 # modules the PR can break, from core, the addons and the InMoov and SO101 robots (ci_e2e_plan.py), then the
 # TUI and panel E2E on the emulator, and the E2E of the backends it changes (e2e-modules.yml).
 # e2e.yml tests every platform and module after the merge and each night.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: e2e-minimal-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   plan:
@@ -174,18 +169,3 @@ jobs:
     with:
       plan: ${{ needs.plan.outputs.module_e2e }}
       ref: ${{ github.sha }}
-
-  fixer:
-    name: FIXER
-    needs: [workspace, modules]
-    if: >-
-      !cancelled() && contains(needs.*.result, 'failure') && github.event_name == 'pull_request'
-      && github.event.pull_request.head.repo.full_name == github.repository
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: read
-    uses: ./.github/workflows/fixer.yml
-    secrets:
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      LUCY_FIXER_PRIVATE_KEY: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}

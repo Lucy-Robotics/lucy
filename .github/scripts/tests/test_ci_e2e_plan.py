@@ -142,8 +142,8 @@ def test_the_robocar_e2e_installs_the_gamepad_addon():
     assert {"robocar_urdf", "teleop_gamepad", "emulator", "control_panel"} <= set(job["modules"].split(","))
 
 
-def test_windows_code_adds_windows_and_macos_code_adds_macos():
+def test_windows_code_adds_windows_and_macos_code_waits_for_the_night():
     assert runners(plan(["modules/core/calibration/lucy_calibration/windows_ports.py"], CAT)) == ["ubuntu-latest", "windows-latest"]
     assert runners(plan(["modules/core/x/scripts/start.ps1"], CAT)) == ["ubuntu-latest", "windows-latest"]
-    assert runners(plan(["installer/macos/linker.py"], CAT)) == ["ubuntu-latest", "macos-latest"]
+    assert runners(plan(["installer/macos/linker.py"], CAT)) == ["ubuntu-latest"]
     assert runners(plan(["modules/core/ros2_control/src/windows/timer_resolution.cpp"], CAT)) == ["ubuntu-latest", "windows-latest"]

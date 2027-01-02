@@ -14,8 +14,9 @@ from github_api import api, graphql, pages
 
 MAX_TRIES = 3
 SUMMARY_JOB = "ci-ok"
-DEV_RUNS = "actions/workflows/ci.yml/runs?branch=dev&event=push&status=completed&per_page=1"
-NOISE = re.compile(r"<!--.*?-->|<details>.*?</details>|<[^>]+>", re.DOTALL)
+DEV_RUNS = "actions/workflows/{}/runs?branch=dev&event=push&status=completed&per_page=1"
+TAGS = "details|summary|picture|source|img|br|dl|dt|dd|sub|sup"
+NOISE = re.compile(rf"<!--.*?-->|<details>.*?</details>|</?(?:{TAGS})\b[^>]*>", re.DOTALL)
 THREADS = """query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
 reviewThreads(last:100){nodes{id isResolved path line originalLine
 comments(first:1){nodes{body pullRequestReview{databaseId}}}}}}}}"""
@@ -55,16 +56,21 @@ def coderabbit_remarks(threads: list[dict], review: int) -> list[dict]:
 def outcome(remarks: list[dict], tries: int) -> dict[str, str]:
     if remarks and tries < MAX_TRIES:
         return {"run": "true", "remarks": json.dumps(remarks)}
-    serious = [remark for remark in remarks if remark["kind"] in ("bug", "ci")]
-    if serious:
-        said = "; ".join(f"{remark['path']} {remark['text']}".strip().replace("\n", " ") for remark in serious)
-        return {"ask": f"The Fixer stops after {MAX_TRIES} commits in a row, a person should take over. What is left: {said}"}
-    return {}
+    failure = next((remark["text"] for remark in remarks if remark["kind"] == "ci"), None)
+    return {"ask": f"CI still fails after {MAX_TRIES} commits of the Fixer. {failure.split(' Their logs')[0]}"} if failure else {}
 
 
 def failed_jobs(run_id: str) -> set[str]:
     jobs = pages(f"actions/runs/{run_id}/jobs", "jobs")
     return {job["name"] for job in jobs if job["conclusion"] == "failure" and job["name"] != SUMMARY_JOB}
+
+
+def failed_on_dev() -> set[str]:
+    failed = set()
+    for workflow, prefix in (("ci.yml", ""), ("e2e.yml", "E2E minimal / ")):
+        for run in api(DEV_RUNS.format(workflow))["workflow_runs"]:
+            failed |= {prefix + name.replace("Workspace (", "Minimal (") for name in failed_jobs(run["id"])}
+    return failed
 
 
 def find_remarks(number: str) -> list[dict]:
@@ -74,8 +80,7 @@ def find_remarks(number: str) -> list[dict]:
         owner, name = os.environ["GITHUB_REPOSITORY"].split("/")
         pull = graphql(THREADS, owner=owner, name=name, number=int(number))["repository"]["pullRequest"]
         return coderabbit_remarks(pull["reviewThreads"]["nodes"], int(os.environ["REVIEW_ID"]))
-    dev_runs = api(DEV_RUNS)["workflow_runs"]
-    return ci_remarks(failed_jobs(os.environ["GITHUB_RUN_ID"]), failed_jobs(dev_runs[0]["id"]) if dev_runs else set())
+    return ci_remarks(failed_jobs(os.environ["GITHUB_RUN_ID"]), failed_on_dev())
 
 
 def main() -> None:

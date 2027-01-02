@@ -45,11 +45,10 @@ def test_ci_is_fixed_only_when_the_pull_request_broke_it():
     assert ci_remarks(set(), {"lint"}) == []
 
 
-def test_after_too_many_tries_a_person_is_called_for_what_is_serious():
+def test_after_too_many_tries_a_person_is_called_only_when_ci_fails():
     assert json.loads(outcome([BUG, COPY], MAX_TRIES - 1)["remarks"]) == [BUG, COPY]
-    asked = outcome([BUG, COPY], MAX_TRIES)["ask"]
-    assert "a.py It breaks." in asked and "b.py" not in asked
-    assert outcome([COPY], MAX_TRIES) == {}
+    assert outcome([BUG, COPY], MAX_TRIES) == {}
+    assert outcome(ci_remarks({"lint"}, set()), MAX_TRIES)["ask"].endswith("These CI jobs failed: lint.")
     assert outcome([], 0) == {}
 
 
@@ -65,6 +64,26 @@ def test_the_open_threads_of_one_coderabbit_review_become_remarks():
         {"kind": "bug", "path": "a.py", "line": 4, "text": "**Use another folder.**", "thread": "T1"},
         {"kind": "cleanup", "path": "a.py", "line": 4, "text": "Shorter.", "thread": "T2"},
     ]
+
+
+def test_the_code_quoted_by_coderabbit_is_kept():
+    text = "Stop when `a < 3`, or `b -> c` and `Map<string, number>`."
+    found = coderabbit_remarks([thread("T1", 7, f"<sub><img src='x'></sub>{text}<br>")], 7)
+    assert found[0]["text"] == text
+
+
+def test_the_jobs_that_dev_fails_have_the_names_of_a_pull_request(monkeypatch):
+    failed = {"e2e.yml": {"Workspace (ubuntu-latest)", "modules / gazebo (linux)"}, "ci.yml": {"lint"}}
+    monkeypatch.setattr(fixer_gate, "api", lambda path: {"workflow_runs": [{"id": path.split("/")[2]}]})
+    monkeypatch.setattr(fixer_gate, "failed_jobs", failed.get)
+    assert fixer_gate.failed_on_dev() == {
+        "lint", "E2E minimal / Minimal (ubuntu-latest)", "E2E minimal / modules / gazebo (linux)"}
+
+
+def test_the_job_names_the_gate_translates_exist():
+    workflows = Path(__file__).resolve().parents[2] / "workflows"
+    for file, name in (("ci.yml", "E2E minimal"), ("e2e-minimal.yml", "Minimal (${{"), ("e2e.yml", "Workspace (${{")):
+        assert f"    name: {name}" in (workflows / file).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("review, runs", [("", False), ("7", True)])

@@ -15,19 +15,6 @@ permissions:
   contents: read
 
 jobs:
-  openproject:
-    name: OpenProject sync
-    if: inputs.passed
-    permissions:
-      checks: read
-      contents: read
-      pull-requests: read
-    uses: Lucy-Robotics/.github/.github/workflows/openproject-sync.yaml@master
-    with:
-      required_check: ci-ok
-    secrets:
-      OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
-
   reviewer:
     name: REVIEWER
     if: >-
@@ -56,3 +43,26 @@ jobs:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       LUCY_FIXER_PRIVATE_KEY: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
+
+  ai-review:
+    name: AI review done
+    needs: [reviewer, fixer]
+    if: ${{ !cancelled() && inputs.passed && needs.fixer.outputs.pushed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "Ready for people"
+
+  openproject:
+    name: OpenProject sync
+    needs: ai-review
+    if: ${{ !cancelled() && needs.ai-review.result == 'success' }}
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+    uses: Lucy-Robotics/.github/.github/workflows/openproject-sync.yaml@master
+    with:
+      required_check: After CI / AI review done
+    secrets:
+      OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
