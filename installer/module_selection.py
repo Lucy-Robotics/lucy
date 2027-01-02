@@ -165,7 +165,8 @@ def picked(root: Path = ROOT, cat: Optional[dict] = None) -> List[str]:
         chosen = choosable(cat) if saved is None else [m for m in saved if m in choosable(cat)]
     if _saved_before("lucy", root, cat):
         chosen = [*chosen, *(m for m in ONCE_IN_CORE if m not in chosen)]
-    if _saved_before("control_chain", root, cat) and "hardware" in load(root) and "hardware" not in chosen:
+    if (_saved_before("control_chain", root, cat) and "mujoco" in chosen and "hardware" in load(root)
+            and "hardware" not in chosen):
         chosen = [*chosen, "hardware"]
     unknown = [mid for mid in chosen if mid not in module_ids(cat)]
     if unknown:

@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import tomllib
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -291,6 +292,19 @@ def test_a_robot_requires_with_hardware_the_bridge_and_board_firmwares_of_its_co
                 needed |= {BOARD_FIRMWARE[c] for c in re.findall(r"^\s*board_class:\s*(\w+)", yaml.read_text(), re.M)}
         needed.discard(None)
         assert needed <= set(module_selection.resolve([robot, "hardware"], catalog)), robot
+
+
+def test_a_backend_depends_on_the_package_of_its_ros2_control_plugin():
+    """Else `colcon build --packages-up-to <backend>` leaves the plugin out, and ros2_control cannot load it."""
+    missing, backends = {}, set()
+    for template in (ROOT.parent / "modules" / "backends").rglob("templates/*.xacro.j2"):
+        package = ET.parse(template.parents[2] / "package.xml").getroot()
+        plugins = re.findall(r"(?:<plugin>|{% block plugin %})(\w+)/", template.read_text(encoding="utf-8"))
+        backends.add(package.findtext("name"))
+        if undeclared := set(plugins) - {d.text for tag in ("depend", "exec_depend") for d in package.iter(tag)}:
+            missing[package.findtext("name")] = undeclared
+    assert {"lucy_emulator", "lucy_gazebo", "lucy_hardware", "lucy_mujoco"} <= backends
+    assert not missing
 
 
 def test_every_module_says_what_it_does_in_one_short_line():
