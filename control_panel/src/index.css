@@ -1,5 +1,5 @@
 /*
- * Copyright 2025-2026 Lucy Robotics Team
+ * Copyright 2025-2027 Lucy Robotics Team
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -334,14 +334,12 @@ h6 {
 .rail-btn,
 .category-strip,
 .category-tab {
-  --b: var(--border-width);
+  --strokes: 1;
+  --b: calc(var(--strokes) * var(--border-width));
   --hud: transparent;
   border: var(--border-width) solid var(--frame) !important;
   border-radius: 0 var(--chamfer) !important;
   corner-shape: bevel;
-  @supports not (corner-shape: bevel) {
-    border-radius: 0 !important;
-  }
   background-color: var(--fill) !important;
   background-clip: padding-box !important;
   box-shadow: inset 0 0 0 calc(var(--b) - var(--border-width)) var(--frame) !important;
@@ -353,6 +351,25 @@ h6 {
     --hud var(--motion-fast) var(--motion-ease),
     color var(--motion-fast) var(--motion-ease),
     transform var(--motion-fast) var(--motion-ease) !important;
+  @supports not (corner-shape: bevel) {
+    --cut-top: calc(var(--chamfer) * sin(45deg));
+    --cut-bottom: calc(var(--chamfer) * sin(45deg));
+    --diagonals: linear-gradient(45deg,
+        transparent calc(var(--cut-bottom) - 0.25px), var(--frame) calc(var(--cut-bottom) + 0.25px),
+        var(--frame) calc(var(--cut-bottom) + var(--b) - 0.25px), transparent calc(var(--cut-bottom) + var(--b) + 0.25px),
+        transparent calc(100% - var(--cut-top) - var(--b) - 0.25px), var(--frame) calc(100% - var(--cut-top) - var(--b) + 0.25px),
+        var(--frame) calc(100% - var(--cut-top) - 0.25px), transparent calc(100% - var(--cut-top) + 0.25px));
+    border-radius: 0 !important;
+    border-image: linear-gradient(45deg,
+        transparent calc(var(--cut-bottom) - 0.25px), var(--frame) calc(var(--cut-bottom) + 0.25px),
+        var(--frame) calc(100% - var(--cut-top) - 0.25px), transparent calc(100% - var(--cut-top) + 0.25px)) 1 / var(--strokes) !important;
+    background:
+      var(--diagonals) border-box padding-box,
+      linear-gradient(45deg,
+        transparent calc(var(--cut-bottom) - 0.25px), var(--fill) calc(var(--cut-bottom) + 0.25px),
+        var(--fill) calc(100% - var(--cut-top) - 0.25px), transparent calc(100% - var(--cut-top) + 0.25px)) border-box padding-box !important;
+    box-shadow: none !important;
+  }
 }
 
 .ant-input-outlined,
@@ -381,6 +398,38 @@ h6 {
 .category-strip,
 .category-tab {
   position: relative;
+}
+
+@supports not (corner-shape: bevel) {
+  .chamfer-box:not(.chamfer-scroll),
+  .ant-card:not(.joint-category-card, .joint-control-card),
+  .ant-modal-container,
+  .lucy-movable-modal,
+  .ant-table,
+  .tui-toggle {
+    mask: linear-gradient(45deg,
+        transparent calc(var(--cut-bottom) - 0.25px), #000 calc(var(--cut-bottom) + 0.25px),
+        #000 calc(100% - var(--cut-top) - 0.25px), transparent calc(100% - var(--cut-top) + 0.25px)) border-box;
+    background-size: 0 0, auto !important;
+  }
+
+  .chamfer-box:not(.chamfer-scroll)::after,
+  .ant-card:not(.joint-category-card, .joint-control-card)::after,
+  .ant-modal-container::after,
+  .lucy-movable-modal::after,
+  .ant-table::after,
+  .tui-toggle::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--border-width));
+    z-index: 4;
+    pointer-events: none;
+    background: var(--diagonals);
+  }
+
+  .joint-category-card::before {
+    bottom: var(--chamfer) !important;
+  }
 }
 
 .chamfer-box:not(.chamfer-scroll)::before,
@@ -845,11 +894,13 @@ h6 {
 }
 
 :is(.ant-space-compact:has(> .ant-space-addon), .ant-input-search) > :not(:last-child) {
+  --cut-top: 0px;
   border-right-width: 0 !important;
   border-top-right-radius: 0 !important;
 }
 
 :is(.ant-space-compact:has(> .ant-space-addon), .ant-input-search) > :not(:first-child) {
+  --cut-bottom: 0px;
   border-bottom-left-radius: 0 !important;
 }
 
@@ -1470,7 +1521,7 @@ h6 {
 
 .category-tab:focus-visible {
   --frame: var(--color-highlight) !important;
-  --b: 2px;
+  --strokes: 2;
   outline: none;
 }
 
@@ -1710,7 +1761,7 @@ h6 {
 
 .rail-btn:focus-visible {
   --frame: var(--color-highlight) !important;
-  --b: 2px;
+  --strokes: 2;
   outline: none;
 }
 
@@ -2295,7 +2346,7 @@ h6 {
 .chamfer-box:focus-visible,
 .ant-card:focus-visible {
   --frame: var(--color-highlight) !important;
-  --b: 2px;
+  --strokes: 2;
   outline: none !important;
 }
 

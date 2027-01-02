@@ -7,14 +7,14 @@
     color: var(--ui-text-on-accent) !important;
 }
 .hardware-config-add-btn.ant-btn:not(:disabled):not(.ant-btn-disabled) {
-    background-color: var(--color-highlight-fill, var(--ui-accent-green)) !important;
-    border-color: var(--color-highlight-fill, var(--ui-accent-green)) !important;
+    --fill: var(--color-highlight-fill, var(--ui-accent-green));
+    --frame: var(--color-highlight-fill, var(--ui-accent-green));
     color: var(--ui-text-on-accent) !important;
 }
 .hardware-config-add-btn.ant-btn:disabled,
 .hardware-config-add-btn.ant-btn.ant-btn-disabled {
-    background-color: var(--ui-switch-disabled-bg) !important;
-    border-color: var(--ui-switch-disabled-border) !important;
+    --fill: var(--ui-switch-disabled-bg);
+    --frame: var(--ui-switch-disabled-border);
     color: var(--ui-text-on-accent) !important;
     opacity: 1 !important;
 }
