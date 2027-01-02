@@ -54,8 +54,14 @@ def test_one_bridge_unit_per_board_of_the_definition(robot):
 @pytest.mark.parametrize("robot", ROBOTS_WITH_BRIDGES, ids=lambda robot: robot.name)
 def test_each_unit_execs_its_own_board_with_its_own_shm_dir(robot):
     for board, spec in bridge_units(robot).items():
-        assert spec["exec"][-2:] == ["%m", board]
+        assert spec["exec"][-3:] == ["%m", board, "%t/%i"]
         assert spec["env"]["LUCY_SHM_DIR"] == "%t/%i/shm"
+
+
+@pytest.mark.parametrize("robot", ROBOTS_WITH_BRIDGES, ids=lambda robot: robot.name)
+def test_each_unit_waits_for_the_run_folder_it_reads(robot):
+    for spec in bridge_units(robot).values():
+        assert "hardware.urdf@%i" in spec["after"]
 
 
 @pytest.mark.parametrize("robot", ROBOTS_WITH_BRIDGES, ids=lambda robot: robot.name)

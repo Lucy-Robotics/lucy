@@ -3,7 +3,7 @@ import time
 
 from lucy_config_pipeline.core.control_arbitration import ARM_NOT_ANSWERING
 from lucy_config_pipeline.core.control_arbitration import NO_SERVO_POWER
-from lucy_config_pipeline.core.control_arbitration import SIMULATION_STARTING
+from lucy_config_pipeline.core.control_arbitration import SIMULATION_NOT_ANSWERING
 from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
 from lucy_config_pipeline.ros.client_registry_node import DYNAMIC_JOINT_STATES_TOPIC
 from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
@@ -371,10 +371,10 @@ REAL_ROBOT_URDF = (
 )
 
 
-def test_a_simulated_arm_that_does_not_answer_is_still_starting(node):
+def test_a_simulated_arm_that_does_not_answer_is_not_asked_for_its_cable(node):
     _describe(node, SIMULATED_URDF)
     _report(node, [0.0], [1.0])
-    assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+    assert _control(node, "cp_1", True).message == SIMULATION_NOT_ANSWERING
 
     _report(node, [12.0], [0.0])
     assert _control(node, "cp_1", True).active_client == "cp_1"
@@ -400,7 +400,7 @@ def test_a_description_that_comes_late_corrects_the_reason(node):
 
     _describe(node, SIMULATED_URDF)
     _report(node, [0.0], [1.0])
-    assert _control(node, "cp_1", True).message == SIMULATION_STARTING
+    assert _control(node, "cp_1", True).message == SIMULATION_NOT_ANSWERING
 
 
 def test_the_real_robot_after_a_simulation_is_asked_for_its_cable(node):

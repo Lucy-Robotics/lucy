@@ -55,9 +55,8 @@ straight leg that swings or an ankle that bends pushes against the floor.
 
 Nothing generated is committed. At launch, Lucy seeds
 `~/.local/share/lucy/robots/unitree_g1_urdf/hardware/active.yaml` from `config/robot_definition.yaml`
-and generates the ros2_control xacro and `controllers.yaml` into
-`~/.cache/lucy/robots/unitree_g1_urdf/generated/`. The Gazebo backend writes its own files into
-`~/.cache/lucy/robots/unitree_g1_urdf/gazebo/`.
+and each backend generates its ros2_control xacro and `controllers.yaml` into
+`~/.cache/lucy/robots/unitree_g1_urdf/<backend>/` (MuJoCo shares the `hardware` one).
 
 ## 6. Build and test
 

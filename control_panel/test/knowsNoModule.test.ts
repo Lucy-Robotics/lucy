@@ -16,7 +16,6 @@ const PLAIN_WORDS = ['cli', 'hardware', 'navigation', 'poses', 'random', 'reset'
 /** What is left to move into the modules. Never add a file here. */
 const STILL_NAMES_ONE = {
     'Services/lucyd/launch.ts': ['gazebo'],
-    'Utils/generatedFiles.ts': ['inmoov'],
     'Utils/jointSpace.ts': ['emulator', 'gazebo'],
     'Utils/robotPackages.ts': ['so_arm101'],
 };
