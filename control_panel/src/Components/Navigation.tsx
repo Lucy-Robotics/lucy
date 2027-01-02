@@ -60,11 +60,12 @@ const NavItem: React.FC<NavItemProps> = ({ to, label, icon, compact }) => {
 
 export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
-    const { emulated: isLiveEmulated } = useActiveHardwareRos();
-    const emulated = useHeld(isLiveEmulated, useIsSwitchHeld());
+    const { emulated, described } = useActiveHardwareRos();
+    const isSwitchHeld = useIsSwitchHeld();
+    const hasConfiguration = useHeld(described && !emulated, isSwitchHeld || !described);
 
     const compact = !screens.xl;
-    const pages = navigationItems.filter(({ to }) => !emulated || to !== ROUTES.robotConfiguration);
+    const pages = navigationItems.filter(({ to }) => hasConfiguration || to !== ROUTES.robotConfiguration);
 
     if (pages.length < 2) return null;
 
