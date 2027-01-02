@@ -24,7 +24,7 @@ On a Linux arm64 machine, build the image, then copy it to `apps/android/app/src
 
 ```bash
 pixi run prebuilt-package
-apps/android/image/build_image.sh build/prebuilt/linux-aarch64/lucy-*.conda lucy.image
+apps/android/image/build_image.sh build/prebuilt/linux-aarch64/lucy-[0-9]*.conda lucy.image
 ```
 
 With the Android SDK and Java 21:

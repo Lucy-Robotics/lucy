@@ -28,7 +28,7 @@ jobs:
           environments: default
           cache-write: ${{ github.ref == 'refs/heads/dev' }}
       - run: pixi run prebuilt-package
-      - run: apps/android/image/build_image.sh build/prebuilt/linux-aarch64/lucy-*.conda lucy.image
+      - run: apps/android/image/build_image.sh build/prebuilt/linux-aarch64/lucy-[0-9]*.conda lucy.image
       - uses: actions/upload-artifact@v7
         with:
           name: lucy-image
