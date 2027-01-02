@@ -20,7 +20,7 @@
 {% else %}
   <ros2_control name="{{ robot_name }}" type="system">
     <hardware>
-      <plugin>mock_components/GenericSystem</plugin>
+      <plugin>{% block boardless_plugin %}mock_components/GenericSystem{% endblock %}</plugin>
     </hardware>
   </ros2_control>
 {% endfor %}

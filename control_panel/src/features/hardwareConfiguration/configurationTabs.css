@@ -5,13 +5,13 @@
     min-height: 0;
 }
 
-.lucy-config-tabs > .ant-tabs-content-holder {
+.lucy-config-tabs > .ant-tabs-body-holder {
     flex: 1;
     min-height: 0;
     overflow: auto;
 }
 
-.lucy-config-tabs--fill > .ant-tabs-content-holder > .ant-tabs-content,
-.lucy-config-tabs--fill > .ant-tabs-content-holder > .ant-tabs-content > .ant-tabs-tabpane-active {
+.lucy-config-tabs--fill > .ant-tabs-body-holder > .ant-tabs-body,
+.lucy-config-tabs--fill > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content-active {
     height: 100%;
 }

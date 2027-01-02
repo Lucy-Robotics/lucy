@@ -3,12 +3,14 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { LucydClient } from '../Services/lucyd/client.ts';
 import { apiPort } from '../Services/lucyd/instances.ts';
+import { runningRobot, type RunningRobot } from '../Services/lucyd/launch.ts';
 import { applyEvent, initialUnitsView, isUnknownUnitEvent } from '../Services/lucyd/store.ts';
 import type { LucydConnectionStatus } from '../Services/lucyd/client.ts';
 import type { ModuleInfo } from '../Services/lucyd/types.ts';
+import { useIsAnotherLucy } from '../hooks/useIsAnotherLucy.ts';
 import { useRobotInstances, type RobotInstances } from '../hooks/useRobotInstances.ts';
 import { useModuleUpdate, type ModuleUpdate } from '../hooks/useModuleUpdate.ts';
 import { useRosConnection } from '../hooks/useRosConnection.hook.ts';
@@ -16,7 +18,7 @@ import { useRosConnection } from '../hooks/useRosConnection.hook.ts';
 /** Quiet delay before refetching the unit list after `state` events for unknown units. */
 const UNKNOWN_UNIT_REFETCH_MS = 200;
 
-interface RobotInstancesValue extends RobotInstances {
+export interface RobotInstancesValue extends RobotInstances {
     /** The provider's lucyd client; null before the first mount. */
     client: LucydClient | null;
     status: LucydConnectionStatus;
@@ -27,6 +29,8 @@ interface RobotInstancesValue extends RobotInstances {
     /** Lucy was told to stop: once nothing answers, it is closed rather than unreachable. */
     expectClose: () => void;
     modules: ModuleInfo[];
+    running: RunningRobot | null;
+    isAnotherLucy: boolean | null;
     /** Asks lucyd again, for the units no event has told yet; `modules` holds the answer by then. */
     reloadModules: () => Promise<ModuleInfo[]>;
     /** Here and not in the control page: an update goes on when the user opens another page. */
@@ -47,6 +51,8 @@ const NO_INSTANCES: RobotInstancesValue = {
     isClosed: false,
     expectClose: () => undefined,
     modules: [],
+    running: null,
+    isAnotherLucy: false,
     reloadModules: async () => [],
     moduleUpdate: { isUpdating: false, running: null, problem: [], isDone: false, update: async () => undefined },
 };
@@ -151,8 +157,12 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
         if (reachable) select(reachable.instance);
     }, [instances, selected, select]);
 
+    const running = useMemo(() => runningRobot(modules, instances, selected), [modules, instances, selected]);
+    const isAsking = !robots.isListed && !hasFailed;
+    const isAnotherLucy = useIsAnotherLucy({ status, isAsking, modules, instances, running, selected });
+
     return (
-        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules, reloadModules, moduleUpdate }}>
+        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking, isClosed, expectClose, modules, running, isAnotherLucy, reloadModules, moduleUpdate }}>
             {children}
         </RobotInstancesContext.Provider>
     );

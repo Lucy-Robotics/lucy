@@ -34,13 +34,13 @@ async function renderRow(models: [string, string], choices: Record<string, typeo
 
 test('the model shared by every servo is shown', async () => {
     const { view } = await renderRow([AT_7V4, AT_7V4]);
-    assert.equal(view.container.querySelector('.ant-select-selection-item')?.textContent, AT_7V4);
+    assert.equal(view.container.querySelector('.ant-select-content-has-value')?.textContent, AT_7V4);
     await view.unmount();
 });
 
 test('mixed servos show no model until one is chosen for all', async () => {
     const { view, sent } = await renderRow([AT_12V, AT_7V4]);
-    assert.equal(view.container.querySelector('.ant-select-selection-item'), null);
+    assert.equal(view.container.querySelector('.ant-select-content-has-value'), null);
     await chooseOption(view.container, 'Servo model of every actuator', AT_7V4);
     assert.deepEqual(sent, [['fit_actuators', { pitch: AT_7V4, jaw: AT_7V4 }]]);
     await view.unmount();

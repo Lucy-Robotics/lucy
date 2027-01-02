@@ -72,8 +72,9 @@ flowchart TB
 |---------|--------------|--------|
 | hardware | `lucy_hardware` (`hardware.xacro`) | `lucy_ros2_control_hardware/LucySystemHardware` |
 | emulator | `lucy_emulator` (`emulator.xacro`) | `lucy_emulator_control/EmulatorSystem` |
+| mujoco | `lucy_mujoco` (`mujoco.xacro`) | `lucy_ros2_control_hardware/LucySystemHardware` |
 
-A robot without boards gets `mock_components/GenericSystem` from both.
+A robot without boards gets `mock_components/GenericSystem` from the hardware and MuJoCo backends, and `EmulatorSystem` from the emulator.
 
 The Gazebo backend leaves this block out and adds the generated `gazebo.xacro` (`gz_ros2_control/GazeboSimSystem`).
 
@@ -123,8 +124,8 @@ Needs active controllers, `ros2_control_node` with `LucySystemHardware` (or Gaze
 
 | Path | Purpose |
 |------|---------|
-| `modules/backends/hardware/ros2_control_hardware/src/lucy_system.cpp` | HI plugin |
-| `modules/backends/hardware/ros2_control_hardware/src/include/shared_memory_channel.hpp` | f32 SHM layout |
+| `modules/drivers/control_chain/ros2_control_hardware/src/lucy_system.cpp` | HI plugin |
+| `modules/drivers/control_chain/ros2_control_hardware/src/include/shared_memory_channel.hpp` | f32 SHM layout |
 | Generator templates | xacro / board YAML / controllers |
 | `modules/backends/hardware/` | RP2040 Servo2040 + host Feetech |
 

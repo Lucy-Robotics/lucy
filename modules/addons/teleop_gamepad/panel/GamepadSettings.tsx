@@ -84,7 +84,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     };
 
     if (!mapping) {
-        return <Alert type="info" showIcon message="Waiting for the teleop_gamepad node on the robot." />;
+        return <Alert type="info" showIcon title="Waiting for the teleop_gamepad node on the robot." />;
     }
 
     const bindingName = (action: ButtonAction) => {
@@ -115,7 +115,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
             {joy && (
                 <>
                     {source === 'browser' && browser && !browser.standard && (
-                        <Alert type="warning" showIcon message={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
+                        <Alert type="warning" showIcon title={`${browser.id}: unknown layout, its raw indices are shown and bound.`} />
                     )}
                     {/* Reversed, so that a narrow screen shows the gamepad above its bindings. */}
                     <div style={{ display: 'flex', flexWrap: 'wrap-reverse', alignItems: 'center', gap: '12px 24px' }}>
@@ -161,7 +161,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                             );
                         })}
                     </div>
-                    {notice && <Alert type={notice.type} showIcon message={notice.text} />}
+                    {notice && <Alert type={notice.type} showIcon title={notice.text} />}
                     <Space wrap style={{ justifyContent: 'flex-end' }}>
                         <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
                             Save

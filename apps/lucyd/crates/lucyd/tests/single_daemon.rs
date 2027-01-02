@@ -133,3 +133,23 @@ async fn a_unit_outliving_a_killed_daemon_does_not_hold_the_lock() {
     }
     daemon.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_web_page_cannot_post_commands_to_the_tcp_port() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let workspace = Workspace::with_module("");
+    let daemon = Daemon::start(&workspace).await;
+    let address = std::fs::read_to_string(workspace.file(".lucy/run/lucyd.addr")).unwrap();
+    let mut page = tokio::net::TcpStream::connect(address.trim())
+        .await
+        .unwrap();
+    let post =
+        "POST / HTTP/1.1\r\nOrigin: http://a.example\r\n\r\n{\"id\":1,\"cmd\":\"shutdown\"}\n";
+    page.write_all(post.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    let _ = page.read_to_string(&mut answer).await;
+    assert!(!answer.contains("\"id\":1"), "{answer}");
+    daemon.send(lucyd_proto::Command::List).await.unwrap();
+    daemon.shutdown().await;
+}
