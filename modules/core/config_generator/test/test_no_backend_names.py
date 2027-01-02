@@ -1,4 +1,4 @@
-# Copyright 2026 Lucy Robotics Team
+# Copyright 2026-2027 Lucy Robotics Team
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
@@ -44,7 +44,7 @@ def test_only_the_pipeline_names_the_backend_that_owns_the_firmware():
     named = re.compile(r"[\"'](emulator|gazebo|hardware)[\"']")
     config_folder = re.compile(r"/ \"hardware\"|dir\.name == \"hardware\"")
     found = [
-        f"{path.relative_to(CORE)}: {line}"
+        f"{path.relative_to(CORE).as_posix()}: {line}"
         for package in PACKAGES
         for path in (CORE / package).rglob("*.py")
         if "testing" not in path.parts

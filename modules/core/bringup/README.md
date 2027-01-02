@@ -113,6 +113,6 @@ For complete documentation, installation instructions, troubleshooting, and usag
 
 GPL-3.0, see the root [LICENSE](../../../LICENSE).
 
-Copyright 2026 Lucy Robotics Team
+Copyright 2026-2027 Lucy Robotics Team
 
 Known gap: `lucy_control_supervisor`'s `control_supervisor.launch.py` and `<robot> control.launch.py use_mock_hardware:=false` are not guarded against hardware; the supervisor has its own uncalibrated gate.
