@@ -48,6 +48,14 @@ def test_every_revolute_urdf_joint_has_exactly_one_actuator(hardware, revolute_j
         assert names.count(joint) == 1, joint
 
 
+def test_every_joint_resists_the_motion_when_its_motor_is_released(revolute_joints):
+    for name, joint in revolute_joints.items():
+        dynamics = joint.find("dynamics")
+        assert dynamics is not None, name
+        assert float(dynamics.get("damping")) > 0, name
+        assert float(dynamics.get("friction")) > 0, name
+
+
 def test_robot_definition_passes_schema_validation(hardware):
     schema = pytest.importorskip("lucy_config_generator.schema")
     schema.validate_hardware_yaml(hardware)

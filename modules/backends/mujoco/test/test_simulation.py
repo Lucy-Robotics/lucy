@@ -166,13 +166,16 @@ def test_a_declared_actuator_model_replaces_the_effort_of_the_urdf(
     assert abs(simulation.data.qfrc_actuator[0]) == pytest.approx(3.0)
 
 
-def test_a_released_joint_keeps_the_damping_of_its_urdf():
+def test_a_released_joint_keeps_the_damping_and_the_friction_of_its_urdf():
     simulation = Simulation(
-        URDF.replace("<limit effort", '<dynamics damping="0.7"/><limit effort')
+        URDF.replace(
+            "<limit effort", '<dynamics damping="0.7" friction="0.3"/><limit effort'
+        )
     )
     (group,) = simulation.groups
     simulation.command(group, group.default, np.array([False]))
     assert simulation.model.dof_damping == pytest.approx([0.7])
+    assert simulation.model.dof_frictionloss == pytest.approx([0.3])
 
 
 def test_an_actuator_model_of_unknown_dynamics_still_gives_its_torque(

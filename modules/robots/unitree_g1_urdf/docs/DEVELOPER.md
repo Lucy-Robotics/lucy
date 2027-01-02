@@ -8,6 +8,8 @@ Bringup, hardware plugin and config pipeline live in [`modules/core/`](../../../
 `description/robot_description/urdf/robot_description.urdf.xacro` is
 [`g1_29dof_rev_1_0.urdf`](https://github.com/unitreerobotics/unitree_ros/blob/master/robots/g1_description/g1_29dof_rev_1_0.urdf)
 (`mode_machine` 5) with mesh paths rewritten to `${mesh_dir}` and the MuJoCo block removed.
+The `<dynamics>` of each joint, absent from that file, are the damping and friction Unitree gives its motors in
+[`g1_29dof.xml`](https://github.com/unitreerobotics/unitree_mujoco/blob/main/unitree_robots/g1/g1_29dof.xml) (BSD 3-Clause).
 Every 29-DoF variant in that folder (mode 11-18) uses the same joint names, so another
 variant only needs its URDF body and meshes swapped in.
 
