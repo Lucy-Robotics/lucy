@@ -12,7 +12,7 @@ import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { drivingSource } from './gamepadSource.ts';
 import { isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
-import { jointTarget, triggerGoals, type Angles } from './jointTarget.ts';
+import { jointTarget, loadedJaws, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { useGripFeel } from './useGripFeel.ts';
 
@@ -64,6 +64,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         const target = jointTarget();
         const triggers = triggerGoals();
         let armed = { car: false, browser: false };
+        let mapping = JSON.stringify(latest.current.status!.controls);
         let isFine = false;
         let wasFineHeld = true;
         let last = performance.now();
@@ -92,12 +93,17 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
             wasFineHeld = isFineHeld;
             setFine(isFine);
+            if (JSON.stringify(controls) !== mapping) {
+                mapping = JSON.stringify(controls);
+                armed = { car: false, browser: false };
+            }
             const isStopped = paused || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
             const armedNow = (each: keyof typeof joys) =>
                 !!joys[each] && !isStopped && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
             armed = { car: armedNow('car'), browser: armedNow('browser') };
             const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
             setDriving(drives);
+            target.watchGrips(loadedJaws(actions, loads.current), joints);
             if (!joy || !drives) {
                 feel(0);
                 stop(joints);
@@ -109,7 +115,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const isFollowing = triggers.follow(goals, joints);
             feel(isHeld(joys.browser, controls, 'deadman') ? triggers.pressure(actions, loads.current) : 0);
             if (!moved && !isFollowing) return;
-            const pose = { ...moved, ...goals };
+            const pose = { ...moved ?? target.hold(joints), ...goals };
             if (isFollowing || Object.keys(speeds).length === 0) settle(pose);
             else page.publishPose(pose, REACH_MS);
         };

@@ -53,7 +53,7 @@ function useWindow(page: ControlPage) {
                     contentPadding={16}
                     centered
                 >
-                    {open && <GamepadSettings status={status} fine={fine} />}
+                    {open && <GamepadSettings status={status} fine={fine} isSending={page.isSending} />}
                 </MovableModal>
             </>
         ),

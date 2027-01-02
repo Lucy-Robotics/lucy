@@ -94,3 +94,13 @@ def test_a_malformed_action_is_refused(tmp_path, action, message):
     path.write_text(f"actions:\n  - {action}\ndefaults: {{}}\n", encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         read_robot_controls(path)
+
+
+def test_the_speed_scale_is_a_float_and_never_read_from_drive(tmp_path):
+    path = tmp_path / "gamepad.yaml"
+    empty = "actions: []\ndefaults: {}\n"
+    path.write_text(f"{empty}speed_scale: 1\n", encoding="utf-8")
+    assert isinstance(read_robot_controls(path).speed_scale, float)
+    path.write_text(f"{empty}drive: {{speed_scale: 0.5}}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="speed_scale goes beside drive"):
+        read_robot_controls(path)

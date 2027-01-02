@@ -43,7 +43,7 @@ const Part = ({ title, width, children }: { title: string; width: string; childr
     </section>
 );
 
-export function GamepadSettings({ status, fine }: { status: GamepadStatus | null; fine: boolean }) {
+export function GamepadSettings({ status, fine, isSending }: { status: GamepadStatus | null; fine: boolean; isSending: boolean }) {
     const carJoy = useCarJoy(true);
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [layout, setLayout] = useState<string | null>(null);
@@ -158,7 +158,7 @@ export function GamepadSettings({ status, fine }: { status: GamepadStatus | null
                 )}
                 {joy && (
                     <Part title="Controls" width="100%">
-                        {status && actions.some(({ joint }) => joint) && <ArmSpeed status={status} />}
+                        {status && actions.some(({ joint }) => joint) && <ArmSpeed status={status} isSending={isSending} />}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 416px), 1fr))', columnGap: 16 }}>
                             {actions.filter(({ input }) => input === 'button').map((info) => {
                                 const button = mapping.controls[info.action] as number | null;

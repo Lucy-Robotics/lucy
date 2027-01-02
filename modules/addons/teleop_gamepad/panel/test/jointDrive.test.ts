@@ -226,11 +226,12 @@ test('the gamepad of the robot keeps moving the arm in a hidden tab, where timer
     await robot.done();
 });
 
-const HIDDEN_STOPS: Record<string, { joy: ReturnType<typeof joyOf>; end?: (robot: Arm) => Promise<void> }> = {
+const HIDDEN_STOPS: Record<string, { joy: ReturnType<typeof joyOf>; end?: (robot: Arm) => Promise<void>; isReleased?: boolean }> = {
     'the deadman is released': { joy: joyOf(1) },
     'stop is pressed': { joy: joyOf(1, DEADMAN, STOP) },
     'control is released': {
         joy: joyOf(1, DEADMAN),
+        isReleased: true,
         end: async (robot) => { robot.page.isSending = false; await robot.rerender(); },
     },
     'the gamepad goes silent for 200 ms': {
@@ -239,7 +240,7 @@ const HIDDEN_STOPS: Record<string, { joy: ReturnType<typeof joyOf>; end?: (robot
     },
 };
 
-for (const [name, { joy, end }] of Object.entries(HIDDEN_STOPS)) {
+for (const [name, { joy, end, isReleased = false }] of Object.entries(HIDDEN_STOPS)) {
     test(`the arm stops in a hidden tab when ${name}`, async (t) => {
         const robot = await arm(t);
         await robot.hide();
@@ -248,10 +249,13 @@ for (const [name, { joy, end }] of Object.entries(HIDDEN_STOPS)) {
         assert.equal(robot.published.length, 4);
         await end?.(robot);
         await withoutTimers(robot, joy, 1);
-        const stopped = robot.published.length;
-        assert.ok(stopped <= 5);
         await withoutTimers(robot, joy, 3);
-        assert.equal(robot.published.length, stopped);
+        assert.equal(robot.published.length, isReleased ? 4 : 5);
+        if (!isReleased) {
+            const [last, held] = robot.published.slice(-2).map(({ Elbow }) => Elbow);
+            assert.ok(Math.abs(held - last) < 1.01 * 30 * Math.PI / 180 * TICK_MS / 1000, `${last} ${held}`);
+            assert.equal(robot.joint.currentValue, held);
+        }
         await robot.done();
     });
 }
@@ -275,6 +279,25 @@ test('the gamepad waits while another module moves the robot', async (t) => {
     await robot.send(joyOf(0));
     await robot.send(joyOf(1, DEADMAN), 3);
     assert.deepEqual(robot.published, []);
+    await robot.done();
+});
+
+test('a mapping saved by another page stops the arm until the deadman is released, a new speed does not', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    await robot.ros.receive('/lucy/teleop_gamepad/status', { ...STATUS, speed_scale: 0.5 });
+    await robot.send(joyOf(1, DEADMAN), 2);
+    assert.equal(robot.published.length, 4);
+    const controls = { ...STATUS.controls, elbow: { ...STATUS.controls.elbow, invert: true } };
+    await robot.ros.receive('/lucy/teleop_gamepad/status', { ...STATUS, controls });
+    const last = robot.published.at(-1)!.Elbow;
+    await robot.send(joyOf(1, DEADMAN), 4);
+    assert.equal(robot.published.length, 5);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 2);
+    assert.equal(robot.published.length, 7);
+    assert.ok(robot.published[6].Elbow < last);
     await robot.done();
 });
 
@@ -305,6 +328,17 @@ test('the speed set in the window is sent to the robot, and the arm moves at the
     await robot.send(joyOf(1, DEADMAN), 2);
     const [before, after] = robot.published.slice(-2);
     assert.equal(Math.round((after.Elbow - before.Elbow) / 0.05 * 180 / Math.PI), 15);
+    await robot.done();
+});
+
+test('without control the speed is read-only', async (t) => {
+    const robot = await arm(t);
+    robot.page.isSending = false;
+    await robot.rerender();
+    await act(async () => robot.view.container.querySelector<HTMLButtonElement>('button[data-rail]')!.click());
+    await robot.send(joyOf(0));
+    const slider = document.querySelector<HTMLElement>('[role="slider"][aria-label="Speed"]')!;
+    assert.equal(slider.getAttribute('aria-disabled'), 'true');
     await robot.done();
 });
 
@@ -375,6 +409,17 @@ test('the jaw and its slider are where the trigger is at the next reading, whate
     for (const pull of [0, 1, 0.25, 1, 0]) await robot.squeeze(pull, DEADMAN);
     assert.deepEqual(robot.sent(), [2, 0, 1.5, 0, 2]);
     assert.deepEqual(robot.shown, robot.sent());
+    await robot.done();
+});
+
+test('the trigger alone holds a joint still on its way to another pose', async (t) => {
+    const robot = await jawed(t);
+    robot.joint.currentValue = 1;
+    robot.joint.actualValue = 0.2;
+    await robot.squeeze(0);
+    await robot.squeeze(0.5, DEADMAN);
+    await robot.squeeze(1, DEADMAN);
+    assert.deepEqual(robot.published, [{ Elbow: 0.2, Jaw: 1 }, { Elbow: 0.2, Jaw: 0 }]);
     await robot.done();
 });
 
