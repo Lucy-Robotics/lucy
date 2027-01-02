@@ -48,7 +48,7 @@ jobs:
       remarks: ${{ steps.gate.outputs.remarks }}
       sha: ${{ steps.gate.outputs.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - id: gate
@@ -101,12 +101,12 @@ jobs:
       FIXED: ${{ needs.agent.outputs.fixed }}
       HEAD_SHA: ${{ needs.gate.outputs.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.gate.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
@@ -119,7 +119,7 @@ jobs:
           [ -f reviews.json ] || echo '[]' > reviews.json
           jq -c '. + [{commit: env.HEAD_SHA, answers: (env.ANSWERS | fromjson)}]' reviews.json > "$RUNNER_TEMP/reviews.json"
           mv "$RUNNER_TEMP/reviews.json" reviews.json
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           path: reviews.json
           key: ${{ env.CACHE_KEY }}-${{ github.run_id }}-${{ github.run_attempt }}-fixer
@@ -135,7 +135,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.fixer.outputs.token }}
           ASK: ${{ needs.agent.outputs.ask }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.FIXED == 'true'
         with:
           name: fix

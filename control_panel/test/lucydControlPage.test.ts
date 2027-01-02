@@ -199,9 +199,10 @@ test('switching robot stops the running one, and starts the new one once it is d
 });
 
 test('a robot the backend does not run asks before it changes the backend too', async () => {
-    const { ros, lucyd, pick, close } = await renderPage(undefined, undefined, {}, (fake) => fake.refuseRobot('lucy.simulation@', 'marty_urdf'));
+    const { ros, lucyd, button, pick, close } = await renderPage(undefined, undefined, {}, (fake) => fake.refuseRobot('lucy.simulation@', 'marty_urdf'));
     await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'active');
     await ros.setConnection('connected');
+    assert.ok(await waitFor(() => button('Backend')?.textContent === 'Simulation'));
     const answer = async (label: string) => {
         const choice = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === label);
         assert.ok(await waitFor(() => !!choice()), `${label} is offered`);
