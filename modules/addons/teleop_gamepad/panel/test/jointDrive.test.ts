@@ -9,7 +9,7 @@ import type { ControlPage } from '@panel/features/panelModules.ts';
 import { savedCamera } from '@panel/Utils/camera.utils.ts';
 import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import gamepad from '../index.tsx';
-import { chooseSource } from '../gamepadSource.ts';
+import { chooseSource, drivingSource } from '../gamepadSource.ts';
 import { ARM_URDF } from './armUrdf.ts';
 import { vibrate } from '../useBrowserGamepad.ts';
 import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
@@ -33,6 +33,7 @@ const joyOf = (stick: number, ...pressed: number[]) =>
 async function arm(t: TestContext, { drivingReasons = [] as string[] } = {}) {
     t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
     localStorage.removeItem('gamepadSource');
+    drivingSource({ car: false, browser: true });
     let hidden = false;
     t.mock.getter(document, 'hidden', () => hidden);
     let now = 0;
@@ -275,6 +276,27 @@ test('the gamepad of this computer stops the arm when the tab is hidden', async 
     await robot.hide();
     await withoutTimers(robot, null, 4);
     assert.equal(robot.published.length, sent + 1);
+    await robot.done();
+});
+
+test('taking control again leaves the arm to the gamepad of the robot, until it is silent', async (t) => {
+    const robot = await arm(t);
+    await robot.send(joyOf(0));
+    const { buttons } = plug(t);
+    robot.page.isSending = false;
+    await robot.rerender();
+    await robot.ticks(30);
+    robot.page.isSending = true;
+    await robot.rerender();
+    await robot.ticks(2);
+    buttons[4].pressed = true;
+    await robot.ticks(10);
+    assert.deepEqual(robot.published, []);
+    buttons[4].pressed = false;
+    await robot.ticks(10);
+    buttons[4].pressed = true;
+    await robot.ticks(3);
+    assert.ok(robot.published.length > 0);
     await robot.done();
 });
 

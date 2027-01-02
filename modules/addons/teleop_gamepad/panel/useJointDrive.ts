@@ -17,6 +17,7 @@ import { gripperVelocity, isHeld, jointSpeeds, pacedSteps, triggerAngles } from 
 import { jointTarget, loadedJaws, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { readScreenJoy } from './screenJoy.ts';
+import { UNPLUGGED_WHEN_SILENT_MS } from './useCarJoy.ts';
 import { useGripFeel } from './useGripFeel.ts';
 import { viewTurn } from './viewTurn.ts';
 
@@ -78,6 +79,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
     useEffect(() => {
         if (!live) return;
         measured.current.clear();
+        robotJoy.current = null;
         const target = jointTarget();
         const triggers = triggerGoals();
         const view = viewTurn();
@@ -88,7 +90,8 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         let mapping = JSON.stringify(latest.current.status!.controls);
         let isFine = false;
         let wasFineHeld = true;
-        let last = performance.now();
+        const since = performance.now();
+        let last = since;
 
         const jointsNow = () => latest.current.page.joints
             .map((joint) => ({ ...joint, actualValue: measured.current.get(joint.name) ?? joint.actualValue }));
@@ -108,7 +111,8 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             last = now;
             const onRobot = robotJoy.current && now - robotJoy.current.at < JOY_LOST_MS ? robotJoy.current.joy : null;
             const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null, screen: readScreenJoy() };
-            const source = joys.screen ? 'screen' : drivingSource({ car: !!joys.car, browser: !!joys.browser });
+            const isSilent = now - (robotJoy.current?.at ?? since) >= UNPLUGGED_WHEN_SILENT_MS;
+            const source = joys.screen ? 'screen' : drivingSource({ car: isSilent ? false : robotJoy.current && true, browser: !!joys.browser });
             const joy = joys[source];
             const isFineHeld = !joy || !!isHeld(joy, controls, 'fine');
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
