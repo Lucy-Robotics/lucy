@@ -206,6 +206,15 @@ def test_find_stack_unit_without_stack_is_an_error(monkeypatch):
         _find(reply, "arm", monkeypatch)
 
 
+def test_find_stack_unit_returns_a_stack_that_waits_for_its_members(monkeypatch):
+    starting = {**_unit("mujoco.stack@arm", "inactive"), "job": "start"}
+    reply = _modules_reply(
+        _backend(_unit("hardware.stack@arm", "inactive")),
+        _backend(starting, module_id="mujoco"),
+    )
+    assert _find(reply, "arm", monkeypatch) == "mujoco.stack@arm"
+
+
 def test_find_stack_unit_ignores_other_instance_and_stale_stack(monkeypatch):
     reply = _modules_reply(
         _backend(

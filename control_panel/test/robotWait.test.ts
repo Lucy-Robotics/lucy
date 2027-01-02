@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { useRobotWait } from '../src/hooks/useRobotWait.ts';
 
 const RUNNING = {
-    isAskingLucyd: false, isConnected: true, needsConnect: false, noRobot: false, isSwitching: false, switchTimedOut: false,
+    isAskingLucyd: false, isConnected: true, needsConnect: false, noRobot: false, isSwitching: false, picked: '', switchTimedOut: false,
     status: null, robotName: 'Marty', hasConfig: true, isConfigLoading: false, configError: null,
 };
 

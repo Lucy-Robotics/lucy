@@ -8,11 +8,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
-import { gettingStartedCompleted } from '../src/Components/GettingStartedModal.tsx';
+import { completeTour, replayTour } from '../src/features/controlTour/tourCompletion.ts';
 import { USB_ARM_TOPIC } from '../src/hooks/useUsbArm.ts';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
 import { RobotInstancesProvider } from '../src/contexts/RobotInstancesContext.tsx';
+
+Object.assign(globalThis, { Event: (window as unknown as { Event: typeof Event }).Event });
 
 // jsdom is too slow with the whole stylesheet: only the rules of the notice.
 const style = document.createElement('style');
@@ -21,7 +23,7 @@ style.textContent = readFileSync(new URL('../src/index.css', import.meta.url), '
 async function renderRunning({ backend = 'emulator', backends = ['emulator', 'hardware'], services = {} } = {}) {
     document.head.append(style);
     sessionStorage.clear();
-    await act(async () => gettingStartedCompleted.set(true));
+    await act(async () => completeTour());
     const ros = fakeRosConnection({ services });
     ros.bridge.connect = (async () => undefined) as typeof ros.bridge.connect;
     ros.bridge.disconnect = () => undefined;
@@ -101,12 +103,12 @@ test('nothing is offered on the hardware backend, nor when it is not installed',
     }
 });
 
-test('the offer waits for the Getting Started guide to close', async () => {
+test('the offer waits for the end of the tour', async () => {
     const { plug, notice, close } = await renderRunning();
-    await act(async () => gettingStartedCompleted.set(false));
+    await act(async () => replayTour());
     await plug('follower', 1);
     assert.equal(notice(), null);
-    await act(async () => gettingStartedCompleted.set(true));
+    await act(async () => completeTour());
     assert.ok(notice());
     await close();
 });

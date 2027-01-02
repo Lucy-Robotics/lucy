@@ -325,6 +325,10 @@ requires = ["demo.zenohd@%i"]
         serde_json::json!(["tcp/127.0.0.1:0"]),
         "the nodes of a robot only listen on loopback"
     );
+    assert_eq!(
+        session["transport"]["shared_memory"]["enabled"], false,
+        "a busy computer loses the latched messages kept in shared memory"
+    );
     daemon.shutdown().await;
 }
 

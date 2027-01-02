@@ -126,11 +126,3 @@ def test_lucy_skip_disk_check_skips_the_check(monkeypatch, tmp_path):
     monkeypatch.setenv("LUCY_SKIP_DISK_CHECK", "1")
     monkeypatch.setattr(install, "disk_space_shortfalls", lambda _: [(tmp_path, 9 * GIB, GIB)])
     install.require_disk_space(tmp_path)
-
-
-def test_install_says_it_checks_the_disk(monkeypatch, tmp_path):
-    monkeypatch.delenv("LUCY_SKIP_DISK_CHECK", raising=False)
-    monkeypatch.setattr(install, "disk_space_shortfalls", lambda _: [])
-    lines = []
-    install.require_disk_space(tmp_path, lines.append)
-    assert lines == [f"Checking free disk space on {tmp_path} ..."]

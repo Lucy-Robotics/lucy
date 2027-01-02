@@ -15,16 +15,28 @@ use board::init;
 
 mod config;
 mod maintenance_handler;
+mod servo_args;
 mod status_report;
 #[cfg(test)]
 mod test_support;
 mod usb_port;
-use config::{Telemetry, get_robot, robot_release, robot_tick, set_position_gains};
+use config::{
+    FEETECH_0, Telemetry, driver, fit_servos, get_robot, robot_release, robot_tick,
+    set_position_gains,
+};
 use maintenance_handler::handle_maintenance;
 
 const ADAPTER_REFRESH_TICKS: u64 = 100;
 
 fn main() {
+    match servo_args::with_servo_args(FEETECH_0, std::env::args().skip(2)) {
+        Ok(bus) => fit_servos(bus),
+        Err(e) => {
+            let _ = writeln!(std::io::stderr(), "Error: {e}");
+            std::process::exit(1);
+        }
+    }
+
     let node = node_name();
     let mut shm = BridgeLink::new(ShmLink::new(&node), Instant::now());
 
@@ -53,6 +65,7 @@ fn main() {
     let mut tick_count: u64 = 0;
     let mut faulted = false;
     let mut gains_set = false;
+    let mut servo_driver = driver();
 
     while !stop_requested() {
         if let Some(report) = telemetry.loop_timer.begin(now_us()) {
@@ -94,7 +107,13 @@ fn main() {
             board.refresh();
         }
 
-        robot_tick(tick_count, &mut robot, &mut board, &mut telemetry);
+        robot_tick(
+            tick_count,
+            &mut robot,
+            &mut servo_driver,
+            &mut board,
+            &mut telemetry,
+        );
 
         if !board.connected() {
             gains_set = false;

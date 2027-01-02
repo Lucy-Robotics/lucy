@@ -1,5 +1,6 @@
 mod fake_bus;
 mod fixtures;
+mod goal_position;
 mod goal_speed;
 mod offset_math;
 mod position_gains;

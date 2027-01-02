@@ -443,6 +443,23 @@ h6 {
   --fill: var(--color-surface-1);
 }
 
+.chamfer-bar {
+  --chamfer: var(--chamfer-xs);
+  --frame: var(--color-secondary);
+  height: 12px;
+}
+
+.chamfer-bar.thin {
+  height: 8px;
+}
+
+.chamfer-bar > div {
+  height: 100%;
+  background: var(--color-highlight-fill, var(--color-highlight));
+  clip-path: polygon(0 0, calc(100% - var(--chamfer)) 0, 100% var(--chamfer), 100% 100%, var(--chamfer) 100%, 0 calc(100% - var(--chamfer)));
+  transition: width 0.3s ease;
+}
+
 /* ChamferCheckbox: the square checkbox of apps/windows/Theme/Controls.xaml. */
 .chamfer-checkbox {
   display: inline-flex;
@@ -492,9 +509,45 @@ h6 {
   --frame: var(--color-highlight);
 }
 
-/* A button does not inherit the font by itself. */
-.ant-typography-copy {
-  font-family: inherit;
+/* ─── Copy ─────────────────────────────────────────────────────────────────── */
+.copyable-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.copyable-command > code {
+  --chamfer: var(--chamfer-sm);
+  --frame: transparent;
+  --fill: var(--color-surface-3);
+  min-width: 0;
+  padding: 2px 8px;
+  color: var(--color-text-primary);
+  font: 12px/20px var(--font-mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.copyable-command > .ant-btn {
+  flex-shrink: 0;
+}
+
+/* As wide as its longest word, "Copied", so the button keeps its size. */
+.copy-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: calc(1em + 6px + 6ch + 3px);
+}
+
+.copy-copied {
+  color: var(--color-status-active);
+}
+
+.copy-failed {
+  color: var(--color-status-error);
 }
 
 /* ─── Ant Design Tabs ──────────────────────────────────────────────────────── */
@@ -843,6 +896,28 @@ h6 {
   z-index: 2;
 }
 
+/* Invisible, so that the slider is easy to grab: 28 px high at the handle, 24 px along the rail. */
+.joint-control-card .ant-slider:not(.ant-slider-disabled) .ant-slider-handle::before {
+  width: 28px !important;
+  height: 28px !important;
+  inset-inline-start: -9px !important;
+  inset-block-start: -9px !important;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .joint-control-card .ant-slider:not(.ant-slider-disabled) .ant-slider-handle::before {
+    width: 14px !important;
+    inset-inline-start: -2px !important;
+  }
+}
+
+.joint-control-card .ant-slider:not(.ant-slider-disabled)::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
 .joint-control-card .ant-slider-handle::after {
   width: 6px !important;
   height: 6px !important;
@@ -863,6 +938,86 @@ h6 {
 .ant-slider-handle::after {
   background-color: var(--color-text-primary) !important;
   box-shadow: 0 0 0 2px var(--color-highlight-fill, var(--color-highlight)) !important;
+}
+
+.slider-hover-value {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.slider-hover-value::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: min(var(--from), var(--to));
+  width: max(var(--to) - var(--from), var(--from) - var(--to));
+  height: 4px;
+  background-color: color-mix(in srgb, var(--color-text-primary) 80%, var(--color-surface-2));
+}
+
+/* Left of the handle, the colored track shows through. */
+.slider-hover-back::before {
+  background-color: color-mix(in srgb, black 60%, transparent);
+}
+
+.slider-hover-value > span {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(100% + 11px);
+  left: var(--to);
+  padding: 6px 8px;
+  /* Not `transform`: .ant-tooltip-inner animates it, and the value would trail the cursor. */
+  translate: max(-50%, -11px - var(--to));
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* A tap leaves the cursor on the slider: nothing would hide the value again. */
+@media (hover: none) {
+  .joint-control-card:not(:has(.ant-slider-handle-dragging)) .slider-hover-value {
+    display: none;
+  }
+}
+
+.joint-rest-mark {
+  position: absolute;
+  top: -1px;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background-color: var(--color-text-secondary);
+  box-shadow: 0 0 0 1px var(--color-main);
+  pointer-events: none;
+}
+
+.joint-control-card:has(.joint-reset:enabled:is(:hover, :focus-visible)) .joint-rest-mark {
+  background-color: var(--color-text-primary);
+}
+
+.joint-rest-value {
+  display: none;
+}
+
+.joint-control-card:has(.joint-reset:enabled:is(:hover, :focus-visible)) .joint-rest-value {
+  display: block;
+}
+
+@keyframes joint-rest-pulse {
+  from { transform: none; }
+  60% { transform: scaleY(1.7); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .joint-rest-mark {
+    transition: transform 150ms ease-out;
+  }
+
+  .joint-control-card:has(.joint-reset:enabled:is(:hover, :focus-visible)) .joint-rest-mark {
+    transform: scaleY(1.4);
+    animation: joint-rest-pulse 150ms ease-out;
+  }
 }
 
 .joint-slider-moving .ant-slider-track {
@@ -1630,9 +1785,8 @@ h6 {
   text-overflow: ellipsis;
 }
 
-.wait-problem .ant-typography {
+.wait-problem .copyable-command {
   flex-shrink: 0;
-  font-size: 12px;
 }
 
 .wait-problem button {
@@ -1911,7 +2065,7 @@ h6 {
   color: var(--color-text-secondary);
 }
 
-.robot-menu-btn.is-loading {
+.robot-menu-btn.is-loading:disabled {
   cursor: progress;
 }
 
@@ -2168,16 +2322,13 @@ h6 {
 }
 
 .board-port-tag {
-    transform: translateY(-24px);
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: rgba(0, 0, 0, 0.75);
-    color: #fff;
-    font: 11px monospace;
+    --chamfer: var(--chamfer-sm);
+    --fill: var(--color-surface-2);
+    display: flex;
+    gap: 10px;
+    padding: 2px 8px;
+    color: var(--color-text-primary);
+    font: 12px var(--font-mono);
     white-space: nowrap;
-}
-
-.board-port-tag span {
-    margin-left: 6px;
-    opacity: 0.6;
+    pointer-events: auto;
 }

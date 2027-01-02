@@ -28,6 +28,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 
@@ -544,6 +545,25 @@ TEST(SharedMemoryFile, NodesOfOneInstanceGetOwnSegmentsInsideTheDirectory)
     EXPECT_TRUE(SharedMemorySegment::has_live_owner(arm));
     // A live creator keeps its own file: a second one for the same node is refused.
     EXPECT_FALSE(SharedMemoryChannel::create(arm, 2).has_value());
+  }
+  std::filesystem::remove_all(dir);
+}
+
+TEST(SharedMemoryFile, LeftoverIsRecoveredWhenItsOwnerPidWasGivenToAnotherProgram)
+{
+  const std::filesystem::path dir =
+    std::filesystem::temp_directory_path() / ("lucy_shm_reused_pid_" + std::to_string(getpid()));
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  {
+    ShmDirEnv env(dir.c_str());
+    const std::string arm = lucy_shm_name("arm");
+    std::ofstream(arm).close();
+    std::filesystem::resize_file(arm, ActuatorSharedState::size_for(2));
+    std::ofstream(arm + ".owner") << getpid();
+
+    EXPECT_FALSE(SharedMemorySegment::has_live_owner(arm));
+    EXPECT_TRUE(SharedMemoryChannel::create(arm, 2).has_value());
   }
   std::filesystem::remove_all(dir);
 }

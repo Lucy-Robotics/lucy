@@ -306,6 +306,32 @@
       "path": "modules/backends/hardware"
     },
     {
+      "id": "mujoco",
+      "name": "MuJoCo",
+      "description": "Physics simulation behind the real robot's control chain.",
+      "module_type": "backend",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_mujoco"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": {
+        "script": "modules/backends/mujoco/ci/e2e.sh",
+        "platforms": [
+          "linux",
+          "macos"
+        ]
+      },
+      "api": {},
+      "path": "modules/backends/mujoco"
+    },
+    {
       "id": "arduino_mega",
       "name": "arduino_mega",
       "description": "Arduino Mega boards driving PCA9685 PWM servos.",
@@ -334,7 +360,8 @@
       "requires": [
         "core",
         "feetech",
-        "hardware"
+        "hardware",
+        "serial"
       ],
       "when": {},
       "default": false,
@@ -932,6 +959,7 @@
         "core",
         "gazebo",
         "hardware",
+        "mujoco",
         "cli",
         "navigation",
         "oak_camera",
@@ -992,6 +1020,7 @@
       "emulator",
       "gazebo",
       "hardware",
+      "mujoco",
       "cli",
       "device_camera",
       "navigation",

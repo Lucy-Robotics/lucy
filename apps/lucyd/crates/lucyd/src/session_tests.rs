@@ -125,12 +125,6 @@ fn the_full_policy_allows_every_command() {
 }
 
 #[test]
-fn the_restricted_policy_refuses_shutdown_only() {
-    assert!(!CommandPolicy::Restricted.allows(&Command::Shutdown));
-    assert!(CommandPolicy::Restricted.allows(&Command::Reload));
-}
-
-#[test]
 fn the_public_policy_only_looks_and_switches_the_emulated_robot() {
     let start = |unit: &str| Command::Start {
         unit: unit.into(),
@@ -149,8 +143,7 @@ fn the_public_policy_only_looks_and_switches_the_emulated_robot() {
     }
     let unit = String::from("lucy.emulator@so_arm101_urdf");
     for command in [
-        start("lucy.add@"),
-        start("lucy.remove@"),
+        start("lucy.change@"),
         start("lucy.hardware@"),
         start("lucy.simulation@"),
         start("lucy.emulator"),
@@ -192,8 +185,8 @@ async fn a_malformed_request_gets_an_error_response_with_id_zero() {
 }
 
 #[tokio::test]
-async fn the_restricted_policy_refuses_shutdown_but_keeps_answering() {
-    let mut session = start_session(CommandPolicy::Restricted);
+async fn the_public_policy_refuses_shutdown_but_keeps_answering() {
+    let mut session = start_session(CommandPolicy::Public);
     session.send(1, Command::Shutdown);
     let (reply, error) = session.recv_response(1).await;
     assert_eq!(reply, None);

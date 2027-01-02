@@ -25,13 +25,13 @@ SharedMemorySegment::SharedMemorySegment(
 
 SharedMemorySegment::~SharedMemorySegment()
 {
-  unmap();
   // Only the exclusive creator unlinks: an opener (firmware side) must never
   // remove a name another process still owns. POSIX only; Windows has no unlink
   // for named mappings, so remove() is a no-op there.
   if (created_ && !name_.empty()) {
     remove(name_);
   }
+  unmap();
 }
 
 SharedMemorySegment::SharedMemorySegment(SharedMemorySegment && other) noexcept
@@ -39,22 +39,24 @@ SharedMemorySegment::SharedMemorySegment(SharedMemorySegment && other) noexcept
   size_(other.size_),
   handle_(std::exchange(other.handle_, nullptr)),
   name_(std::move(other.name_)),
-  created_(std::exchange(other.created_, false))
+  created_(std::exchange(other.created_, false)),
+  owner_lock_fd_(std::exchange(other.owner_lock_fd_, -1))
 {
 }
 
 SharedMemorySegment & SharedMemorySegment::operator=(SharedMemorySegment && other) noexcept
 {
   if (this != &other) {
-    unmap();
     if (created_ && !name_.empty()) {
       remove(name_);
     }
+    unmap();
     data_ = std::exchange(other.data_, nullptr);
     size_ = other.size_;
     handle_ = std::exchange(other.handle_, nullptr);
     name_ = std::move(other.name_);
     created_ = std::exchange(other.created_, false);
+    owner_lock_fd_ = std::exchange(other.owner_lock_fd_, -1);
   }
   return *this;
 }

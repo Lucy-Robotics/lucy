@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -18,13 +19,18 @@ import tarfile
 import tempfile
 import tomllib
 import urllib.request
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clones  # noqa: E402
 import module_selection  # noqa: E402
 import place  # noqa: E402
+from lanes import Lanes  # noqa: E402
+from place import GIT  # noqa: E402
 from prebuilt import module_packages, panel_build  # noqa: E402
+from progress import INSTALL_LOG, ReportedProgress, display_class  # noqa: E402
 
 ROOT, FOLDER, MANIFEST = place.ROOT, place.PACKAGES, place.PACKAGES / "pixi.toml"
 RELEASE = "https://github.com/Lucy-Robotics/lucy/releases/latest/download"
@@ -32,22 +38,28 @@ COMPILED = ROOT / ".lucy" / "compiled.json"
 # Every other package is compiled against these.
 SHARED = ("pixi.toml", "modules/core/msgs/")
 LUCYD = "apps/lucyd/"
-
-
-# That of the packages: the computer may have none.
-GIT = next((str(path) for path in [Path(sys.prefix, "bin", "git")] if path.is_file()), "git")
+# What is built, in this order, and the step that shows it.
+PARTS = {"ros": "Building ROS packages", "lucyd": "Building lucyd", "panel": "Building the control panel"}
+# install.sh writes it too.
+PUBLISHED = "refs/remotes/release/packages"
 
 
 def git(*command: str) -> str:
     return subprocess.run([GIT, *command], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def changed_files() -> list[str]:
-    """Those of Lucy that are not as in the packages."""
+def packaged_commit() -> str:
+    """What the packages were built from. A remote branch keeps it known as published, even without the packages."""
     commit = (FOLDER / "commit").read_text(encoding="utf-8").strip()
     if subprocess.run([GIT, "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT, stderr=subprocess.DEVNULL).returncode:
         git("fetch", "--quiet", "--depth", "1", "origin", commit)
-    listed = git("diff", "--name-only", "-z", commit) + git("ls-files", "-z", "--others", "--exclude-standard")
+    git("update-ref", PUBLISHED, commit)
+    return commit
+
+
+def changed_files() -> list[str]:
+    """Those of Lucy that are not as in the packages."""
+    listed = git("diff", "--name-only", "-z", packaged_commit()) + git("ls-files", "-z", "--others", "--exclude-standard")
     return [name for name in listed.split("\0") if name]
 
 
@@ -104,18 +116,47 @@ def is_current() -> bool:
         return False
 
 
-def install(features: list[str]) -> bool:
-    """On a failure, such as no internet, Lucy stays as it was."""
+def run_shown(command: list[str]) -> None:
+    subprocess.run(command, cwd=ROOT, check=True)
+
+
+@contextlib.contextmanager
+def steps(planned: list[str]) -> Iterator[tuple[Callable, Callable]]:
+    """`log`, which opens a step, and what runs a command in it. In a terminal, Pixi and colcon show their own progress."""
+    if display_class() is not ReportedProgress:
+        yield lambda message: None, run_shown
+        return
+    lanes = Lanes(ReportedProgress(planned, log_path=INSTALL_LOG))
+    lane = lanes.lane()
+    try:
+        yield lane.log, lane.run_command
+    except KeyboardInterrupt:
+        lanes.cancel()
+        raise
+    except BaseException:
+        lane.close(False)
+        raise
+    finally:
+        lanes.display.close()
+
+
+def install(features: list[str], run: Callable) -> bool:
+    """On a failure, such as no internet, or when it is stopped, Lucy stays as it was."""
     declared = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))["environments"]["default"].get("features", [])
     if features == declared:
         return True  # Already installed by the `pixi run` that started this script.
     before = {path: path.read_bytes() for path in (MANIFEST, FOLDER / "pixi.lock")}
     names = [word for feature in features for word in ("--feature", feature)]
-    for command in (["workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"], ["install"]):
-        if subprocess.run(["pixi", *command, "--manifest-path", str(MANIFEST)]).returncode:
-            for path, content in before.items():
-                path.write_bytes(content)
+    try:
+        for command in (["pixi", "workspace", "environment", "add", "default", *names, "--solve-group", "lucy", "--force"],
+                        [sys.executable, str(ROOT / "installer" / "pixi_install.py")]):
+            run([*command, "--manifest-path", str(MANIFEST)])
+    except BaseException as error:
+        for path, content in before.items():
+            path.write_bytes(content)
+        if isinstance(error, subprocess.CalledProcessError):
             return False
+        raise
     return True
 
 
@@ -127,7 +168,7 @@ def compile_ros(names: list[str]) -> None:
     if not names:
         shutil.rmtree(ROOT / "install", ignore_errors=True)
         return
-    print(f"Compiling {', '.join(names)}.", flush=True)
+    print(f"Packages to compile: {len(names)} ({', '.join(names)})", flush=True)
     if any(name in names for name in ("lucy_mcu_bridge", "lucy_rp2040")):
         subprocess.run([sys.executable, "modules/backends/hardware/scripts/firmware_setup.py"], cwd=ROOT, check=True)
     # Only their folders: colcon warns about each package it sees and does not build.
@@ -144,33 +185,57 @@ def compile_lucyd(changed: bool) -> None:
         shutil.rmtree(ROOT / LUCYD / "target", ignore_errors=True)
 
 
-def compile_changes() -> bool:
-    catalog, picks = module_selection.catalog(ROOT), module_selection.picked(ROOT)
-    wanted = to_compile(module_selection.selected(ROOT, catalog), picks, catalog)
+def needs_build(part: str, wanted: dict) -> bool:
+    return any(name.startswith(LUCYD) for name in wanted["files"]) if part == "lucyd" else bool(wanted[part])
+
+
+def build_part(part: str, wanted: dict) -> bool:
+    """Build it, or remove what was built of it when the packages have it as it is."""
+    if part == "panel":
+        return panel_build.build(wanted["panel"])
     try:
-        compile_ros(wanted["ros"])
-        compile_lucyd(any(name.startswith(LUCYD) for name in wanted["files"]))
+        if part == "ros":
+            compile_ros(wanted["ros"])
+        else:
+            compile_lucyd(needs_build(part, wanted))
     except subprocess.CalledProcessError:
         print("Lucy did not compile: fix what is wrong above, then run lucy build.", file=sys.stderr)
         return False
-    if not panel_build.build(wanted["panel"]):
-        return False
-    COMPILED.write_text(json.dumps(wanted, indent=2) + "\n", encoding="utf-8")
     return True
 
 
+def build_installed(part: str) -> bool:
+    catalog, picks = module_selection.catalog(ROOT), module_selection.picked(ROOT)
+    return build_part(part, to_compile(module_selection.selected(ROOT, catalog), picks, catalog))
+
+
 def build(names: list[str] | None = None) -> int:
+    clones.remember(ROOT)
     catalog = module_selection.catalog(ROOT)
     picks = picked(catalog) if names is None else names
     modules = module_selection.resolve(picks, catalog)
     wanted = to_compile(modules, picks, catalog)
     offered = tomllib.loads(MANIFEST.read_text(encoding="utf-8"))["environments"]["modules"]["features"]
-    needs_tools = wanted["ros"] or any(name.startswith(LUCYD) for name in wanted["files"])
-    if not install([m for m in modules if m in offered] + (["build"] if needs_tools else [])):
-        return 1
-    module_selection.save(ROOT, picks, catalog)
-    # In a new process: this one was started without the tools that were just installed.
-    return subprocess.run([*place.pixi_run(), "python", "installer/packages.py", "compile"], cwd=ROOT).returncode
+    needed = [part for part in PARTS if needs_build(part, wanted)]
+    needs_tools = "ros" in needed or "lucyd" in needed
+    installing = "Installing packages"
+    with steps([installing, *(PARTS[part] for part in needed)]) as (log, run):
+        log(f"{installing} ...")
+        if not install([m for m in modules if m in offered] + (["build"] if needs_tools else []), run):
+            return 1
+        module_selection.save(ROOT, picks, catalog)
+        for part in PARTS:
+            if part not in needed:
+                build_part(part, wanted)
+                continue
+            log(f"{PARTS[part]} ...")
+            # In a new process: this one was started without the tools that were just installed.
+            try:
+                run([*place.pixi_run(), "python", "installer/packages.py", part])
+            except subprocess.CalledProcessError:
+                return 1
+    COMPILED.write_text(json.dumps(wanted, indent=2) + "\n", encoding="utf-8")
+    return 0
 
 
 def update() -> int:
@@ -183,7 +248,7 @@ def update() -> int:
                 archive.extractall(download, filter="data")
             if git("branch", "--show-current").strip() == "master":
                 commit = Path(download, "commit").read_text(encoding="utf-8").strip()
-                git("fetch", "--quiet", "origin", commit)
+                git("fetch", "--quiet", "origin", f"+{commit}:{PUBLISHED}")
                 git("merge", "--quiet", "--ff-only", commit)
             else:
                 git("pull", "--quiet", "--ff-only")
@@ -197,13 +262,13 @@ def update() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["build", "compile", "update"])
+    parser.add_argument("command", choices=["build", "update", *PARTS])
     parser.add_argument("--modules", type=module_selection.parse_list)
     args = parser.parse_args()
     try:
         if args.command == "build":
             return build(args.modules)
-        return update() if args.command == "update" else 0 if compile_changes() else 1
+        return update() if args.command == "update" else 0 if build_installed(args.command) else 1
     except (ValueError, subprocess.CalledProcessError) as error:
         print(f"lucy: {error}", file=sys.stderr)
         return 1

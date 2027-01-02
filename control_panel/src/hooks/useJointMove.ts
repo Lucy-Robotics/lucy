@@ -45,6 +45,11 @@ export function useJointMove(store: JointMoveStore | null): JointMove | null {
     return useSyncExternalStore(store?.subscribe ?? noopSubscribe, store?.get ?? noMove);
 }
 
+export function useIsJointMoving(): boolean {
+    const store = useContext(JointMoveContext);
+    return useSyncExternalStore(store?.subscribe ?? noopSubscribe, () => Boolean(store?.get()));
+}
+
 export function useMovingValue(name: string): number | undefined {
     const store = useContext(JointMoveContext);
     const getSnapshot = useCallback(() => {

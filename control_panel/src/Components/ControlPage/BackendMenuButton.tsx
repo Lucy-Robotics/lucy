@@ -22,7 +22,7 @@ export const BackendMenuButton = ({ backend, backends, switchingTo, isLoading, b
     <LaunchMenuButton
         kind="Backend"
         name={backendLabel(switchingTo ?? backend)}
-        menu={backendSwitchMenu(backend, backends, onSelect, onManage, refused)}
+        menu={backendSwitchMenu(switchingTo ?? backend, backends, onSelect, onManage, refused)}
         isLoading={isLoading}
         blockedReason={blockedReason}
     />

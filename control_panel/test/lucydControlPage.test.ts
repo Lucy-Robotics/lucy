@@ -10,6 +10,7 @@ import { describeRobot } from './describeRobot.ts';
 import { fakeLucyd } from './fakeLucyd.ts';
 import type { ActiveState, JobKind } from '../src/Services/lucyd/types.ts';
 import { StopLucyButton } from '../src/Components/StopLucyButton.tsx';
+import { RobotComponentStack } from '../src/Components/ControlPage/RobotComponentStack.tsx';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
@@ -192,6 +193,54 @@ test('switching backend keeps the robot', async () => {
     await close();
 });
 
+test('a backend then a robot picked at once start together, once the running robot is down', async () => {
+    const { lucyd, button, pick, close } = await renderRunningInMoov();
+    await pick('Backend', 'Simulation');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'deactivating', 'stop');
+    await pick('Robot', 'Marty');
+    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Simulation', 'Marty']);
+    assert.ok(lucyd.commands().every((command) => command === 'stop lucy.emulator@inmoov_urdf'));
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.deepEqual(lucyd.commands().filter((command) => command.startsWith('start')), ['start lucy.simulation@marty_urdf']);
+    await close();
+});
+
+test('a robot picked right after another was started stops that one first', async () => {
+    const { ros, lucyd, button, pick, close } = await renderRunningInMoov();
+    await pick('Backend', 'Simulation');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.equal(lucyd.commands().at(-1), 'start lucy.simulation@inmoov_urdf');
+    await lucyd.setUnit('core.rsp@inmoov_urdf', 'activating', 'start');
+    await pick('Robot', 'Marty');
+    assert.equal(lucyd.commands().at(-1), 'stop lucy.simulation@inmoov_urdf', 'what it started still runs');
+    await lucyd.setUnit('core.rsp@inmoov_urdf', 'inactive');
+    assert.equal(lucyd.commands().at(-1), 'start lucy.simulation@marty_urdf');
+    await lucyd.setUnit('lucy.simulation@marty_urdf', 'active');
+    await ros.setConnection('connected');
+    await describeRobot(ROBOT_URDF);
+    assert.ok(await waitFor(() => !isLoading('Robot')));
+    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Simulation', 'Marty']);
+    await close();
+});
+
+test('picking the first robot again while it stops brings it back', async () => {
+    const { lucyd, pick, close } = await renderRunningInMoov();
+    await pick('Robot', 'Marty');
+    await pick('Robot', 'InMoov');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.deepEqual(lucyd.commands().filter((command) => command.startsWith('start')), ['start lucy.emulator@inmoov_urdf']);
+    await close();
+});
+
+test('a robot another client is starting gives way to the one picked', async () => {
+    const { lucyd, pick, close } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
+    await pick('Robot', 'Marty');
+    assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@inmoov_urdf']);
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    assert.equal(lucyd.commands().at(-1), 'start lucy.emulator@marty_urdf');
+    await close();
+});
+
 for (const [name, state] of [['running', 'active'], ['failed', 'failed']] as const) {
     test(`leaving a ${name} robot waits for every unit it started, so the next one reads its own description`, async () => {
         const { lucyd, pick, close } = await renderRunningInMoov();
@@ -215,10 +264,20 @@ test('the menus are locked while another client controls the robot', async () =>
     await close();
 });
 
+test('the menus are locked while the connection to a running robot is lost, as nobody knows who controls it', async () => {
+    const { ros, button, close, text } = await renderRunningInMoov();
+    await ros.receive('/lucy/active_client', 'another-panel');
+    await ros.setConnection('disconnected');
+    assert.match(text(), /Connecting to Lucy/);
+    const locked = [button('Robot')!.disabled, button('Backend')!.disabled];
+    await close();
+    assert.deepEqual(locked, [true, true]);
+});
+
 test('at first start the parts appear one by one, and take control comes last', async () => {
     const { ros, lucyd, button, close, text, control, isWaitingForJoints } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
-    assert.equal(button('Robot')!.disabled, true);
+    assert.equal(button('Robot')!.disabled, false, 'another robot can be picked instead');
     assert.ok(isWaitingForJoints());
     assert.ok(control().disabled);
 
@@ -345,6 +404,19 @@ test('a robot picked while the configuration of the running one still loads is s
     await close();
     for (const shown of seen) assert.match(shown, /Starting Marty/);
     assert.deepEqual(picked, ['Marty', true]);
+});
+
+test('a robot picked while another one starts takes the joints of that one away', async () => {
+    const { ros, lucyd, pick, close, text, isWaitingForJoints } = await renderPage(undefined, ['lucy.emulator@inmoov_urdf', 'activating', 'start']);
+    await pick('Robot', 'Marty');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('lucy.emulator@marty_urdf', 'activating', 'start');
+    await ros.setConnection('connected');
+    assert.ok(await waitFor(() => /neck/.test(text()) && !isWaitingForJoints()));
+    await pick('Robot', 'InMoov');
+    const seen = [/Starting InMoov/.test(text()), isWaitingForJoints()];
+    await close();
+    assert.deepEqual(seen, [true, true]);
 });
 
 test('the page does not name a robot before lucyd told which one runs', async () => {
@@ -502,12 +574,11 @@ test('the backend Lucy runs on cannot be removed', async () => {
     await close();
 });
 
-test('Stop Lucy stops the robot, then the panel, through lucyd', async () => {
+test('Stop Lucy stops lucyd itself, so that nothing of Lucy is left open', async () => {
     const { lucyd, close } = await renderRunningInMoov();
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!.click());
-    assert.deepEqual(lucyd.commands(), [
-        'stop lucy.emulator@inmoov_urdf', 'stop control_panel.session', 'stop control_panel.dev',
-    ]);
+    assert.equal(lucyd.isAskedToShutDown(), true);
+    assert.deepEqual(lucyd.commands(), []);
     await close();
 });
 
@@ -516,6 +587,7 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
     await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Stop Lucy"]')!.click());
     await ros.setConnection('disconnected');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.shutDown();
     await pick('Backend', 'Emulator');
     await pick('Robot', 'Marty');
     assert.match(text(), /Starting Marty/);
@@ -524,4 +596,25 @@ test('a robot started after Stop Lucy shows its progress, then its failure', asy
     assert.ok(await waitFor(() => /Marty did not start/.test(text())));
     await dismiss();
     await close();
+});
+
+test('a missing addon says to refresh the page once Lucy serves another one', async () => {
+    const script = document.head.appendChild(document.createElement('script'));
+    script.setAttribute('src', '/assets/index-1.js');
+    let served = '<script src="/assets/index-1.js"></script>';
+    const fetchBefore = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(served)) as typeof fetch;
+    const lucyd = fakeLucyd(['emulator']);
+    const stack = React.createElement(RobotComponentStack, { components: [{ type: 'unknown_drive', params: {} }], sliders: null, page: {} as never });
+    const view = await render(React.createElement(RobotInstancesProvider, null, stack));
+    const text = () => view.container.textContent!;
+    assert.ok(await waitFor(() => /unknown_drive is missing from this panel build/.test(text())));
+
+    served = '<script src="/assets/index-2.js"></script>';
+    await lucyd.shutDown();
+    assert.ok(await waitFor(() => /missing from this page\. Refresh the page to load it\./.test(text())), 'once the panel is back');
+    await view.unmount();
+    script.remove();
+    lucyd.restore();
+    globalThis.fetch = fetchBefore;
 });

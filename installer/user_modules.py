@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import sys
-import tomllib
 from pathlib import Path
 
 import module_selection
@@ -51,6 +50,8 @@ def catalog_entry(folder: Path) -> dict:
 
 def readable_entries(of_lucy: set[str]) -> list[dict]:
     """One Lucy cannot read, or that needs a module that does not exist, is left out with the reason."""
+    import tomllib
+
     entries, mine = {}, folders()
     names = {folder.name for folder in mine}
     for folder in mine:

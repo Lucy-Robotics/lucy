@@ -5,15 +5,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Divider, Space, Typography } from 'antd';
-import { storedVisibility } from '../hooks/storedVisibility.ts';
-import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { MovableModal } from './MovableModal.tsx';
 import { CustomTitle } from './CustomTitle.tsx';
 import gettingStartedMarkdown from '../../docs/getting_started.md?raw';
 
 const { Paragraph, Text, Title } = Typography;
 
-export const gettingStartedCompleted = storedVisibility('gettingStartedCompleted', false);
+export const OPEN_GETTING_STARTED_EVENT = 'openGettingStarted';
 
 export interface GettingStartedSection {
     name: string;
@@ -141,20 +139,19 @@ function MarkdownContent({ content }: { content: string }) {
 
 export const GettingStartedModal: React.FC = () => {
     const sections = useMemo(() => parseGettingStartedSections(gettingStartedMarkdown), []);
-    const { isConnected } = useRosConnection();
-    const completed = gettingStartedCompleted.useValue();
     const [visible, setVisible] = useState(false);
     const [sectionIndex, setSectionIndex] = useState(0);
 
     useEffect(() => {
-        if (isConnected && !completed) setVisible(true);
-    }, [isConnected, completed]);
+        const open = () => {
+            setSectionIndex(0);
+            setVisible(true);
+        };
+        window.addEventListener(OPEN_GETTING_STARTED_EVENT, open);
+        return () => window.removeEventListener(OPEN_GETTING_STARTED_EVENT, open);
+    }, []);
 
-    const complete = () => {
-        gettingStartedCompleted.set(true);
-        setVisible(false);
-        setSectionIndex(0);
-    };
+    const close = () => setVisible(false);
     const section = sections[sectionIndex];
     if (!section) return null;
 
@@ -162,7 +159,7 @@ export const GettingStartedModal: React.FC = () => {
         <MovableModal
             modalName="GETTING STARTED"
             isVisible={visible}
-            onClose={complete}
+            onClose={close}
             initialPosition={{ x: 120, y: 80 }}
             initialSize={{ w: 720, h: 520 }}
             contentPadding={0}
@@ -213,7 +210,7 @@ export const GettingStartedModal: React.FC = () => {
                     }}
                 >
                     <Button
-                        onClick={complete}
+                        onClick={close}
                         style={{
                             backgroundColor: 'transparent',
                             borderColor: 'var(--color-line)',
@@ -236,7 +233,7 @@ export const GettingStartedModal: React.FC = () => {
                         {sectionIndex === sections.length - 1 ? (
                             <Button
                                 type="primary"
-                                onClick={complete}
+                                onClick={close}
                                 style={{
                                     backgroundColor: 'var(--color-highlight-fill, var(--color-highlight))',
                                     borderColor: 'var(--color-highlight-fill, var(--color-highlight))',

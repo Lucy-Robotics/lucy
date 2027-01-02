@@ -20,6 +20,7 @@ from __future__ import annotations
 from lucy_calibration.rules.errors import CalibrationError
 from lucy_calibration.rules.planning import plan
 from lucy_calibration.rules.planning import sensor_updates
+from lucy_calibration.rules.preset import actuator_ids_by_servo
 from lucy_calibration.rules.preset import homing_offsets_by_actuator
 from lucy_calibration.rules.preset import set_calibration_block
 from lucy_calibration.rules.rewrite import apply_to_file
@@ -39,6 +40,7 @@ __all__ = [
     "CalibrationError",
     "plan",
     "sensor_updates",
+    "actuator_ids_by_servo",
     "homing_offsets_by_actuator",
     "set_calibration_block",
     "apply_to_file",

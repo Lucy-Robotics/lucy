@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lucy_config_generator.effective_config import EffectiveConfig
 from lucy_config_generator.uncalibrated import UncalibratedError
 from lucy_config_pipeline.core.pipeline import execute
 from lucy_config_pipeline.core.pipeline import render_phase
@@ -14,6 +15,7 @@ from lucy_config_pipeline.core.pipeline.request import PipelineRequest
 from lucy_config_pipeline.core.validation import ValidationReport
 import pytest
 
+CONFIG = EffectiveConfig("p", "x: 1")
 DATA = {"boards": {"b1": {}}, "actuators": []}
 
 
@@ -44,7 +46,7 @@ def paths(tmp_path: Path) -> PipelinePaths:
 @pytest.fixture
 def calls(monkeypatch):
     seen = {"generate": [], "ensure": [], "limits": []}
-    monkeypatch.setattr(execute, "resolve_mapping_input", lambda s, m: ("p", "x: 1"))
+    monkeypatch.setattr(execute, "resolve_config", lambda *a: CONFIG)
     monkeypatch.setattr(execute, "validate_schema", lambda text: dict(DATA))
     monkeypatch.setattr(execute, "urdf_crosscheck", lambda *a: ValidationReport([], []))
     monkeypatch.setattr(
@@ -53,7 +55,7 @@ def calls(monkeypatch):
         lambda paths, **kw: seen["generate"].append(kw["targets"]),
     )
     monkeypatch.setattr(
-        render_phase, "ensure_generated", lambda *a: seen["ensure"].append(a)
+        render_phase, "ensure_generated_from", lambda *a: seen["ensure"].append(a)
     )
     monkeypatch.setattr(
         execute,
@@ -140,6 +142,6 @@ def test_applied_run_refreshes_the_generated_cache_before_reload(paths, calls):
         paths,
         reload=lambda: order.append(list(calls["ensure"])) or (False, "offline"),
     )
-    assert order == [[(paths.config_dir, paths.robot_root)]]
+    assert order == [[(CONFIG.text, paths.config_dir, paths.robot_root)]]
     assert not result.success
     assert result.message == "offline"

@@ -219,7 +219,7 @@ export function startConfigurePipeline(
                 if (msg.result === true) {
                     ok(normalizeConfigurePipelineResult(msg));
                 } else {
-                    fail(new Error(normalizeConfigurePipelineResult(msg).message || 'ConfigurePipeline failed'));
+                    fail(new Error(`ConfigurePipeline returned no result: ${normalizeConfigurePipelineResult(msg).message}`));
                 }
             }
         };
@@ -227,7 +227,7 @@ export function startConfigurePipeline(
         untap = tapRosJson(ros, onJson);
 
         timeoutHandle = setTimeout(() => {
-            fail(new Error(`ConfigurePipeline timed out after ${timeoutMs}ms`));
+            fail(new Error(`ConfigurePipeline timed out after ${timeoutMs}ms without a result. The run may still be going on.`));
         }, timeoutMs);
 
         abortFn = () => {
@@ -241,7 +241,7 @@ export function startConfigurePipeline(
             } catch {
                 /* ignore */
             }
-            fail(new Error('ConfigurePipeline aborted.'));
+            fail(new Error('Cancel requested. A board being written finishes first.'));
         };
 
         try {

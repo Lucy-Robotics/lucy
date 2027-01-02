@@ -3,7 +3,7 @@
 
     pixi run prebuilt-workspace <url>    url: the folder the packages of build/prebuilt/ are downloaded from
 
-Pixi reads each package while it locks, so upload them first.
+Pixi reads each package while it locks: it reads those of build/prebuilt/, as a published release accepts no more files.
 """
 
 from __future__ import annotations
@@ -99,6 +99,19 @@ def render(packages: list[Path], url: str, modules: list[Path] = (), catalog: di
     return manifest.replace(NO_MODULES, NO_MODULES.replace("[]", json.dumps([*built, *compiled, "build"]))) + features + libraries
 
 
+def local_addresses(text: str, packages: list[Path], url: str) -> str:
+    for package in packages:
+        text = text.replace(f"{url.rstrip('/')}/{package.name}", package.as_uri())
+    return text
+
+
+def published_addresses(lock: str, packages: list[Path], url: str) -> str:
+    """Pixi writes the address of a local package in its lock as a plain path."""
+    for package in packages:
+        lock = lock.replace(package.as_posix(), f"{url.rstrip('/')}/{package.name}")
+    return lock
+
+
 def pack(folder: Path) -> None:
     with tarfile.open(folder / ARCHIVE, "w:gz") as archive:
         for name in ("pixi.toml", "pixi.lock", "commit"):
@@ -115,10 +128,14 @@ def main() -> int:
         print(f"no package in {PACKAGES}, run: pixi run prebuilt-package", file=sys.stderr)
         return 1
     manifest = PACKAGES / "pixi.toml"
-    manifest.write_text(render(packages, url, [p for p in built if p not in packages]), encoding="utf-8")
+    text = render(packages, url, [p for p in built if p not in packages])
+    manifest.write_text(local_addresses(text, built, url), encoding="utf-8")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
     (PACKAGES / "commit").write_text(commit, encoding="utf-8")
     subprocess.run(["pixi", "lock", "--manifest-path", str(manifest)], check=True)
+    manifest.write_text(text, encoding="utf-8", newline="\n")
+    lock = PACKAGES / "pixi.lock"
+    lock.write_text(published_addresses(lock.read_text(encoding="utf-8"), built, url), encoding="utf-8", newline="\n")
     pack(PACKAGES)
     return 0
 

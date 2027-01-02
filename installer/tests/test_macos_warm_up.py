@@ -106,17 +106,17 @@ def commands(monkeypatch):
 def test_macos_install_warms_up_without_failing_the_install(monkeypatch, commands):
     recorded, run = commands
     monkeypatch.setattr(install.sys, "platform", "darwin")
-    install.warm_up_macos_first_launch("/ws", run, lambda _m: None)
+    install.warm_up_macos_first_launch("/ws", run)
     assert recorded == [(["pixi", "run", "-e", "full", "python", "installer/macos/warm_up.py"], False)]
 
 
 def test_warm_up_is_skipped_off_macos_and_when_opted_out(monkeypatch, commands):
     recorded, run = commands
     monkeypatch.setattr(install.sys, "platform", "linux")
-    install.warm_up_macos_first_launch("/ws", run, lambda _m: None)
+    install.warm_up_macos_first_launch("/ws", run)
     monkeypatch.setattr(install.sys, "platform", "darwin")
     monkeypatch.setenv("LUCY_SKIP_WARM_UP", "1")
-    install.warm_up_macos_first_launch("/ws", run, lambda _m: None)
+    install.warm_up_macos_first_launch("/ws", run)
     assert recorded == []
 
 

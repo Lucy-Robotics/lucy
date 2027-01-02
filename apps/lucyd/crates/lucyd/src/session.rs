@@ -11,10 +11,8 @@ use crate::transport::{Connection, MessageReader, MessageWriter};
 /// Which commands a transport accepts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandPolicy {
-    /// Every command, for trusted local clients (the TCP listener).
+    /// Every command, for the clients of this computer.
     Full,
-    /// Every command except `shutdown`: a browser must not stop the daemon.
-    Restricted,
     /// Look, and switch the emulated robot: for the visitors of a public website.
     Public,
 }
@@ -26,7 +24,6 @@ impl CommandPolicy {
     pub fn allows(&self, command: &Command) -> bool {
         match self {
             CommandPolicy::Full => true,
-            CommandPolicy::Restricted => !matches!(command, Command::Shutdown),
             CommandPolicy::Public => match command {
                 Command::Hello { .. } | Command::List | Command::Subscribe | Command::Instances => {
                     true

@@ -5,7 +5,7 @@
 
 import { Button, Tooltip } from 'antd';
 import { useUsbArm } from '../../hooks/useUsbArm.ts';
-import { gettingStartedCompleted } from '../GettingStartedModal.tsx';
+import { useIsTourCompleted } from '../../features/controlTour/tourCompletion.ts';
 import { ToolbarNotice } from './ToolbarNotice.tsx';
 
 interface UsbArmNoticeProps {
@@ -16,8 +16,8 @@ interface UsbArmNoticeProps {
 
 export const UsbArmNotice = ({ robotName, blockedReason, onConnect }: UsbArmNoticeProps) => {
     const { arm, dismiss } = useUsbArm();
-    const isGuideClosed = gettingStartedCompleted.useValue();
-    if (!arm || !isGuideClosed) return null;
+    const isTourCompleted = useIsTourCompleted();
+    if (!arm || !isTourCompleted) return null;
     return (
         <ToolbarNotice tone="offer" onDismiss={dismiss}>
             <span className="toolbar-notice-text">{arm === 'follower' ? robotName : 'USB arm'} detected</span>
