@@ -19,12 +19,14 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     private lateinit var panel: WebView
     private lateinit var waiting: LinearLayout
     private lateinit var message: TextView
     private lateinit var progress: ProgressBar
+    private var toSave: SavedFile? = null
     private val statusListener: (LucyStatus) -> Unit = { runOnUiThread { show(it) } }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -38,6 +40,7 @@ class MainActivity : Activity() {
             settings.userAgentString += " LucyAndroid"
             setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
             webViewClient = PanelClient()
+            setDownloadListener { url, _, _, _, _ -> SavedFile.from(url)?.let(::chooseWhereToSave) }
         }
         message = TextView(this).apply {
             gravity = Gravity.CENTER
@@ -89,6 +92,32 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun chooseWhereToSave(file: SavedFile) {
+        toSave = file
+        val saveAs = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(file.type)
+            .putExtra(Intent.EXTRA_TITLE, file.name)
+        try {
+            startActivityForResult(saveAs, SAVE_FILE)
+        } catch (_: ActivityNotFoundException) {
+            Log.w("Lucy", "no app saves ${file.name}")
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val place = data?.data
+        val file = toSave
+        toSave = null
+        if (requestCode != SAVE_FILE || resultCode != RESULT_OK || place == null) return
+        val saved = runCatching {
+            val text = checkNotNull(file).text.toByteArray()
+            checkNotNull(contentResolver.openOutputStream(place, "wt")).use { it.write(text) }
+        }
+        if (saved.isFailure) Toast.makeText(this, R.string.not_saved, Toast.LENGTH_LONG).show()
+    }
+
     private fun show(status: LucyStatus) {
         val ready = status is LucyStatus.Ready
         panel.visibility = if (ready) View.VISIBLE else View.INVISIBLE
@@ -138,6 +167,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val MESSAGE_SP = 18f
+        const val SAVE_FILE = 1
         const val WAITING_PADDING = 96
         const val PROGRESS_MARGIN = 48
     }
