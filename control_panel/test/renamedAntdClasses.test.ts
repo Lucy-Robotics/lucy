@@ -14,6 +14,18 @@ test('a theme written for antd 5 is told the new name of each class it uses, onc
     );
 });
 
+test('a theme is told the new names of the parts of a select and of the open tab', () => {
+    assert.deepEqual(
+        renamedAntdClasses('.ant-select-selection-item {} .ant-select-selection-placeholder {} .ant-select-arrow {} .ant-tabs-tabpane-active {}'),
+        [
+            '.ant-select-selection-item is now .ant-select-content, except in a multiple select',
+            '.ant-select-selection-placeholder is now .ant-select-placeholder',
+            '.ant-select-arrow is now .ant-select-suffix',
+            '.ant-tabs-tabpane-active is now .ant-tabs-content-active',
+        ],
+    );
+});
+
 test('a theme that uses current names, or only looks like an old one, is told nothing', () => {
     assert.deepEqual(renamedAntdClasses(':root { --x: 1 } .ant-modal-container {} .ant-modal-contents {} .ant-btn {}'), []);
     assert.deepEqual(renamedAntdClasses(''), []);

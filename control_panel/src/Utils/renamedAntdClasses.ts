@@ -11,9 +11,13 @@ const NAMES_SINCE_ANTD_6: Record<string, string> = {
     'ant-input-number-handler-wrap': 'ant-input-number-actions',
     'ant-modal-content': 'ant-modal-container',
     'ant-popover-inner': 'ant-popover-container',
+    'ant-select-arrow': 'ant-select-suffix',
+    'ant-select-selection-item': 'ant-select-content, except in a multiple select',
+    'ant-select-selection-placeholder': 'ant-select-placeholder',
     'ant-select-selector': 'ant-select',
     'ant-tabs-content-holder': 'ant-tabs-body-holder',
     'ant-tabs-tabpane': 'ant-tabs-content',
+    'ant-tabs-tabpane-active': 'ant-tabs-content-active',
     'ant-tooltip-inner': 'ant-tooltip-container',
 };
 
