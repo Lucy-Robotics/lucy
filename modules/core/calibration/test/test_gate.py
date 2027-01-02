@@ -25,7 +25,8 @@ class FakeBackend:
 
 
 class FakeLock:
-    def __init__(self) -> None:
+    def __init__(self, releases: bool = True) -> None:
+        self.releases = releases
         self.acquired = 0
         self.released = 0
 
@@ -35,7 +36,7 @@ class FakeLock:
 
     def release(self) -> bool:
         self.released += 1
-        return True
+        return self.releases
 
 
 class FakeStore:
@@ -201,6 +202,16 @@ def test_update_releases_the_lock_when_control_is_allowed():
 
     assert lock.released == 1
     assert lock.acquired == 0
+
+
+def test_control_is_not_allowed_while_the_lock_could_not_be_released():
+    lock = FakeLock(releases=False)
+    gate = make_gate(lock=lock, control_allowed=True)
+
+    assert not gate.update(IDLE).control_allowed
+
+    lock.releases = True
+    assert gate.update(IDLE).control_allowed
 
 
 def test_update_acquires_the_lock_when_control_is_not_allowed():

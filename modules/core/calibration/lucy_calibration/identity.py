@@ -9,6 +9,7 @@ from lucy_config_store.store import ConfigStore
 import yaml
 
 from .firmware_client import FirmwareUnreachable
+from .homing_reader import HomingReader
 from .rules.ticks import TICKS_PER_TURN
 
 # A servo that has not answered for this long is not on the bus any more.
@@ -110,8 +111,14 @@ def decide(
             adapter_serial=serial,
             message="This is the leader arm: plug in the follower, or choose it in Calibrate.",
         )
+    if homing is None:
+        return Identity(
+            "bus_dead",
+            adapter_serial=serial,
+            message="The calibration stored in the arm could not be read yet.",
+        )
     config = store.bound_config(serial)
-    if not config and homing is not None and joints:
+    if not config and joints:
         stored = {r["id"]: r for r in homing}
         if all(
             j["id"] in stored and not stored_calibration_problem(j, stored[j["id"]])
@@ -131,7 +138,7 @@ def decide(
 
     active = store.get_active_name() == config
     expected = store.read_calibration_block(config).get("homing_offsets") or {}
-    if homing is not None and expected:
+    if expected:
         found = {r["id"]: r["homing_offset"] for r in homing}
         if any(
             found.get(joint_ids_by_actuator.get(actuator)) != offset
@@ -191,7 +198,9 @@ def plugged_arms(status: dict, store: ConfigStore, identity: Identity) -> list[d
     return list(arms.values())
 
 
-def resolve_identity(*, profile: dict | None, backend, store: ConfigStore) -> Identity:
+def resolve_identity(
+    *, profile: dict | None, backend, store: ConfigStore, homing: HomingReader
+) -> Identity:
     """Resolve what the calibration node's identity service and control gate both need."""
     if profile is None:
         return Identity("unsupported", control_allowed=True)
@@ -199,17 +208,12 @@ def resolve_identity(*, profile: dict | None, backend, store: ConfigStore) -> Id
         status = backend.status()
     except FirmwareUnreachable:
         status = None
-    homing = None
-    if status is not None and status.get("link") == "open":
-        try:
-            reply = backend.read_homing()
-            homing = reply.get("homing") if reply.get("ok") else None
-        except FirmwareUnreachable:
-            pass
+    if status is not None and not servos_fresh(status):
+        homing.forget()
     return decide(
         status=status,
         store=store,
-        homing=homing,
+        homing=homing.read(backend, status),
         joint_ids_by_actuator=_actuator_ids(store),
         joints=profile["joints"],
     )

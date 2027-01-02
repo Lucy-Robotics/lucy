@@ -31,6 +31,7 @@ from .registry_lock import RegistryLock
 from ..firmware_client import FirmwareBackend
 from ..gate import ControlGate
 from ..gate import gate_due
+from ..homing_reader import HomingReader
 from ..identity import Identity
 from ..identity import plugged_arms
 from ..identity import resolve_identity
@@ -73,7 +74,9 @@ class CalibrationNode(Node):
         self._polls = 0
         self._session: Session | None = None
         self._backend: FirmwareBackend | None = None
+        self._gate: ControlGate | None = None
         self._last_identity = Identity("unreachable")
+        self._homing = HomingReader()
 
         reentrant = ReentrantCallbackGroup()
         # Requests and polling in separate groups, serialized by self._mutex instead: the
@@ -137,8 +140,8 @@ class CalibrationNode(Node):
         with self._mutex:
             self._gate.restore_selection(self._session.phase)
             self._session.poll()
-            if gate:
-                self._gate.update(self._session.phase)
+            if gate and self._session.phase == IDLE:
+                self._check_arm()
             self._publish()
 
     def _on_command(
@@ -146,6 +149,7 @@ class CalibrationNode(Node):
     ) -> CalibrationCommand.Response:
         with self._mutex:
             try:
+                self._homing.forget()
                 self._session.command(req.command, req.argument)
                 res.success = True
             except SessionError as e:
@@ -161,18 +165,24 @@ class CalibrationNode(Node):
         return res
 
     def _identity(self) -> Identity:
-        self._last_identity = resolve_identity(
+        return resolve_identity(
             profile=self._profile,
             backend=self._backend,
             store=self._store,
+            homing=self._homing,
         )
+
+    def _check_arm(self) -> Identity:
+        if self._gate is None:
+            return self._identity()
+        self._last_identity = self._gate.update(self._session.phase)
         return self._last_identity
 
     def _on_identity(
         self, _req: GetHardwareIdentity.Request, res: GetHardwareIdentity.Response
     ) -> GetHardwareIdentity.Response:
         with self._mutex:
-            identity = self._identity()
+            identity = self._check_arm()
         res.state = identity.state
         res.adapter_serial = identity.adapter_serial
         res.matched_config = identity.matched_config
