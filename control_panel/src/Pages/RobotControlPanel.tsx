@@ -1,5 +1,5 @@
 /*
- * Copyright 2025-2026 Lucy Robotics Team
+ * Copyright 2025-2027 Lucy Robotics Team
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -659,6 +659,7 @@ export const RobotControlPanel: React.FC = () => {
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
     const lockedReason = wait.reason || drivingReason;
+    const canMoveJoints = isSending && !lockedReason;
     const areValuesPending = isWaiting && joints.every((joint) => joint.actualValue === undefined);
     const sliders = (
         <div className={areValuesPending ? 'joint-values joint-values-pending' : 'joint-values'}>
@@ -669,7 +670,7 @@ export const RobotControlPanel: React.FC = () => {
                 onResetCategory={handleResetCategory}
                 onResetJoint={handleResetJoint}
                 showDegrees={showDegrees}
-                disabled={!isSending || !!lockedReason}
+                disabled={!canMoveJoints}
                 disabledReason={lockedReason || CONTROL_OFF_HINT}
             />
         </div>
@@ -788,7 +789,7 @@ export const RobotControlPanel: React.FC = () => {
             {!isMobile && launchToolbar}
             <div className="robot-view" style={{ flex: 1, minHeight: 0 }}>
                 <Robot3DViewer
-                    isControlOn={isSending && !isWaiting && !isHeld}
+                    isControlOn={canMoveJoints && !isHeld}
                     joints={joints}
                     onJointValueChange={handleGizmoJointCommit}
                     isHandsOn={moduleWindows.some(({ handsOn }) => handsOn)}

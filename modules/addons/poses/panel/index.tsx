@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Lucy Robotics Team
+ * Copyright 2026-2027 Lucy Robotics Team
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
@@ -110,7 +110,8 @@ function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
             icon: <PoseOutlined />,
             label: 'Manage poses & animations',
             caption: 'POSES',
-            onClick: () => setIsVisible(true),
+            onClick: () => setIsVisible(shown => !shown),
+            active: isVisible,
         },
         window: (
             <ManagePosesModal
