@@ -7,16 +7,8 @@ pub use serialport::ClearBuffer;
 
 use serial::SerialChannel;
 
-#[cfg_attr(not(android_bridge), allow(dead_code))]
-#[cfg(any(android_bridge, all(test, unix)))]
-mod android;
-#[cfg(not(android_bridge))]
-mod native;
-
-#[cfg(android_bridge)]
-use android as platform;
-#[cfg(not(android_bridge))]
-use native as platform;
+mod platform;
+mod pty;
 
 const RECONNECT_PERIOD: Duration = Duration::from_millis(500);
 const IO_TIMEOUT: Duration = Duration::from_millis(50);

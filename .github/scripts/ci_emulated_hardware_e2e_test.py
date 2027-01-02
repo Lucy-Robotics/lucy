@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import faulthandler
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+
+from ci_lucyd import join_robot_graph, lucyctl, lucyd_running, print_unit_logs, stop_lucy, wait_for
+from ci_lucyd_smoke import check_nothing_left, connect, kill, processes, start_lucyd
+from ci_stack import (
+    CLEANUP_TIMEOUT_S,
+    PANEL_PORT,
+    ROOT,
+    CheckFailed,
+    Ros,
+    diff,
+    exit_skipping_ros_teardown,
+    log,
+    port_open,
+)
+from lucyd_client import LucydError
+
+ROBOT = "so_arm101_urdf"
+HARDWARE = f"lucy.hardware@{ROBOT}"
+EMULATOR = f"lucy.emulator@{ROBOT}"
+EMULATED_USB = ROOT / ".lucy" / "emulated_usb"
+STILL_RAD = 0.03
+START_TIMEOUT_S = 180.0
+PAGE_TIMEOUT_S = 60.0
+CLICK_TIMEOUT_MS = 5000
+
+
+class PluggedArm:
+
+    def __init__(self) -> None:
+        command = f"ros2 run lucy_emulated_hardware simulated-arm modules/robots/{ROBOT}"
+        self.process = subprocess.Popen(
+            command.split(), cwd=ROOT, start_new_session=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        self.is_holding = False
+        self.is_plugged_in = threading.Event()
+        threading.Thread(target=self._listen, daemon=True).start()
+        if not self.is_plugged_in.wait(START_TIMEOUT_S):
+            raise CheckFailed("the simulated arm never plugged in")
+
+    def _listen(self) -> None:
+        for line in self.process.stdout:
+            log(f"arm: {line.strip()}")
+            if "plugged in" in line:
+                self.is_plugged_in.set()
+            if "servos that hold" in line:
+                self.is_holding = "limp" not in line
+
+    def unplug(self) -> None:
+        os.killpg(self.process.pid, signal.SIGHUP)
+        self.process.wait(CLEANUP_TIMEOUT_S)
+
+
+def open_panel(browser):
+    page = browser.new_context(viewport={"width": 1600, "height": 1000}).new_page()
+    page.set_default_timeout(PAGE_TIMEOUT_S * 1000)
+    page.add_init_script("localStorage.setItem('gettingStartedCompleted', 'true')")
+    page.goto(f"http://127.0.0.1:{PANEL_PORT}/")
+    return page
+
+
+def apply_calibration_of_the_arm(page) -> None:
+    from playwright.sync_api import TimeoutError as PopupClosed
+
+    page.get_by_text(re.compile("^configuration$", re.I)).first.wait_for()
+    badge = page.get_by_test_id("follower-calibration-badge")
+    presses = 0
+
+    def is_confirmed() -> bool:
+        nonlocal presses
+        presses += 1
+        try:
+            badge.get_by_role("button", name="Apply").click(timeout=CLICK_TIMEOUT_MS)
+            page.locator(".ant-popconfirm").get_by_role("button", name="Apply").click(timeout=CLICK_TIMEOUT_MS)
+        except PopupClosed:
+            return False
+        return True
+
+    wait_for("the calibration of the arm confirmed", is_confirmed, START_TIMEOUT_S)
+    log(f"calibration confirmed, presses of Apply: {presses}")
+    badge.wait_for(state="detached")
+
+
+def take_control(page, arm: PluggedArm, ros: Ros) -> None:
+    before = ros.wait_settled()
+    page.locator("button[aria-label='Control Robot']:enabled").click()
+    in_control = page.locator("button[aria-label='Control Robot'][aria-pressed='true']")
+    confirm = page.get_by_role("button", name="Take Control Anyway")
+    in_control.or_(confirm).first.wait_for()
+    if confirm.is_visible():
+        confirm.click()
+    in_control.wait_for()
+    wait_for("the arm holding", lambda: arm.is_holding)
+    moved = diff(before, ros.wait_settled())
+    if moved > STILL_RAD:
+        raise CheckFailed(f"taking control moved the arm by {moved:.3f} rad")
+    log(f"control taken, the arm moved by {moved:.4f} rad")
+
+
+def switch_to_the_emulator(client, arm: PluggedArm) -> None:
+    client.stop(HARDWARE)
+
+    def emulator_is_accepted() -> bool:
+        try:
+            client.start(EMULATOR, [ROBOT])
+        except LucydError:
+            return False
+        return True
+
+    wait_for("lucyd accepting the emulator", emulator_is_accepted, START_TIMEOUT_S)
+    if arm.is_holding:
+        raise CheckFailed("the emulator started while the arm was holding")
+    log("the arm was limp when the emulator started")
+
+
+def stop_lucyd(lucyd: subprocess.Popen, arm: PluggedArm) -> None:
+    os.killpg(lucyd.pid, signal.SIGTERM)
+    wait_for("the arm limp once lucyd is told to stop", lambda: not arm.is_holding)
+    log("the arm went limp with lucyd")
+
+
+def exercise(lucyd: subprocess.Popen, arm: PluggedArm) -> None:
+    from playwright.sync_api import sync_playwright
+
+    client = connect(lucyd)
+    lucyctl("start", "control_panel.session", "--wait")
+    lucyctl("start", HARDWARE, "--wait")
+    wait_for("the control panel", lambda: port_open(PANEL_PORT), START_TIMEOUT_S)
+    ros = join_robot_graph(ROBOT)
+    ros.backup_heartbeat = sys.platform != "linux"
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        first = open_panel(browser)
+        apply_calibration_of_the_arm(first)
+        ros.wait_for("the arm", bool, START_TIMEOUT_S)
+        take_control(first, arm, ros)
+        second = open_panel(browser)
+        take_control(second, arm, ros)
+        switch_to_the_emulator(client, arm)
+        lucyctl("stop", EMULATOR, "--wait")
+        lucyctl("start", HARDWARE, "--wait")
+        take_control(second, arm, ros)
+        stop_lucyd(lucyd, arm)
+
+
+def main() -> int:
+    if lucyd_running():
+        log("FAIL: Lucy already runs in this clone, stop it first")
+        return 1
+    os.environ["LUCY_EMULATED_USB"] = str(EMULATED_USB)
+    calibrations = tempfile.TemporaryDirectory()
+    os.environ["LUCY_DATA_DIR"] = calibrations.name
+    arm = lucyd = None
+    try:
+        arm = PluggedArm()
+        before = processes()
+        lucyd = start_lucyd()
+        exercise(lucyd, arm)
+        check_nothing_left(before)
+    except Exception as exc:
+        log(f"FAIL: {exc}")
+        print_unit_logs()
+        return 1
+    finally:
+        faulthandler.dump_traceback_later(CLEANUP_TIMEOUT_S, exit=True)
+        stop_lucy()
+        if lucyd:
+            kill(lucyd)
+        if arm:
+            arm.unplug()
+        calibrations.cleanup()
+    log("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    exit_skipping_ros_teardown(main())

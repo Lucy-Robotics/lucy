@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from importlib import import_module
 import logging
 import os
 from pathlib import Path
@@ -13,16 +14,19 @@ import signal
 import sys
 import threading
 
-from lucy_mujoco.bridge import run
 from lucy_mujoco.simulation import Simulation
 
 
 def main() -> None:
     urdf, headless_file = sys.argv[1:]
-    headless = Path(headless_file).exists() or not _has_screen()
+    open_simulation("lucy_mujoco.bridge", urdf, Path(headless_file).exists())
+
+
+def open_simulation(driver: str, urdf: str, headless: bool) -> None:
+    headless = headless or not _has_screen()
     if sys.platform == "darwin" and not headless:
-        _simulate_under_mjpython(urdf)
-    simulate(urdf, headless)
+        _simulate_under_mjpython(driver, urdf)
+    simulate(driver, urdf, headless)
 
 
 def _has_screen() -> bool:
@@ -40,21 +44,22 @@ def _has_screen() -> bool:
     return bool(window)
 
 
-def _simulate_under_mjpython(urdf: str) -> None:
+def _simulate_under_mjpython(driver: str, urdf: str) -> None:
     mjpython = str(Path(sys.executable).with_name("mjpython"))
     program = (
         "import sys; from lucy_mujoco.main import simulate; "
-        "simulate(sys.argv[1], headless=False)"
+        "simulate(*sys.argv[1:], headless=False)"
     )
-    os.execv(mjpython, [mjpython, "-c", program, urdf])
+    os.execv(mjpython, [mjpython, "-c", program, driver, urdf])
 
 
-def simulate(urdf: str, headless: bool) -> None:
+def simulate(driver: str, urdf: str, headless: bool) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     stop = threading.Event()
-    for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
+    for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop.set())
+    run = import_module(driver).run
     simulation = Simulation(Path(urdf).read_text(encoding="utf-8"))
     if headless:
         run(simulation, stop, on_tick=lambda: None)

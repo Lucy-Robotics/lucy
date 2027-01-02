@@ -1,0 +1,7 @@
+name = "Emulated Hardware (MuJoCo)"
+summary = "Real hardware backend on emulated servos, without a robot."
+
+requires = ["core", "hardware", "mujoco"]
+
+[e2e]
+platforms = ["linux", "macos"]

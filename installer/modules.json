@@ -233,6 +233,33 @@
       "path": "control_panel"
     },
     {
+      "id": "emulated_hardware",
+      "name": "Emulated Hardware (MuJoCo)",
+      "description": "Real hardware backend on emulated servos, without a robot.",
+      "module_type": "backend",
+      "requires": [
+        "core",
+        "hardware",
+        "mujoco"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_emulated_hardware"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": {
+        "script": "modules/backends/emulated_hardware/ci/e2e.sh",
+        "platforms": [
+          "linux",
+          "macos"
+        ]
+      },
+      "api": {},
+      "path": "modules/backends/emulated_hardware"
+    },
+    {
       "id": "emulator",
       "name": "emulator",
       "description": "Robot joints that follow the commands, without hardware.",
@@ -1031,6 +1058,7 @@
       "core",
       "lucy",
       "control_panel",
+      "emulated_hardware",
       "emulator",
       "gazebo",
       "hardware",
