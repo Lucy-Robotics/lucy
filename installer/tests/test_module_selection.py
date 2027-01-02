@@ -154,6 +154,10 @@ def test_the_tracked_catalog_resolves():
                     "full": "full"}
 
 
+def test_only_the_full_profile_has_the_sensors_page():
+    assert [name for name, modules in ms.catalog()["profiles"].items() if "sensors" in modules] == ["full"]
+
+
 def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys, monkeypatch):
     assert install.parse_args(["--modules", "teleop_hand, gazebo"]).modules == ["teleop_hand", "gazebo"]
     monkeypatch.setattr(install.module_selection, "load", lambda _root: ["core"])

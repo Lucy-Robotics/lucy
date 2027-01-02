@@ -10,6 +10,8 @@ import { ControlOutlined, EditOutlined } from '@ant-design/icons';
 import { ROUTES } from '../Constants/routes.ts';
 import { MODULE_PAGES } from '../features/panelModules.ts';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext.tsx';
+import { useIsSwitchHeld } from '../contexts/SwitchHoldContext.tsx';
+import { useHeld } from '../hooks/useSwitchHold.ts';
 
 const { useBreakpoint } = Grid;
 
@@ -58,14 +60,18 @@ const NavItem: React.FC<NavItemProps> = ({ to, label, icon, compact }) => {
 
 export const Navigation: React.FC = () => {
     const screens = useBreakpoint();
-    const { mocked } = useActiveHardwareRos();
+    const { mocked: isLiveMocked } = useActiveHardwareRos();
+    const mocked = useHeld(isLiveMocked, useIsSwitchHeld());
 
     const compact = !screens.xl;
+    const pages = navigationItems.filter(({ to }) => !mocked || to !== ROUTES.robotConfiguration);
+
+    if (pages.length < 2) return null;
 
     return (
         <nav style={{ display: 'flex', justifyContent: screens.md ? 'center' : 'flex-start', gridColumn: 2 }}>
             <Space size={8}>
-                {navigationItems.filter(({ to }) => !mocked || to !== ROUTES.robotConfiguration).map(item => (
+                {pages.map(item => (
                     <NavItem key={item.to} {...item} compact={compact} />
                 ))}
             </Space>
