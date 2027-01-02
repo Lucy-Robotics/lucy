@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from pathlib import Path
+import re
 
 from lucy_mujoco import scene
 from lucy_mujoco.simulation import Simulation
@@ -15,9 +16,8 @@ from one_joint_robot import URDF
 import pytest
 import yaml
 
-FEETECH = (
-    Path(__file__).resolve().parents[2] / "hardware/drivers/feetech/actuators.yaml"
-)
+DRIVER = Path(__file__).resolve().parents[2] / "hardware/drivers/feetech"
+FEETECH = DRIVER / "actuators.yaml"
 GRAVITY = 9.81
 ARM_M = 0.2
 
@@ -207,6 +207,76 @@ def test_a_released_12_v_servo_moves_only_when_the_load_overcomes_its_gears(
     assert moved_deg > 1 if falls else moved_deg < 0.1
 
 
+def sts3215(variant: str) -> dict:
+    servos = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))
+    return servos["sts3215"]["variants"][variant]
+
+
+@pytest.mark.parametrize(
+    ("variant", "volts", "kt", "ohms", "error_gain_ratio"),
+    [("12v_345", 12, 2.2617, 4.1581, 1.0737), ("7v4_345", 7.4, 1.2753, 2.7534, 1.1617)],
+)
+def test_the_figures_of_a_servo_follow_the_registers_that_lucy_writes(
+    variant, volts, kt, ohms, error_gain_ratio
+):
+    gains = (DRIVER / "src/feetech/gains.rs").read_text(encoding="utf-8")
+    p_gain = int(re.search(r"SO101: Self = Self \{ p: (\d+)", gains)[1])
+    acceleration = int(re.search(r"pub const MAXIMUM_ACCELERATION: u8 = (\d+)", gains)[1])
+    load_per_rad = 0.166 * error_gain_ratio * p_gain
+    figures = {
+        "load_per_rad": load_per_rad,
+        "stiffness": load_per_rad * volts * kt / ohms,
+        "velocity_gain": kt**2 / ohms,
+        "goal_acceleration": acceleration * 100 * 2 * np.pi / 4096,
+    }
+    dynamics = sts3215(variant)["dynamics"]
+    for name, value in figures.items():
+        assert dynamics[name] == pytest.approx(value, rel=0.001), name
+
+
+@pytest.mark.parametrize("gain", [1, 0.5])
+@pytest.mark.parametrize(
+    ("error_deg", "load"), [(2, 0.1), (5, 0.25), (10, 0.5), (30, 1)]
+)
+def test_the_load_grows_with_how_far_the_goal_is_behind_an_obstacle(
+    declare_actuator_model, error_deg, load, gain
+):
+    urdf = declare_actuator_model(**sts3215("12v_345"))
+    simulation = Simulation(
+        urdf.replace('<param name="scale">1<', f'<param name="scale">{gain}<')
+    )
+    (group,) = simulation.groups
+    simulation.model.jnt_range[0] = np.radians([-1, 0]) + simulation.data.qpos[0]
+    goal = group.default + DIRECTION * np.radians(error_deg)
+    simulation.command(group, goal, np.array([True]))
+    simulation.advance_to(3.0)
+    assert np.abs(simulation.servo_loads(group)) == pytest.approx(load, abs=0.02)
+
+
+@pytest.mark.parametrize("gain", [1, 0.5])
+def test_a_servo_ramps_its_goal_and_brakes_to_stop_on_it(declare_actuator_model, gain):
+    figures = sts3215("12v_345")
+    urdf = declare_actuator_model(**figures)
+    simulation = Simulation(
+        urdf.replace('<param name="scale">1<', f'<param name="scale">{gain}<')
+    )
+    (group,) = simulation.groups
+    simulation.command(group, group.default + 1.0, np.array([True]))
+    (start,) = simulation.data.qpos
+    times, ramp, angles = [0.0], [start], []
+    for tick in range(1, 200):
+        simulation.advance_to(tick * 0.005)
+        times.append(simulation.time_s)
+        ramp.append(simulation.data.ctrl[0])
+        angles.append(simulation.data.qpos[0])
+    speeds = np.abs(np.diff(ramp) / np.diff(times)) / gain
+    assert speeds[0] < 0.5
+    assert speeds.max() == pytest.approx(figures["dynamics"]["goal_speed"], rel=0.01)
+    assert np.abs(ramp[-1] - start) == pytest.approx(gain)
+    assert np.abs(np.array(ramp) - start).max() < 1.001 * gain
+    assert np.abs(angles[-1] - start) == pytest.approx(gain, abs=0.05)
+
+
 def test_a_released_servo_that_starts_to_move_drops_fast(declare_actuator_model):
     servo = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))["sts3215"]
     simulation = Simulation(declare_actuator_model(**servo["variants"]["12v_345"]))
@@ -224,7 +294,6 @@ def test_a_geared_joint_gets_the_torque_and_the_dynamics_of_its_servo_at_the_joi
         stall_torque_nm=3.0,
         dynamics={
             **DYNAMICS,
-            "released_damping": 0.05,
             "moving_friction": 0.06,
             "moving_rad_s": 0.2,
         },
@@ -243,7 +312,6 @@ def test_a_geared_joint_gets_the_torque_and_the_dynamics_of_its_servo_at_the_joi
     share = simulation.servo_torques(group) / 3.0
     assert simulation.servo_loads(group) == pytest.approx(share)
     simulation.command(group, group.default, np.array([False]))
-    assert model.dof_damping == pytest.approx([0.05 * 4])
     simulation.data.qvel[0] = 0.11
     simulation.advance_to(simulation.time_s + model.opt.timestep)
     assert model.dof_frictionloss == pytest.approx([0.06 * 2])

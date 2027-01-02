@@ -16,27 +16,29 @@ sts3215:
       stall_torque_nm: 2.94
       stall_current_a: 2.7
       no_load_current_a: 0.18
-      # From the SO-101 model of TheRobotStudio (Apache-2.0):
+      # Armature from the SO-101 model of TheRobotStudio (Apache-2.0):
       # https://github.com/TheRobotStudio/SO-ARM100/blob/main/Simulation/SO101/so101_new_calib.xml
-      # Friction, and damping without power, measured by Rhoban (Apache-2.0):
+      # The rest measured by Rhoban (Apache-2.0), put together as its bam/feetech/actuator.py does:
       # https://github.com/Rhoban/bam/blob/main/bam/params/feetech_sts3215_12V/m6.json
+      # load_per_rad: 0.166 * error_gain_ratio * P, where P is the 16 of PositionGains::SO101 (gains.rs)
+      # stiffness: load_per_rad * 12 V * kt / R
+      # velocity_gain: kt^2 / R
+      # damping: friction_viscous
+      # goal_speed: max_velocity
+      # goal_acceleration: MAXIMUM_ACCELERATION (gains.rs) * 100 steps/s^2, 4096 steps per turn
       # friction, to start: friction_base / (1 - load_friction_external - load_friction_external_stribeck)
       # moving_friction, above moving_rad_s (dtheta_stribeck): friction_base / (1 - load_friction_external)
-      # released_damping: friction_viscous
-      # measured_stiffness, used for a gripper: 0.166 * error_gain_ratio * P * 12 V * kt / R,
-      # where P is the 16 of PositionGains::SO101 (gains.rs)
-      # measured_velocity_gain: kt^2 / R
       dynamics:
-        damping: 0.60
-        released_damping: 0.038
+        damping: 0.038
         friction: 0.25
         moving_friction: 0.176
         moving_rad_s: 0.116
         armature: 0.028
-        stiffness: 998.22
-        velocity_gain: 2.731
-        measured_stiffness: 18.61
-        measured_velocity_gain: 1.230
+        load_per_rad: 2.852
+        stiffness: 18.61
+        velocity_gain: 1.230
+        goal_speed: 4.92
+        goal_acceleration: 38.96
     7v4_345:
       min_volts: 4.5
       gear_ratio: 345
@@ -46,13 +48,13 @@ sts3215:
       # As the 12 V servo, with the measurements at 7.4 V:
       # https://github.com/Rhoban/bam/blob/main/bam/params/feetech_sts3215_7_4V/m6.json
       dynamics:
-        damping: 0.60
-        released_damping: 0.028
+        damping: 0.028
         friction: 0.087
         moving_friction: 0.070
         moving_rad_s: 0.371
         armature: 0.028
-        stiffness: 998.22
-        velocity_gain: 2.731
-        measured_stiffness: 10.58
-        measured_velocity_gain: 0.591
+        load_per_rad: 3.085
+        stiffness: 10.58
+        velocity_gain: 0.591
+        goal_speed: 5.10
+        goal_acceleration: 38.96

@@ -7,6 +7,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 from lucy_mujoco.scene import build_model
+from lucy_mujoco.scene import firmware_figures
 from lucy_mujoco.scene import released_dynamics
 from lucy_mujoco.scene import stall_and_no_load_amps
 from lucy_mujoco.servo_group import servo_groups
@@ -35,18 +36,18 @@ class Simulation:
             ]
         ).reshape(-1, 2)
         self._dofs = self.model.jnt_dofadr[self.model.actuator_trnid[:, 0]]
-        self._damping = self.model.dof_damping[self._dofs].copy()
         self._friction = self.model.dof_frictionloss[self._dofs].copy()
-        released_damping, self._moving_friction, self._moving_speed = np.array(
-            [
-                released_dynamics(actuator_model, gain)
-                for group in self.groups
-                for actuator_model, gain in zip(group.actuator_models, group.gain)
-            ]
-        ).reshape(-1, 3).T
-        self._released_damping = np.where(
-            np.isnan(released_damping), self._damping, released_damping
+        servos = [
+            servo for group in self.groups for servo in zip(group.actuator_models, group.gain)
+        ]
+        self._moving_friction, self._moving_speed = (
+            np.array([released_dynamics(*servo) for servo in servos]).reshape(-1, 2).T
         )
+        self._goal_speed, self._goal_acceleration, self._load_per_rad = (
+            np.array([firmware_figures(*servo) for servo in servos]).reshape(-1, 3).T
+        )
+        self._goals = np.zeros(self.model.nu)
+        self._ramp_speeds = np.zeros(self.model.nu)
         self._torques = np.zeros(self.model.nu)
         self._released = np.ones(self.model.nu, dtype=bool)
         self._servos = {}
@@ -72,14 +73,15 @@ class Simulation:
         self, group: ServoGroup, servo_angles: np.ndarray, torque_on: np.ndarray
     ) -> None:
         servos = self._servos[group.node]
-        self.data.ctrl[servos] = group.joint_angles(servo_angles)
+        waking = self._released[servos] & torque_on
+        angles = self.data.qpos[self._angle_index[servos]]
+        self.data.ctrl[servos] = np.where(waking, angles, self.data.ctrl[servos])
+        self._ramp_speeds[servos] *= ~waking
+        self._goals[servos] = group.joint_angles(servo_angles)
         self.model.actuator_gainprm[servos] = self._gains[servos] * torque_on[:, None]
         self.model.actuator_biasprm[servos] = self._biases[servos] * torque_on[:, None]
         self._torques[servos] *= torque_on
         self._released[servos] = ~torque_on
-        self.model.dof_damping[self._dofs] = np.where(
-            self._released, self._released_damping, self._damping
-        )
 
     def release(self, group: ServoGroup) -> None:
         self.command(group, group.default, np.zeros(len(group.joints), dtype=bool))
@@ -88,6 +90,7 @@ class Simulation:
         share = self.model.opt.timestep / TORQUE_AVERAGE_S
         while self.data.time < time_s:
             self._ease_released_gears()
+            self._ramp_goals()
             mujoco.mj_step(self.model, self.data)
             self._torques += (self.data.actuator_force - self._torques) * share
 
@@ -98,6 +101,19 @@ class Simulation:
             self._released & is_moving, self._moving_friction, self._friction
         )
 
+    def _ramp_goals(self) -> None:
+        """Move each servo's own goal to the one it received, braking in time to stop on it."""
+        step_s = self.model.opt.timestep
+        speed_step = self._goal_acceleration * step_s
+        error = self._goals - self.data.ctrl
+        steps = np.abs(error) / (speed_step * step_s)
+        braking_steps = np.floor(np.sqrt(0.25 + 2 * steps) - 0.5)
+        speed = (steps / (braking_steps + 1) + braking_steps / 2) * speed_step
+        wanted = np.copysign(np.minimum(speed, self._goal_speed), error)
+        change = wanted - self._ramp_speeds
+        self._ramp_speeds += np.minimum(np.maximum(change, -speed_step), speed_step)
+        self.data.ctrl += self._ramp_speeds * step_s
+
     def servo_angles(self, group: ServoGroup) -> np.ndarray:
         index = self._angle_index[self._servos[group.node]]
         return group.servo_angles(self.data.qpos[index])
@@ -106,13 +122,25 @@ class Simulation:
         return group.servo_torques(self._torques[self._servos[group.node]])
 
     def servo_loads(self, group: ServoGroup) -> np.ndarray:
-        """Return the share of the stall torque, -1 to 1: what colours the panel's heat map."""
+        """
+        Return the share of the full drive, -1 to 1: what colours the panel's heat map.
+
+        A servo of known firmware drives its motor by its error, whatever torque comes out.
+        """
         servos = self._servos[group.node]
-        stall_torques = self.model.actuator_forcerange[servos, 1]
-        return self._torques[servos] / stall_torques * np.sign(group.gain)
+        errors = self.data.ctrl[servos] - self.data.qpos[self._angle_index[servos]]
+        drives = np.clip(errors * self._load_per_rad[servos], -1, 1)
+        loads = np.where(
+            np.isnan(drives), self._torque_shares(group), drives * ~self._released[servos]
+        )
+        return loads * np.sign(group.gain)
 
     def servo_currents(self, group: ServoGroup) -> np.ndarray:
         """Reverse read_effort() of the feetech driver, which finds the torque from the current."""
-        loads = self.servo_loads(group)
+        shares = self._torque_shares(group) * np.sign(group.gain)
         stall_amps, no_load_amps = self._amps[self._servos[group.node]].T
-        return np.sign(loads) * (np.abs(loads) * stall_amps + no_load_amps)
+        return np.sign(shares) * (np.abs(shares) * stall_amps + no_load_amps)
+
+    def _torque_shares(self, group: ServoGroup) -> np.ndarray:
+        servos = self._servos[group.node]
+        return self._torques[servos] / self.model.actuator_forcerange[servos, 1]

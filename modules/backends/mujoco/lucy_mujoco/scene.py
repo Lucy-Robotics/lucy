@@ -33,16 +33,17 @@ COLLISION_GROUP = 3
 # figure of the servo to give the one of the joint.
 DYNAMICS_GAIN_POWERS = {
     "damping": 2,
-    "released_damping": 2,
     "friction": 1,
     "moving_friction": 1,
     "moving_rad_s": -1,
     "armature": 2,
     "stiffness": 2,
     "velocity_gain": 2,
-    "measured_stiffness": 2,
-    "measured_velocity_gain": 2,
+    "load_per_rad": 1,
+    "goal_speed": -1,
+    "goal_acceleration": -1,
 }
+NO_LIMIT = 1e9
 
 
 def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
@@ -70,12 +71,11 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     _ignore_contacts_at_default_pose(spec, groups)
     _add_floor_and_light(spec)
     add_objects(spec, urdf_xml)
-    gripper_joints = _gripper_joints(spec, urdf_xml)
     for group in groups:
         for name, actuator_model, gain in zip(
             group.joints, group.actuator_models, group.gain
         ):
-            _add_servo(spec, name, actuator_model, gain, name in gripper_joints)
+            _add_servo(spec, name, actuator_model, gain)
     return spec.compile()
 
 
@@ -152,16 +152,6 @@ def _add_floor_and_light(spec: mujoco.MjSpec) -> None:
     spec.worldbody.add_light(pos=[0, 0, 3], dir=[0, 0, -1])
 
 
-def _gripper_joints(spec: mujoco.MjSpec, urdf_xml: str) -> set[str]:
-    """Return the joints that move beside each ``lucy_tcp``, which sits on the still part."""
-    return {
-        joint.name
-        for tcp in ET.fromstring(urdf_xml).iterfind("lucy_tcp")
-        for part in spec.body(tcp.attrib["link"]).parent.bodies
-        for joint in part.joints
-    }
-
-
 def stall_and_no_load_amps(actuator_model: str | None) -> tuple[float, float]:
     """Return NaN when no installed driver gives the figures of the servo."""
     figures = actuator_spec(actuator_model) if actuator_model else {}
@@ -179,28 +169,29 @@ def _joint_dynamics(actuator_model: str | None, gain: float) -> dict[str, float]
     }
 
 
-def released_dynamics(
-    actuator_model: str | None, gain: float
-) -> tuple[float, float, float]:
-    """
-    Return the damping without power, the friction once moving and the speed it starts at.
-
-    The damping is NaN when the servo has no figure of its own without power.
-    """
+def released_dynamics(actuator_model: str | None, gain: float) -> tuple[float, float]:
+    """Return the friction once moving without power, and the speed it starts at."""
     dynamics = _joint_dynamics(actuator_model, gain)
     return (
-        dynamics.get("released_damping", math.nan),
         dynamics.get("moving_friction", 0.0),
         dynamics.get("moving_rad_s", math.inf),
     )
 
 
+def firmware_figures(
+    actuator_model: str | None, gain: float
+) -> tuple[float, float, float]:
+    """Return the speed and acceleration of the goal inside the servo, and its load by error."""
+    dynamics = _joint_dynamics(actuator_model, gain)
+    return (
+        dynamics.get("goal_speed", NO_LIMIT),
+        dynamics.get("goal_acceleration", NO_LIMIT),
+        dynamics.get("load_per_rad", math.nan),
+    )
+
+
 def _add_servo(
-    spec: mujoco.MjSpec,
-    name: str,
-    actuator_model: str | None,
-    gain: float,
-    is_gripper: bool,
+    spec: mujoco.MjSpec, name: str, actuator_model: str | None, gain: float
 ) -> None:
     joint = spec.joint(name)
     figures = actuator_spec(actuator_model) if actuator_model else {}
@@ -231,11 +222,7 @@ def _add_servo(
         joint.frictionloss = dynamics["friction"]
         joint.solimp_friction[:2] = FRICTION_IMPEDANCE
         joint.armature = dynamics["armature"]
-        is_measured = is_gripper and "measured_stiffness" in dynamics
-        source = "measured_" if is_measured else ""
-        servo.set_to_position(
-            kp=dynamics[f"{source}stiffness"], kv=dynamics[f"{source}velocity_gain"]
-        )
+        servo.set_to_position(kp=dynamics["stiffness"], kv=dynamics["velocity_gain"])
     else:
         joint.armature = ARMATURE_KG_M2
         servo.set_to_position(kp=max_torque / FULL_TORQUE_ERROR_RAD, dampratio=1)
