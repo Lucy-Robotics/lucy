@@ -10,7 +10,6 @@ import type { PointerHandlers } from './useTouches.ts';
 const ACCENT = 'var(--color-highlight-fill, var(--color-highlight))';
 const ON_ACCENT = 'var(--color-text-on-highlight)';
 const CENTERED: CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' };
-const FROM_THE_TOP: CSSProperties = { ...CENTERED, justifyContent: 'flex-start', paddingTop: 10 };
 const LINE_PX = 3;
 const OFF_FILL = { '--fill': 'var(--color-surface-1)' } as CSSProperties;
 const ON_FILL = { '--fill': ACCENT } as CSSProperties;
@@ -23,6 +22,13 @@ interface PadControlProps {
 
 const Action = ({ text }: { text: string }) =>
     text && <span style={{ fontSize: 'clamp(9px, 7cqmin, 11px)', lineHeight: 1.05, textAlign: 'center', padding: '0 2px' }}>{text}</span>;
+
+const Name = ({ label, action }: { label: string; action: string }) => (
+    <>
+        <span style={{ fontSize: action ? 'clamp(12px, 9cqmin, 16px)' : label.length > 2 ? 16 : 24, lineHeight: 1.1 }}>{label}</span>
+        <Action text={action} />
+    </>
+);
 
 interface PadButtonProps extends PadControlProps {
     label: string;
@@ -41,8 +47,7 @@ export function PadButton({ hint, action, handlers, label, on, style }: PadButto
             className="chamfer-box"
             style={{ ...CENTERED, ...(on ? ON_FILL : OFF_FILL), minWidth: 0, color: on ? ON_ACCENT : token.colorText, ...style }}
         >
-            <span style={{ fontSize: 'clamp(12px, 9cqmin, 16px)', lineHeight: 1.1 }}>{label}</span>
-            <Action text={action} />
+            <Name label={label} action={action} />
         </div>
     );
 }
@@ -56,7 +61,7 @@ interface PadTriggerProps extends PadControlProps {
 
 export function PadTrigger({ hint, action, handlers, label, pulled, finger, style }: PadTriggerProps) {
     const { token } = theme.useToken();
-    const names = <><span>{label}</span><Action text={action} /></>;
+    const names = <Name label={label} action={action} />;
     const filled = `inset(${(1 - pulled) * 100}% 0 0)`;
     return (
         <div
@@ -65,10 +70,10 @@ export function PadTrigger({ hint, action, handlers, label, pulled, finger, styl
             aria-label={hint}
             data-pulled={pulled}
             className="chamfer-box"
-            style={{ ...FROM_THE_TOP, ...OFF_FILL, minWidth: 0, color: token.colorText, ...style }}
+            style={{ ...CENTERED, ...OFF_FILL, minWidth: 0, color: token.colorText, ...style }}
         >
             {names}
-            <div style={{ ...FROM_THE_TOP, position: 'absolute', inset: 0, background: ACCENT, color: ON_ACCENT, clipPath: filled }}>
+            <div style={{ ...CENTERED, position: 'absolute', inset: 0, background: ACCENT, color: ON_ACCENT, clipPath: filled }}>
                 {names}
             </div>
             {finger !== null && (

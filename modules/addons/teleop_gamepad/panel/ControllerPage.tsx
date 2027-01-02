@@ -3,18 +3,59 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button, Typography } from 'antd';
-import { CloseOutlined } from '@ant-design/icons';
+import { CloseOutlined, RotateRightOutlined } from '@ant-design/icons';
 import { ControlBarContext } from '@panel/contexts/ControlBarContext.ts';
-import { OnScreenControls, type OnScreenControlsProps } from './OnScreenControls.tsx';
+import { BAR_BUTTON, OnScreenControls, type OnScreenControlsProps } from './OnScreenControls.tsx';
+import { useMedia } from './useMedia.ts';
 import { usePageVisible } from './usePageVisible.ts';
+import type { Turn } from './useTouches.ts';
 
 const ABOVE_THE_WINDOWS = 1050;
+const PORTRAIT = '(orientation: portrait)';
+const TURNED: CSSProperties = { width: '100cqh', height: '100cqw', transformOrigin: 'top left' };
+const LAID: Record<Turn, CSSProperties> = {
+    0: { width: '100%', height: '100%' },
+    90: { ...TURNED, transform: 'translateX(100cqw) rotate(90deg)' },
+    [-90]: { ...TURNED, transform: 'translateY(100cqh) rotate(-90deg)' },
+};
 
-export async function fillTheScreen() {
-    if (document.fullscreenElement) return;
-    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+type Layout = 'landscape' | 'portrait';
+type Lockable = ScreenOrientation & { lock: (orientation: Layout) => Promise<void> };
+
+let filling: Promise<void> | null = null;
+
+async function requestFullscreen() {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+}
+
+export function fillTheScreen() {
+    filling ??= requestFullscreen().finally(() => { filling = null; });
+    return filling;
+}
+
+async function turnTheScreen(layout: Layout) {
+    await fillTheScreen();
+    await (screen.orientation as Lockable).lock(layout);
+    return window.matchMedia(PORTRAIT).matches === (layout === 'portrait');
+}
+
+function useLayout() {
+    const isUpright = useMedia(PORTRAIT);
+    const [drawnFor, setDrawnFor] = useState<boolean | null>(null);
+    const [turns, setTurns] = useState(0);
+    const isTurned = drawnFor === isUpright;
+    const layout: Layout = isUpright !== isTurned ? 'portrait' : 'landscape';
+    const other: Layout = layout === 'portrait' ? 'landscape' : 'portrait';
+
+    const turn = () => {
+        setTurns((count) => count + 1);
+        if (isTurned) return setDrawnFor(null);
+        turnTheScreen(other).catch(() => false).then((done) => { if (!done) setDrawnFor(isUpright); });
+    };
+    useEffect(() => { setDrawnFor((upright) => (upright === isUpright ? upright : null)); }, [isUpright]);
+    return { layout, other, turns, turn, turned: (isTurned ? (isUpright ? 90 : -90) : 0) as Turn };
 }
 
 function useAwake() {
@@ -33,6 +74,7 @@ interface ControllerPageProps extends Omit<OnScreenControlsProps, 'status'> {
 
 export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps) {
     const bar = useContext(ControlBarContext);
+    const { layout, other, turns, turn, turned } = useLayout();
     const isFilled = useRef(false);
     useAwake();
     useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen(); }, []);
@@ -42,8 +84,11 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
         isFilled.current = true;
         fillTheScreen().catch(() => {});
     };
-    const close = (
-        <Button aria-label="Back to the panel" icon={<CloseOutlined />} style={{ flex: '0 0 44px', height: 44 }} onClick={onClose} />
+    const buttons = (
+        <>
+            <Button aria-label={`Turn to ${other}`} title={`Turn to ${other}`} icon={<RotateRightOutlined />} style={BAR_BUTTON} onClick={turn} />
+            <Button aria-label="Back to the panel" icon={<CloseOutlined />} style={BAR_BUTTON} onClick={onClose} />
+        </>
     );
 
     return (
@@ -64,15 +109,19 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
                 overscrollBehavior: 'none',
             }}
         >
-            {status?.actions.length
-                ? <OnScreenControls {...pad} status={status} fillsScreen close={close} robotName={bar?.robotName} alerts={bar?.alerts} takeControl={bar?.button} />
-                : (
-                    <div style={{ height: '100%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 16 }}>
-                        <Typography.Text>{status ? `${bar?.robotName || 'This robot'} has no gamepad controls` : 'No robot answers'}</Typography.Text>
-                        {bar?.alerts}
-                        {close}
-                    </div>
-                )}
+            <div style={{ width: '100%', height: '100%', containerType: 'size' }}>
+                <div style={LAID[turned]}>
+                    {status?.actions.length
+                        ? <OnScreenControls key={turns} {...pad} status={status} layout={layout === 'portrait' ? 'tall' : 'wide'} turned={turned} buttons={buttons} alerts={bar?.alerts} controlButton={bar?.button} />
+                        : (
+                            <div style={{ height: '100%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 16 }}>
+                                <Typography.Text>{status ? 'This robot has no gamepad controls' : 'No robot answers'}</Typography.Text>
+                                {bar?.alerts}
+                                <div style={{ display: 'flex', gap: 8 }}>{buttons}</div>
+                            </div>
+                        )}
+                </div>
+            </div>
         </div>
     );
 }

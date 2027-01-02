@@ -5,4 +5,4 @@
 
 import { createContext, type ReactNode } from 'react';
 
-export const ControlBarContext = createContext<{ robotName: string; alerts: ReactNode; button: ReactNode } | null>(null);
+export const ControlBarContext = createContext<{ alerts: ReactNode; button: ReactNode } | null>(null);

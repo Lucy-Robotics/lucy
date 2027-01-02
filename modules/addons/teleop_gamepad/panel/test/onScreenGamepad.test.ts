@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
+import { ControlBarContext } from '@panel/contexts/ControlBarContext.ts';
 import gamepad from '../index.tsx';
 import { joyFromGamepad } from '../joyFromGamepad.ts';
 import { phoneAddress } from '../phoneAddress.ts';
@@ -12,7 +13,7 @@ import { joyFromTouches, lift, NO_TOUCH, press, slide } from '../touchJoy.ts';
 
 let hidden = false;
 Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, width: 100, height: 100 }) as DOMRect;
+Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 }) as DOMRect;
 
 const LB = 9;
 const STATUS_TOPIC = '/lucy/teleop_gamepad/status';
@@ -108,15 +109,23 @@ function Page({ sending }: { sending: boolean }) {
         publishPose: (pose) => { published.push(pose); move(pose); },
         moveJointFraction: () => {},
     });
-    return React.createElement(React.Fragment, null, React.createElement('button', { 'data-rail': true, onClick: railItem.onClick }), settings);
+    const button = React.createElement('button', { 'data-control': true, onClick: () => set(!isSending) }, isSending ? 'RELEASE CONTROL' : 'TAKE CONTROL');
+    return React.createElement(
+        ControlBarContext.Provider,
+        { value: { alerts: null, button } },
+        React.createElement('button', { 'data-rail': true, onClick: railItem.onClick }),
+        settings,
+    );
 }
 
 type Phone = false | 'landscape' | 'portrait';
+let held: Phone = false;
 
 async function openWindow(t: TestContext, sending: boolean, phone: Phone = false, status: object = STATUS, url = 'ws://10.9.8.7:4173/api/ros', path = '/') {
+    held = phone;
     const matchMedia = window.matchMedia;
     const list = { addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
-    window.matchMedia = ((query: string) => ({ ...list, matches: !!phone && ['(pointer: coarse)', `(orientation: ${phone})`].some((each) => query.includes(each)) })) as unknown as typeof matchMedia;
+    window.matchMedia = ((query: string) => ({ ...list, matches: !!held && ['(pointer: coarse)', `(orientation: ${held})`].some((each) => query.includes(each)) })) as unknown as typeof matchMedia;
     const ros = fakeRosConnection();
     Object.assign(ros.bridge, { url });
     await ros.setConnection('connected');
@@ -234,6 +243,7 @@ test('a finger held while control is taken does not drive', async (t) => {
     joys().forEach(atRest);
 });
 
+const controlButton = () => phonePage()!.querySelector<HTMLButtonElement>('[data-control]')!;
 const phonePage = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="On-screen gamepad"]');
 
 test('on a phone GAMEPAD opens the gamepad on the whole page, and its cross goes back to the window', async (t) => {
@@ -268,7 +278,7 @@ const areas = () => document.querySelector<HTMLElement>('[aria-label^="Left stic
 
 test('the gamepad follows how the phone is held', async (t) => {
     await openGamepad(t, true, 'landscape');
-    assert.match(areas(), /^"lt lb bar/);
+    assert.match(areas(), /^"lt top/);
 });
 
 test('a phone held upright gets the upright gamepad', async (t) => {
@@ -276,10 +286,85 @@ test('a phone held upright gets the upright gamepad', async (t) => {
     assert.match(areas(), /^"bar bar"/);
 });
 
+const turnButton = () => act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label^="Turn to"]')!.click());
+const drawing = () => phonePage()!.querySelector<HTMLElement>('[style*="100cq"]')?.style.transform ?? '';
+
+test('a button turns the gamepad and back, whatever the phone does', async (t) => {
+    await openGamepad(t, true, 'portrait');
+    await turnButton();
+    assert.match(areas(), /^"lt top/);
+    assert.match(drawing(), /rotate\(90deg\)/);
+    await turnButton();
+    assert.match(areas(), /^"bar bar"/);
+    assert.equal(drawing(), '');
+});
+
+test('where the browser turns the screen, the gamepad is not drawn turned', async (t) => {
+    await openGamepad(t, true, 'portrait');
+    const asked: string[] = [];
+    Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: async () => {} });
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { lock: async (to: string) => { asked.push(to); held = 'landscape'; } } });
+    Object.defineProperty(globalThis, 'screen', { configurable: true, value: window.screen });
+    t.after(() => {
+        Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
+        Reflect.deleteProperty(window.screen, 'orientation');
+        Reflect.deleteProperty(globalThis, 'screen');
+    });
+    await turnButton();
+    assert.deepEqual(asked, ['landscape']);
+    assert.equal(drawing(), '');
+});
+
+for (const [phone, up, right] of [
+    ['portrait', [100, 50], [50, 100]],
+    ['landscape', [0, 50], [50, 0]],
+] as const) {
+    test(`drawn turned on a phone held in ${phone}, the sticks and the bars follow the fingers`, async (t) => {
+        const { joys, pointer } = await openGamepad(t, true, phone);
+        await turnButton();
+        for (const [stick, axis] of [['Left stick', 0], ['Right stick', 2]] as const) {
+            await pointer('pointerdown', stick, 1, ...up);
+            await act(() => wait(60));
+            assert.deepEqual(joys().at(-1)!.axes.slice(axis, axis + 2).map((value) => value + 0), [0, 1]);
+            await pointer('pointermove', stick, 1, ...right);
+            await act(() => wait(60));
+            assert.deepEqual(joys().at(-1)!.axes.slice(axis, axis + 2).map((value) => value + 0), [-1, 0]);
+            await pointer('pointerup', stick, 1);
+        }
+        for (const [bar, axis] of [['LT', 4], ['RT', 5]] as const) {
+            await pointer('pointerdown', bar, 1, 50, 50);
+            await pointer('pointermove', bar, 1, ...up);
+            await act(() => wait(60));
+            assert.equal(joys().at(-1)!.axes[axis], -1);
+            await pointer('pointerup', bar, 1);
+        }
+    });
+}
+
 test('each drawn control names the actions of the robot', async (t) => {
     await openGamepad(t, true);
-    assert.match(document.querySelector('[aria-label^="RT"]')!.textContent!, /Throttle/);
-    assert.match(document.querySelector('[aria-label^="B:"]')!.textContent!, /Boost/);
+    assert.ok(document.querySelector('[aria-label="RT: Throttle"]'));
+    assert.ok(document.querySelector('[aria-label="B: Boost"]'));
+});
+
+test('the actions are written on the gamepad only when asked, and the choice is kept', async (t) => {
+    t.after(() => localStorage.removeItem('lucy_gamepad_actions'));
+    const { choose, pointer, joys } = await openGamepad(t, true, 'landscape');
+    const text = () => document.querySelector('[aria-label="B: Boost"]')!.textContent;
+    const toggle = () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Show the actions"]')!;
+    assert.equal(text(), 'B');
+    assert.equal(toggle().getAttribute('aria-pressed'), 'false');
+    await pointer('pointerdown', 'Left stick', 1, 0, 50);
+    await act(async () => toggle().click());
+    await act(() => wait(60));
+    assert.equal(text(), 'BBoost');
+    assert.equal(toggle().getAttribute('aria-pressed'), 'true');
+    assert.equal(joys().at(-1)!.axes[0], 1);
+    await act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Back to the panel"]')!.click());
+    await choose('On-screen gamepad');
+    assert.equal(text(), 'BBoost');
+    await act(async () => toggle().click());
+    assert.equal(text(), 'B');
 });
 
 const sources = () => [...document.querySelectorAll<HTMLInputElement>('.lucy-movable-modal input[type="radio"]')].map(({ value }) => value);
@@ -411,7 +496,9 @@ const ARM_STOPS: [string, (page: Awaited<ReturnType<typeof openGamepad>>) => Pro
     ['a window blur', () => act(async () => { window.dispatchEvent(new window.Event('blur')); })],
     ['a turned phone', () => act(async () => { window.dispatchEvent(new window.Event('resize')); })],
     ['a locked screen', () => showPage(true)],
-    ['the cross', () => act(async () => phonePage()!.querySelector('button')!.click())],
+    ['the button that turns the gamepad', () => turnButton()],
+    ['the button that releases control', () => act(async () => controlButton().click())],
+    ['the cross', () => act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Back to the panel"]')!.click())],
     ['a lost control', () => act(async () => setSending(false))],
 ];
 
@@ -446,6 +533,15 @@ test('a robot without gamepad controls says so', async (t) => {
     const { ros } = await openArm(t);
     await ros.receive(STATUS_TOPIC, { ...ARM, actions: [] });
     assert.match(phonePage()!.textContent!, /This robot has no gamepad controls/);
+});
+
+test('the same button takes and releases control, and the gamepad stays open', async (t) => {
+    await openWindow(t, false, 'landscape', ARM, undefined, '/controller');
+    for (const text of ['TAKE CONTROL', 'RELEASE CONTROL', 'TAKE CONTROL']) {
+        assert.equal(controlButton().textContent, text);
+        await act(async () => controlButton().click());
+    }
+    assert.ok(phonePage());
 });
 
 test('the address opens the gamepad by itself, takes no control, and its cross shows the panel alone', async (t) => {

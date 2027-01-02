@@ -9,12 +9,18 @@ import { lift, NO_TOUCH, press, slide, type PadInput } from './touchJoy.ts';
 
 const RELEASE_EVENTS = ['blur', 'resize', 'orientationchange'];
 
-const position = (event: PointerEvent) =>
-    padFractions(event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY);
+export type Turn = 0 | 90 | -90;
+
+function position({ currentTarget, clientX, clientY }: PointerEvent, turned: Turn) {
+    const { left, top, right, bottom, width, height } = currentTarget.getBoundingClientRect();
+    if (turned === 90) return padFractions({ left: top, top: -right, width: height, height: width }, clientY, -clientX);
+    if (turned === -90) return padFractions({ left: -bottom, top: left, width: height, height: width }, -clientY, clientX);
+    return padFractions({ left, top, width, height }, clientX, clientY);
+}
 
 export type PointerHandlers = ReturnType<ReturnType<typeof useTouches>['hold']>;
 
-export function useTouches() {
+export function useTouches(turned: Turn) {
     const [{ touches, isLifted }, setHeld] = useState({ touches: NO_TOUCH, isLifted: false });
 
     useEffect(() => {
@@ -28,11 +34,11 @@ export function useTouches() {
     const hold = (input: PadInput, from = 0) => ({
         onPointerDown: (event: PointerEvent) => {
             event.currentTarget.setPointerCapture?.(event.pointerId);
-            const at = position(event);
+            const at = position(event, turned);
             setHeld((held) => ({ touches: press(held.touches, event.pointerId, input, at, from), isLifted: false }));
         },
         onPointerMove: (event: PointerEvent) => {
-            const at = position(event);
+            const at = position(event, turned);
             setHeld((held) => ({ ...held, touches: slide(held.touches, event.pointerId, at) }));
         },
         onPointerUp: release(true),

@@ -734,7 +734,7 @@ export const RobotControlPanel: React.FC = () => {
         </>
     );
 
-    const controlBar = { robotName: robotLabel(menus.robotPackage ?? '', menus.robots?.names), alerts: hudAlerts, button: controlButton };
+    const controlBar = { alerts: hudAlerts, button: controlButton };
 
     const launchToolbar = (
         <LaunchToolbar
