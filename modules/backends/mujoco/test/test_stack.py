@@ -157,6 +157,16 @@ def test_so_arm101_starts_around_its_cube_without_touching_it(write_urdf, limp_s
     assert np.abs(simulation.servo_loads(group)).max() < 0.3
 
 
+@pytest.mark.parametrize("degrees", [40, -50])
+def test_so_arm101_turns_with_a_finger_in_its_cube(write_urdf, degrees):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    (group,) = simulation.groups
+    mover(simulation, group)(Rotation=degrees)
+    simulation.advance_to(simulation.time_s + 2)
+    angles = dict(zip(group.joints, group.joint_angles(simulation.servo_angles(group))))
+    assert np.degrees(angles["Rotation"]) == pytest.approx(degrees, abs=2)
+
+
 def test_so_arm101_holds_its_cube_from_inside_and_finds_it_again_at_its_start_pose(
     write_urdf,
 ):
