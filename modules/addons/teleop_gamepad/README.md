@@ -16,7 +16,7 @@ Until you choose, the connected one is taken; a chosen one that is absent says s
 A Sony or an Xbox gamepad that the web browser sees is drawn as itself, without changing what is saved.
 The window asks for a gamepad until one sends, then its drawing lights up live, and hovering a button or a stick tells its action.
 Its three parts are Input, what the gamepad sends, Effects, what you can send to it, and Controls, what each input does on the robot: a pressed one turns green there too.
-While it is open, the control panel does not drive the car.
+While it is open, the control panel does not drive the car, except with the on-screen gamepad.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
 Throttle, reverse and steering each have an invert switch and a deadzone.
@@ -48,6 +48,17 @@ This uses WebHID: Chrome or Edge, on `localhost` or `https`, not `http://<ip>`.
 Vibrate works with any gamepad the browser can vibrate, at the strength of its slider, until you click Stop, hide the page or close the window.
 After a reload it stays grey until you press a button on the gamepad: the browser hides the gamepad until then.
 A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller_node` publishes nothing else.
+
+## On-screen gamepad
+
+GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, with the names of a real one; its "i" shows the robot's action on each control. It sends what a real one sends, so the same mapping and safety rules apply.
+On a phone without a gamepad, GAMEPAD opens it at once on the whole screen, upright or in landscape as the phone is held. The button by its cross turns it and back, for a phone whose rotation is locked; turning the phone for real wins. Its cross goes back to the window.
+`http://<ip>:4004/controller`, with the address of the robot's computer, opens straight on it: a link to send. The link alone never takes control: TAKE CONTROL, then RELEASE CONTROL, is at the top of the gamepad.
+The first touch fills the screen, because a browser refuses it before one.
+A finger on a stick, a trigger or a button that moves a joint holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
+A trigger is not pulled where the finger lands, only by sliding up: half its height is a full pull, and it springs back when the finger lifts.
+The one of a jaw (`released_at`) shows the goal of the jaw, and a line shows the finger: its whole height is the whole travel, and it stays where the finger leaves it, so the grip holds. Slide down to open.
+The screen stays on by itself only on `https` or `localhost`.
 
 ## Driving from the control panel
 
@@ -87,4 +98,4 @@ The control panel moves the joints, as its sliders do, from a gamepad plugged in
 - While an animation plays, the gamepad waits; while the gamepad moves the arm, no animation starts.
 - Only the gamepad chosen in GAMEPAD drives; Stop works from both. The one of the robot also drives while the page is hidden behind another window. The one of this device then stops the arm, because a browser does not read it in a hidden page.
 - Releasing the deadman, Stop, and a gamepad that is unplugged or silent for 0.2 s stop the arm where it is. After the last three, after taking control and after a change of the mapping, from any page, release the deadman before moving again.
-- The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot.
+- The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot. The gamepad on the whole screen does not wait: nothing else in that panel moves the robot.

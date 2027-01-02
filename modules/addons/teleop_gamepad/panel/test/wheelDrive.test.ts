@@ -3,6 +3,7 @@ import { act, render, wait, waitFor } from '@panel-test/react-harness.ts';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import { JointControl } from '@panel/Components/ControlPage/JointControl.tsx';
 import type { ControlPage } from '@panel/features/panelModules.ts';
@@ -66,7 +67,7 @@ test('the card opened after the gamepad window shows the speed without a new sta
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const Window = () => { module.useWindow(page(false)); return null; };
-    const window = await render(React.createElement(Window));
+    const window = await render(React.createElement(MemoryRouter, null, React.createElement(Window)));
     await ros.receive('/lucy/teleop_gamepad/status', DRIVING);
     const card = await render(React.createElement(WheelDrive, { params: {}, page: page(false) }));
     assert.match(card.container.textContent!, /Max speed 0\.5 m\/s/);

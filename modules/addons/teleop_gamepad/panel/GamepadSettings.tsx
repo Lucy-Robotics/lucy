@@ -13,6 +13,8 @@ import { axisName, buttonName, controllerProfile, CONTROLLERS, drawnLayout } fro
 import { DualSensePanel, isDualSenseId, useDualSenseDevice } from './dualsense/index.ts';
 import { chooseSource, drivingSource, useChosenSource, type GamepadSource } from './gamepadSource.ts';
 import { robotIsHere, setControls, type GamepadStatus } from './gamepadNode.ts';
+import type { OnScreenControlsProps } from './OnScreenControls.tsx';
+import { OnScreenGamepad } from './OnScreenGamepad.tsx';
 import { useBindingCapture } from './useBindingCapture.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
 import { useCarJoy } from './useCarJoy.ts';
@@ -43,8 +45,15 @@ const Part = ({ title, width, children }: { title: string; width: string; childr
     </section>
 );
 
-export function GamepadSettings({ status, fine, isSending }: { status: GamepadStatus | null; fine: boolean; isSending: boolean }) {
+interface GamepadSettingsProps {
+    status: GamepadStatus | null;
+    pad: Pick<OnScreenControlsProps, 'joints' | 'isSending' | 'fine'>;
+    onPhone?: () => void;
+}
+
+export function GamepadSettings({ status, pad, onPhone }: GamepadSettingsProps) {
     const carJoy = useCarJoy(true);
+    const [onScreen, setOnScreen] = useState(false);
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [layout, setLayout] = useState<string | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
@@ -54,7 +63,8 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     const saved: Mapping | null = status?.controls ? { controller: status.controller, controls: status.controls } : null;
     const mapping = draft ?? saved;
     const seen = useBrowserGamepad();
-    const { supported, device } = useDualSenseDevice();
+    const { supported, device: paired } = useDualSenseDevice();
+    const device = onScreen ? null : paired;
     if (!device && marks !== NO_MARKS) setMarks(NO_MARKS);
     const chosen = useChosenSource();
     const source = drivingSource({ car: carJoy && true, browser: !!seen });
@@ -62,9 +72,9 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     const drawn = robotHere || source === 'browser' ? seen : null;
     const controllerId = mapping?.controller ?? 'xbox';
     const profile = controllerProfile(layout ?? (drawn?.standard ? drawnLayout(controllerId, drawn.id) : controllerId));
-    const joy = source === 'browser' ? seen?.joy ?? null : carJoy || null;
-    const showDualSense = device || (seen ? isDualSenseId(seen.id) : supported && (robotHere || !joy));
-    const showVibration = seen ? seen.canVibrate : device || (robotHere && carJoy);
+    const joy = onScreen ? null : source === 'browser' ? seen?.joy ?? null : carJoy || null;
+    const showDualSense = !onScreen && (device || (seen ? isDualSenseId(seen.id) : supported && (robotHere || !joy)));
+    const showVibration = !onScreen && (seen ? seen.canVibrate : device || (robotHere && carJoy));
 
     const edit = (controls: Controls, message?: string) => {
         if (!mapping) return;
@@ -100,7 +110,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
         capturing: capture.capturing?.action === info.action,
         onRebind: () => capture.start(info),
         onCancel: capture.cancel,
-        isOn: fine && info.action === 'fine',
+        isOn: pad.fine && info.action === 'fine',
         onClear: info.required ? undefined : () => edit({ ...mapping.controls, [info.action]: null }),
     });
     const vibration = showVibration && <VibrationTest ready={!!seen} />;
@@ -108,12 +118,13 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Space wrap size={[16, 8]}>
-                <Radio.Group aria-label="Gamepad" value={source}>
+                <Radio.Group aria-label="Gamepad" value={onScreen ? 'screen' : source}>
                     {(Object.keys(SOURCES) as GamepadSource[]).map((value) => (
-                        <Radio key={value} value={value} onClick={() => chooseSource(value)}>
-                            {SOURCES[value]}{value === chosen && !joy && <Text type="warning">, {ABSENT[value]}</Text>}
+                        <Radio key={value} value={value} onClick={() => { setOnScreen(false); chooseSource(value); }}>
+                            {SOURCES[value]}{value === chosen && !onScreen && !joy && <Text type="warning">, {ABSENT[value]}</Text>}
                         </Radio>
                     ))}
+                    <Radio value="screen" onClick={onPhone ?? (() => setOnScreen(true))}>On-screen gamepad</Radio>
                 </Radio.Group>
                 {joy && (
                     <Select
@@ -134,8 +145,9 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                 )}
             </Space>
             {showDualSense && <DualSensePanel />}
-            {!joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
-            {source === 'browser' && seen && !seen.standard && (
+            {onScreen && status && <OnScreenGamepad {...pad} status={status} />}
+            {!onScreen && !joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
+            {!onScreen && source === 'browser' && seen && !seen.standard && (
                 <Alert type="warning" showIcon title={`${seen.id}: unknown layout, its raw indices are shown and bound.`} />
             )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px' }}>
@@ -158,7 +170,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                 )}
                 {joy && (
                     <Part title="Controls" width="100%">
-                        {status && actions.some(({ joint, along }) => joint || along) && <ArmSpeed status={status} isSending={isSending} />}
+                        {status && actions.some(({ joint, along }) => joint || along) && <ArmSpeed status={status} isSending={pad.isSending} />}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 416px), 1fr))', columnGap: 16 }}>
                             {actions.filter(({ input }) => input === 'button').map((info) => {
                                 const button = mapping.controls[info.action] as number | null;

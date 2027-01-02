@@ -44,6 +44,7 @@ import { useShareSwitchHold } from '../contexts/SwitchHoldContext.tsx';
 
 import type { JointControlState } from '../Constants/robotTypes';
 import { clampRad, restValueOf } from '../Utils/actuatorJointMapping';
+import { ControlBarContext } from '../contexts/ControlBarContext.ts';
 import { describeClient } from '../Utils/clientIdentity';
 import {
     DEFAULT_JOINT_SLIDER_BOUNDS_RAD,
@@ -760,6 +761,8 @@ export const RobotControlPanel: React.FC = () => {
         </>
     );
 
+    const controlBar = { alerts: hudAlerts, button: controlButton };
+
     const launchToolbar = (
         <LaunchToolbar
             alerts={hudAlerts}
@@ -846,6 +849,7 @@ export const RobotControlPanel: React.FC = () => {
     return (
         <MotorOverheatContext.Provider value={motorOverheat}>
         <JointMoveContext.Provider value={jointMoveStore}>
+        <ControlBarContext.Provider value={controlBar}>
             <MotorOverheatAlert />
             {isHeld && <span className="visually-hidden" role="status">{switchReason}</span>}
             {!isWaiting && moduleWindows.map(({ railItem, window }) => (
@@ -1021,6 +1025,7 @@ export const RobotControlPanel: React.FC = () => {
                 </Space>
             </MovableModal>
 
+        </ControlBarContext.Provider>
         </JointMoveContext.Provider>
         </MotorOverheatContext.Provider>
     );

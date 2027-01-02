@@ -4,6 +4,7 @@
  */
 
 import type { ComponentType, ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { URDFRobot } from 'urdf-loader';
 import type { RailItem } from '../Components/ControlPage/CommandRail.tsx';
 import type { JointControlState } from '../Constants/robotTypes.ts';
@@ -78,6 +79,7 @@ export interface PanelModule {
      */
     useWindow?: (page: ControlPage) => ModuleWindow;
     page?: ModulePage;
+    controlPath?: string;
     /** How an arm with this role looks: a copy of the robot model with its own parts. */
     armLooks?: Partial<Record<ArmLookRole, (robot: URDFRobot) => Promise<ArmLook | null>>>;
     /** Control components a robot lists under `panel_components`, by type. */
@@ -112,7 +114,9 @@ export function isAnotherPage(html: string): boolean {
 
 const MODULE_IDS = new Map(Object.entries(BUILT).map(([path, module]) => [module as object, moduleId(path)]));
 
-const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
+const WINDOW_MODULES = MODULES.filter((module): module is PanelModule & Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
+
+export const CONTROL_PATHS = MODULES.flatMap(({ controlPath }) => controlPath ?? []);
 
 export const MODULE_PAGES = MODULES.flatMap(({ page }) => page ?? []);
 
@@ -120,8 +124,17 @@ export function armLookBuilder(role: ArmLookRole) {
     return MODULES.find((module) => module.armLooks?.[role])?.armLooks?.[role];
 }
 
+const ignore = () => {};
+const withoutControl = (page: ControlPage): ControlPage =>
+    ({ ...page, isSending: false, loadPose: ignore, publishPose: ignore, moveJointFraction: ignore });
+
 export function useModuleWindows(page: ControlPage) {
-    return WINDOW_MODULES.map((module) => ({ ...module.useWindow(page), id: MODULE_IDS.get(module) ?? '' }));
+    const { pathname } = useLocation();
+    const isCovered = CONTROL_PATHS.includes(pathname);
+    return WINDOW_MODULES.map((module) => ({
+        ...module.useWindow(isCovered && module.controlPath !== pathname ? withoutControl(page) : page),
+        id: MODULE_IDS.get(module) ?? '',
+    }));
 }
 
 

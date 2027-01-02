@@ -16,6 +16,7 @@ import { gripperArm } from './gripperSpeeds.ts';
 import { gripperVelocity, isHeld, jointSpeeds, pacedSteps, triggerAngles } from './jointSpeeds.ts';
 import { jointTarget, loadedJaws, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
+import { readScreenJoy } from './screenJoy.ts';
 import { UNPLUGGED_WHEN_SILENT_MS } from './useCarJoy.ts';
 import { useGripFeel } from './useGripFeel.ts';
 import { viewTurn } from './viewTurn.ts';
@@ -83,7 +84,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         const triggers = triggerGoals();
         const view = viewTurn();
         const steps = pacedSteps();
-        let armed = { car: false, browser: false };
+        let armed = { car: false, browser: false, screen: false };
         let stepped: string[] = [];
         let previous: JoyState | null = null;
         let mapping = JSON.stringify(latest.current.status!.controls);
@@ -100,7 +101,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             page.publishPose(pose, REACH_MS);
             page.loadPose(pose);
         };
-        const stop = (joints: JointControlState[]) => settle({ ...target.stop(joints), ...triggers.stop(joints) });
+        const stop = (joints: JointControlState[], isLifted = false) => settle({ ...target.stop(joints), ...triggers.stop(joints, isLifted) });
         const tick = () => {
             const { page, status, paused } = latest.current;
             const { controls, actions, speed_scale } = status!;
@@ -109,9 +110,9 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const seconds = Math.min(now - last, REACH_MS) / 1000;
             last = now;
             const onRobot = robotJoy.current && now - robotJoy.current.at < JOY_LOST_MS ? robotJoy.current.joy : null;
-            const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null };
+            const joys = { car: onRobot, browser: document.hidden ? null : readBrowserGamepad()?.joy ?? null, screen: readScreenJoy() };
             const isSilent = now - (robotJoy.current?.at ?? since) >= UNPLUGGED_WHEN_SILENT_MS;
-            const source = drivingSource({ car: isSilent ? false : robotJoy.current && true, browser: !!joys.browser });
+            const source = joys.screen ? 'screen' : drivingSource({ car: isSilent ? false : robotJoy.current && true, browser: !!joys.browser });
             const joy = joys[source];
             const isFineHeld = !joy || !!isHeld(joy, controls, 'fine');
             isFine = !!joy && (isFineHeld && !wasFineHeld ? !isFine : isFine);
@@ -119,12 +120,12 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             setFine(isFine);
             if (JSON.stringify(controls) !== mapping) {
                 mapping = JSON.stringify(controls);
-                armed = { car: false, browser: false };
+                armed = { car: false, browser: false, screen: false };
             }
-            const isStopped = paused || Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
+            const isStopped = Object.values(joys).some((each) => isHeld(each, controls, 'stop'));
             const armedNow = (each: keyof typeof joys) =>
-                !!joys[each] && !isStopped && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
-            armed = { car: armedNow('car'), browser: armedNow('browser') };
+                !!joys[each] && !isStopped && (!paused || each === 'screen') && (armed[each] || !isHeld(joys[each], controls, 'deadman'));
+            armed = { car: armedNow('car'), browser: armedNow('browser'), screen: armedNow('screen') };
             const drives = armed[source] && isHeld(joy, controls, 'deadman') && page.drivingReasons.every((reason) => reason === DRIVING_REASON);
             setDriving(drives);
             target.watchGrips(loadedJaws(actions, loads.current), joints);
@@ -134,7 +135,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
                 feel(0);
                 view.release();
                 steps.drop();
-                stop(joints);
+                stop(joints, !!joys.screen?.isLifted && !isStopped);
                 return;
             }
             const { velocity, step } = gripperVelocity(joy, before, controls, actions, isFine, speed_scale);

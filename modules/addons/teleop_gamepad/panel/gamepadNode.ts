@@ -35,6 +35,8 @@ export interface DriveStatus extends GamepadStatus {
     boosting: boolean;
 }
 
+export const isDriveStatus = (status: GamepadStatus | null): status is DriveStatus => !!status && 'enabled' in status;
+
 export const robotIsHere = () => /^wss?:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(RosService.getInstance().currentUrl);
 
 export function setSpeedScale(scale: number, onError: () => void) {

@@ -33,9 +33,16 @@ import { RemoteControlBorder } from './Components/RemoteControlBorder';
 
 /* Constants */
 import { ROUTES } from './Constants/routes.ts';
-import { MODULE_PAGES } from './features/panelModules.ts';
+import { CONTROL_PATHS, MODULE_PAGES } from './features/panelModules.ts';
 
 const { useBreakpoint } = Grid;
+
+const CONTROL_PAGE = {
+    component: RobotControlPanel,
+    removeScrollbars: true,
+    loadingLabel: 'LOADING CONTROL PANEL',
+    loadingDetail: 'Preparing the robot control panel.',
+};
 
 const PAGE_CONFIG: Record<string, {
     component: ComponentType;
@@ -43,12 +50,7 @@ const PAGE_CONFIG: Record<string, {
     loadingLabel: string;
     loadingDetail: string;
 }> = {
-    [ROUTES.control]: {
-        component: RobotControlPanel,
-        removeScrollbars: true,
-        loadingLabel: 'LOADING CONTROL PANEL',
-        loadingDetail: 'Preparing the robot control panel.',
-    },
+    ...Object.fromEntries([ROUTES.control, ...CONTROL_PATHS].map((path) => [path, CONTROL_PAGE])),
     [ROUTES.robotConfiguration]: {
         component: Configuration,
         removeScrollbars: false,

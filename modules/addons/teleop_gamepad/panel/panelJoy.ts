@@ -27,7 +27,7 @@ export interface DriveFractions {
 const AXES = 6;
 
 /** What game_controller_node reads on a trigger pulled from 0 to 1. */
-const triggerAxis = (binding: AxisBinding, pulled: number) => (binding.invert ? pulled : 0 - pulled);
+export const triggerAxis = (binding: Pick<AxisBinding, 'invert'>, pulled: number) => (binding.invert ? pulled : 0 - pulled);
 
 function emptyJoy(controls: DriveControls): JoyState {
     const { throttle, reverse, steering } = controls;
