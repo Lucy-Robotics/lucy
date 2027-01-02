@@ -99,7 +99,7 @@ export function gripperArm(urdf: string, lowestM: number) {
             const measured = tipAt(states.map((state) => state!.actualValue!));
             const { point, columns } = tipAt(angles);
             const height = Math.min(point.z, measured.point.z);
-            const lowering = moved(columns, otherSpeeds).z;
+            const lowering = Math.min(0, moved(columns, otherSpeeds).z);
             const wanted = velocity.clone();
             const climb = (lowestM - height) * (height > lowestM ? BRAKE_PER_S : 1 / Math.max(seconds, 1e-3));
             wanted.z = Math.max(wanted.z, Math.min(LIFT_M_PER_S, climb) - lowering);
