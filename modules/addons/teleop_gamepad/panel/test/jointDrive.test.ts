@@ -9,6 +9,7 @@ import { savedCamera } from '@panel/Utils/camera.utils.ts';
 import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import gamepad from '../index.tsx';
 import { ARM_URDF } from './armUrdf.ts';
+import { vibrate } from '../useBrowserGamepad.ts';
 import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
 
 const DEADMAN = 9;
@@ -75,7 +76,8 @@ async function arm(t: TestContext, { drivingReasons = [] as string[] } = {}) {
         document.dispatchEvent(new window.Event('visibilitychange'));
     });
     const rerender = () => view.rerender(element());
-    return { ros, view, page, published, joint, send, ticks, rerender, hide, reason: () => reason, done };
+    const freeze = (ms: number) => { now += ms; };
+    return { ros, view, page, published, joint, send, ticks, rerender, hide, freeze, reason: () => reason, done };
 }
 
 test('only a stick pushed with the deadman held moves the arm, from the pose it holds', async (t) => {
@@ -309,6 +311,18 @@ test('a stick moves the gripper, and a D-pad press moves it by one step that sta
     await robot.done();
 });
 
+test('a page that freezes for a second moves the gripper by one short step', async (t) => {
+    const { side, ...robot } = await reaching(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 4);
+    const before = robot.published.at(-1)!;
+    robot.freeze(1000);
+    await robot.send(joyOf(1, DEADMAN));
+    const after = robot.published.at(-1)!;
+    assert.ok(after.Base > before.Base && after.Base - before.Base < 9 * Math.PI / 180, `${before.Base} ${after.Base}`);
+    await robot.done();
+});
+
 test('the stick follows the view from one push to the next, not during a push', async (t) => {
     const { side, ...robot } = await reaching(t);
     await robot.send(joyOf(0));
@@ -442,9 +456,24 @@ for (const [name, end] of Object.entries(ENDS)) {
     });
 }
 
-test('the vibration ends with the page', async (t) => {
+test('the vibration ends with the page, closed or left', async (t) => {
     const robot = await gripping(t);
+    assert.ok(robot.motor.felt() > 0);
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.equal(robot.motor.felt(), 0);
+    await robot.ticks(1);
     assert.ok(robot.motor.felt() > 0);
     await robot.done();
     assert.equal(robot.motor.felt(), 0);
+});
+
+test('a jaw that presses on nothing leaves the vibration test alone', async (t) => {
+    const robot = await gripping(t);
+    robot.buttons[4].pressed = false;
+    await robot.ticks(2);
+    vibrate(0.3);
+    await robot.ticks(4);
+    assert.equal(robot.motor.felt(), 0.3);
+    vibrate(0);
+    await robot.done();
 });
