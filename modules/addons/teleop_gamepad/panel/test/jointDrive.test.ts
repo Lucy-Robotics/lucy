@@ -6,6 +6,7 @@ import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import gamepad from '../index.tsx';
+import { vibrate } from '../useBrowserGamepad.ts';
 import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
 
 const DEADMAN = 9;
@@ -366,9 +367,24 @@ for (const [name, end] of Object.entries(ENDS)) {
     });
 }
 
-test('the vibration ends with the page', async (t) => {
+test('the vibration ends with the page, closed or left', async (t) => {
     const robot = await gripping(t);
+    assert.ok(robot.motor.felt() > 0);
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.equal(robot.motor.felt(), 0);
+    await robot.ticks(1);
     assert.ok(robot.motor.felt() > 0);
     await robot.done();
     assert.equal(robot.motor.felt(), 0);
+});
+
+test('a jaw that presses on nothing leaves the vibration test alone', async (t) => {
+    const robot = await gripping(t);
+    robot.buttons[4].pressed = false;
+    await robot.ticks(2);
+    vibrate(0.3);
+    await robot.ticks(4);
+    assert.equal(robot.motor.felt(), 0.3);
+    vibrate(0);
+    await robot.done();
 });
