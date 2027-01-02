@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from lucy_config_pipeline.core.pipeline.generate_phase import install_firmware_outputs
@@ -52,6 +53,13 @@ def test_pico_c_tables_go_to_the_firmware_source_config(tmp_path, paths):
     install_firmware_outputs(paths, out, data)
     target = tmp_path / "src" / "fw" / "config" / "config_pico.c"
     assert target.read_text(encoding="utf-8") == "config_pico.c"
+    assert not (paths.firmware_dir / "arduino_mega").exists()
+
+
+def test_an_install_without_firmware_sources_installs_nothing(tmp_path, paths):
+    out = rendered(tmp_path, "config_mega.rs", "config_pico.c")
+    data = {"firmware": {"source_dir": "fw"}, "boards": {"mega": MEGA, "pico": PICO}}
+    install_firmware_outputs(replace(paths, workspace_src=None), out, data)
     assert not (paths.firmware_dir / "arduino_mega").exists()
 
 

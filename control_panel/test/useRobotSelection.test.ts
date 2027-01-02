@@ -10,7 +10,7 @@ const SELECT_TOPIC = '/lucy/select_robot';
 const TWO_ROBOTS = { active: 'inmoov_urdf', available: ['inmoov_urdf', 'marty_urdf'], supported: ['inmoov_urdf'], names: { marty_urdf: 'Marty' } };
 
 const readyOn = (robot: string): StackStatus => (
-    { robot, status: 'running', ready: true, index: 8, total: 8, label: 'Running' }
+    { robot, status: 'running', ready: true, label: 'Running' }
 );
 
 interface Props { isConnected: boolean; status: StackStatus | null }

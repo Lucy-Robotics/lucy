@@ -16,7 +16,6 @@ import type { ActiveState, Command, InstanceInfo, JobKind, ModuleInfo, UnitSumma
 
 /** The unit serving this page: stopping it from here would close the page. */
 export const PANEL_UNIT = 'control_panel.dev';
-const PANEL_MODULE = 'control_panel';
 
 type StartCommand = Command & { cmd: 'start' };
 
@@ -35,7 +34,7 @@ export interface RunningUnit {
     robot?: string;
 }
 
-function allUnits(modules: ModuleInfo[]): UnitSummary[] {
+export function allUnits(modules: ModuleInfo[]): UnitSummary[] {
     return modules.flatMap((module) => module.units);
 }
 
@@ -92,6 +91,11 @@ export function launchRobots(modules: ModuleInfo[]): string[] {
         .sort();
 }
 
+/** The robot lacks what this backend needs, e.g. the physics of Gazebo. */
+export function refusesRobot(unit: UnitSummary, robot: string): boolean {
+    return (unit.args ?? []).some(({ refused }) => refused?.includes(robot));
+}
+
 /** Starts `unit` for `robot`: lucyd names the instance, the other arguments keep their default. */
 export function startCommand(unit: UnitSummary, robot: string | undefined): StartCommand | undefined {
     if (!unit.template) return { cmd: 'start', unit: unit.name };
@@ -125,15 +129,44 @@ export function liveUnitsOf(modules: ModuleInfo[], instances: InstanceInfo[], un
     return unitsOf(modules, instances, unit).filter(isLive);
 }
 
+export interface RunningRobot {
+    backend: UnitSummary;
+    robot: string;
+    instance: string;
+    isStopping: boolean;
+}
+
+function robotsOf(modules: ModuleInfo[], instances: InstanceInfo[], unitsOfBackend: typeof unitsOf): RunningRobot[] {
+    const backends = launchSections(modules).find(({ takesRobot }) => takesRobot)?.units ?? [];
+    return backends.flatMap((backend) => unitsOfBackend(modules, instances, backend).flatMap(({ name, state, job, robot }) => (
+        robot ? [{ backend, robot, instance: name.slice(backend.name.length), isStopping: job === 'stop' || state === 'deactivating' }] : []
+    )));
+}
+
+export function runningRobot(modules: ModuleInfo[], instances: InstanceInfo[], selected?: string): RunningRobot | null {
+    const running = robotsOf(modules, instances, liveUnitsOf);
+    const hasRobot = selected !== undefined && robotOfInstance(modules, instances, selected) !== undefined;
+    return (hasRobot ? running.find(({ instance }) => instance === selected) : running[0]) ?? null;
+}
+
+export function robotOfInstance(modules: ModuleInfo[], instances: InstanceInfo[], instance: string): RunningRobot | undefined {
+    return [...robotsOf(modules, instances, liveUnitsOf), ...robotsOf(modules, instances, unitsOf)]
+        .find((robot) => robot.instance === instance);
+}
+
 export interface StartPlan {
-    /** Units to stop first: lucyd refuses a second robot while one is live, even stopping. */
+    /**
+     * Units to stop first: lucyd refuses a second robot while one is live, even stopping,
+     * and a robot that failed leaves the rest of its units running.
+     */
     stops: string[];
     start: StartCommand;
 }
 
 /**
  * Starting `unit` for `robot`: in a robot section, whatever else of the section
- * is live (another backend, or this one with another robot) is stopped first.
+ * is live or failed (another backend, or this one with another robot) is stopped first.
+ * While another start is being interrupted, what is wanted may be stopping already: it starts anew.
  */
 export function planStart(
     modules: ModuleInfo[],
@@ -141,35 +174,25 @@ export function planStart(
     section: LaunchSection,
     unit: UnitSummary,
     robot: string | undefined,
+    isInterrupting = false,
 ): StartPlan | undefined {
     const start = startCommand(unit, robot);
     if (!start) return undefined;
     const peers = section.takesRobot ? section.units : [unit];
-    const live = peers.flatMap((peer) => liveUnitsOf(modules, instances, peer).map((running) => ({ peer, running })));
-    const wanted = live.find(({ peer, running }) => peer.name === unit.name && (!unit.template || running.robot === robot));
-    const stops = live.filter((entry) => entry !== wanted).map(({ running }) => running.name);
+    const up = peers.flatMap((peer) => unitsOf(modules, instances, peer).map((running) => ({ peer, running })));
+    const wanted = isInterrupting ? undefined : up.find(({ peer, running }) => isLive(running) && peer.name === unit.name && (!unit.template || running.robot === robot));
+    const stops = up.filter((entry) => entry !== wanted).map(({ running }) => running.name);
     // Already running, maybe under another instance name: lucyd would start a second one.
     return { stops, start: wanted ? { cmd: 'start', unit: wanted.running.name } : start };
 }
 
-/**
- * What Stop Lucy stops, robots before the panel: the page's own socket goes down with
- * the panel. lucyd itself stays up, it refuses `shutdown` from a browser.
- */
-export function stopOrder(modules: ModuleInfo[]): string[] {
-    const live = allUnits(modules).filter((unit) => !unit.template && isLive(unit));
-    const isPanel = ({ module }: UnitSummary) => module === PANEL_MODULE;
-    const instanceOf = ({ name }: UnitSummary) => name.split('@')[1] ?? name;
-    const robots = live.filter((unit) => !isPanel(unit));
-    const targets = robots.filter(({ kind }) => kind === 'target');
-    const held = new Set(targets.map(instanceOf));
-    return [
-        ...targets.filter(({ tags }) => tags?.length),
-        ...targets.filter(({ tags }) => !tags?.length),
-        // A target stops its own units in order: only those a failed start left behind are named.
-        ...robots.filter((unit) => unit.kind !== 'target' && !held.has(instanceOf(unit))),
-        ...live.filter(isPanel).sort((a, b) => Number(b.kind === 'target') - Number(a.kind === 'target')),
-    ].map(({ name }) => name);
+/** What lucyd is still stopping of the instances of `stops`: a target goes down before the units it started. */
+export function stillStopping(modules: ModuleInfo[], stops: string[]): string[] {
+    const instanceOf = (name: string) => name.split('@')[1];
+    const instances = new Set(stops.map(instanceOf));
+    return allUnits(modules)
+        .filter(({ name, state, job }) => (job === 'stop' || state === 'deactivating') && instances.has(instanceOf(name)))
+        .map(({ name }) => name);
 }
 
 /** Every unit in `names` is down (inactive or failed, no job left): the held start can go. */

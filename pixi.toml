@@ -2,8 +2,8 @@
 name = "lucy"
 description = "Lucy / InMoov ROS 2 Jazzy workspace (RoboStack + Pixi)"
 channels = [
-  "https://prefix.dev/robostack-jazzy",
   "https://prefix.dev/conda-forge",
+  "https://prefix.dev/robostack-jazzy",
 ]
 platforms = [
   "linux-64",
@@ -51,6 +51,17 @@ lucy-tui = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml
 lucyctl = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyctl --", description = "Command-line client for lucyd" }
 lucyd-check = { cmd = "cargo run -q --release --manifest-path apps/lucyd/Cargo.toml --bin lucyd -- check", description = "Validate the runtime units of every module.toml" }
 lucyd-test = "cargo fmt --all --manifest-path apps/lucyd/Cargo.toml -- --check && cargo clippy --manifest-path apps/lucyd/Cargo.toml --workspace --all-targets -- -D warnings && cargo test --manifest-path apps/lucyd/Cargo.toml --workspace"
+# The pixi.toml and pixi.lock that install the package of prebuilt-package.
+prebuilt-workspace = "python installer/prebuilt/write_workspace.py"
+
+# Conda packages in build/prebuilt/: the default modules in one, then one per module `lucy add` downloads.
+# Its own empty environment: default activates Visual Studio, and the recipe activates it again,
+# which makes PATH too long for Windows.
+[feature.prebuilt.tasks]
+prebuilt-build = { args = ["recipe"], cmd = "pixi exec --spec rattler-build==0.81.0 rattler-build build --experimental --recipe {{ recipe }} --output-dir build/prebuilt -c https://prefix.dev/conda-forge -c https://prefix.dev/robostack-jazzy" }
+prebuilt-recipe = "pixi exec --spec python=3.13 python installer/prebuilt/module_packages.py"
+# The modules `lucy add` downloads are built against the package of Lucy.
+prebuilt-package = { depends-on = [{ task = "prebuilt-build", args = ["installer/prebuilt/recipe.yaml"] }, "prebuilt-recipe", { task = "prebuilt-build", args = ["build/prebuilt-recipe/recipe.yaml"] }] }
 
 [feature.build.target.unix.tasks]
 ros-build = { cmd = "python installer/colcon_prune_stale.py && (colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev || colcon build --symlink-install --cmake-args -GNinja -DCMAKE_BUILD_TYPE=Release -Wno-dev) && bash installer/macos/link_workspace_libs.sh", inputs = ["modules", "build/lucy_colcon_defaults.yaml"], env = { COLCON_DEFAULTS_FILE = "build/lucy_colcon_defaults.yaml" }, depends-on = ["colcon-defaults"] }
@@ -153,6 +164,7 @@ ros-jazzy-joint-trajectory-controller = "*"
 ros-jazzy-joint-state-broadcaster = "*"
 ros-jazzy-forward-command-controller = "*"
 ros-jazzy-simulation-interfaces = "*"
+ros-jazzy-ros-gz-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
@@ -163,7 +175,7 @@ jinja2 = "*"
 # Installed but NOT the default RMW: lucyd units select it per instance via env
 # RMW_IMPLEMENTATION=rmw_zenoh_cpp. Pinned to the latest robostack-jazzy build (0.2.13,
 # linux-64/linux-aarch64/osx-64/osx-arm64/win-64); ships the rmw_zenohd router binary.
-ros-jazzy-rmw-zenoh-cpp = "0.2.13"
+ros-jazzy-rmw-zenoh-cpp = "==0.2.13"
 
 # RealSense is not a Pixi dependency. Build it locally when needed:
 #   ./installer/build_local_realsense.sh  (or LUCY_BUILD_REALSENSE=1 python3 install.py)
@@ -253,6 +265,10 @@ firmware-test = { cmd = "python modules/backends/hardware/scripts/firmware_cargo
 # serialport (firmwares/host + mcu_bridge) links libudev via pkg-config.
 libudev = "*"
 
+# --- mujoco (modules/backends/mujoco/module.toml) ---
+[feature.mujoco.dependencies]
+mujoco-python = ">=3.17,<4"
+
 # --- cli (modules/addons/cli/module.toml) ---
 [feature.cli.dependencies]
 ros-jazzy-ros-gz-interfaces = "*"
@@ -299,6 +315,7 @@ py-opencv = "*"
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "mujoco", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
+prebuilt = { features = ["prebuilt"], no-default-feature = true }

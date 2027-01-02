@@ -7,6 +7,9 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Button, Tooltip, Typography, Grid } from 'antd';
 import { SettingOutlined, ReadOutlined, ExportOutlined, UserOutlined } from '@ant-design/icons';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
+import { useHeld } from '../hooks/useSwitchHold';
+import { useIsSwitchHeld } from '../contexts/SwitchHoldContext';
+import { useRobotInstancesContext } from '../contexts/RobotInstancesContext';
 import { RosService } from '../Services/ros/ros.service';
 import { ConnectedClientsHandler } from '../Services/ros/handlers/ConnectedClients.handler';
 import {
@@ -20,6 +23,7 @@ const { useBreakpoint } = Grid;
 
 export const AppHeader: React.FC = () => {
     const { connectionStatus, isConnected, connect } = useRosConnection();
+    const { isAsking: isAskingLucyd } = useRobotInstancesContext();
     const [countState, setCountState] = useState<number>(0);
     const [isSettingsModalVisible, setIsSettingsModalVisible] = useState(false);
     const connectionStatusRef = useRef(connectionStatus);
@@ -40,6 +44,8 @@ export const AppHeader: React.FC = () => {
     }, []);
 
     useEffect(() => {
+        // lucyd names the robot's own bridge: dialling the default one first would drop it a moment later.
+        if (isAskingLucyd) return;
         let timer: ReturnType<typeof setInterval> | null = null;
 
         const checkAutoConnect = () => {
@@ -66,9 +72,12 @@ export const AppHeader: React.FC = () => {
             if (timer) clearInterval(timer);
             window.removeEventListener('autoConnectChanged', handleAutoConnectChange);
         };
-    }, [connect]);
+    }, [connect, isAskingLucyd]);
 
-    const bridgeColor = countState > 1 ? 'var(--color-status-warning)' : 'var(--color-highlight)';
+    const shown = useHeld({ isConnected, count: countState }, useIsSwitchHeld());
+    // Always drawn, a dash as wide as a digit: the buttons beside it must not move once the count is known.
+    const isCountKnown = shown.isConnected && shown.count > 0;
+    const bridgeColor = !isCountKnown ? 'var(--color-text-muted)' : shown.count > 1 ? 'var(--color-status-warning)' : 'var(--color-highlight)';
 
     const statusStyle: React.CSSProperties = {
         display: 'inline-flex',
@@ -82,7 +91,7 @@ export const AppHeader: React.FC = () => {
     const statusFrame = (color: string) =>
         ({ ...statusStyle, '--frame': `color-mix(in srgb, ${color} 45%, transparent)`, '--status-color': color }) as React.CSSProperties;
 
-    const statusIndicators = isConnected && (
+    const statusIndicators = (
         <Tooltip title="Number of connected clients to the ROS Bridge.">
             <div style={statusFrame(bridgeColor)} className="header-status-box">
                 <Text
@@ -94,7 +103,7 @@ export const AppHeader: React.FC = () => {
                         lineHeight: 1,
                     }}
                 >
-                    <UserOutlined style={{ marginRight: 4 }} />{countState}
+                    <UserOutlined style={{ marginRight: 4 }} />{isCountKnown ? shown.count : '–'}
                 </Text>
             </div>
         </Tooltip>

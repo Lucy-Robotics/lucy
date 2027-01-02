@@ -5,6 +5,7 @@
 
 import type { MessageInstance } from 'antd/es/message/interface';
 import type { ActiveHardwareFetchResult } from '../../../contexts/ActiveHardwareRosContext.tsx';
+import type { ActuatorModelChoices } from '../../../Utils/actuatorModelChoices.ts';
 
 export interface HardwareConfigEditorParams {
     messageApi: MessageInstance;
@@ -16,5 +17,6 @@ export interface HardwareConfigEditorParams {
     activeHardwareDoc: Record<string, unknown> | null;
     activeHardwareConfigName: string;
     activeHardwareFetchEpoch: number;
+    actuatorModelChoices: ActuatorModelChoices;
     refetchActiveHardware: () => Promise<ActiveHardwareFetchResult>;
 }

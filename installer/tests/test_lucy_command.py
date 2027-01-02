@@ -1,6 +1,5 @@
 import json
 import os
-import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +10,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import install  # noqa: E402
 import lucy_cli  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def state_of_the_test(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shim")
@@ -86,12 +90,34 @@ def test_lucy_finds_pixi_before_its_folder_is_on_the_path(tmp_path, monkeypatch)
     assert lucy_cli.run(["pixi"]) == 7
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_ctrl_c_stops_what_would_come_after_the_command(monkeypatch):
+    command = "import os, signal; os.kill(os.getppid(), signal.SIGINT); os.kill(os.getpid(), signal.SIGINT)"
+    with pytest.raises(KeyboardInterrupt):
+        lucy_cli.run([sys.executable, "-c", command])
+    monkeypatch.setattr(lucy_cli, "command", lambda args: lucy_cli.run([sys.executable, "-c", command]))
+    assert lucy_cli.main(["update"]) == 130
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_lucy_ends_after_the_command_that_lucyd_stops(tmp_path):
+    """lucyd kills the rest of the group as soon as lucy ends."""
+    ended = tmp_path / "ended"
+    command = ("import os, pathlib, signal, sys, time;"
+               f"signal.signal(signal.SIGTERM, lambda *_: (time.sleep(0.3), pathlib.Path({str(ended)!r}).touch(), sys.exit(0)));"
+               "os.killpg(0, signal.SIGTERM); time.sleep(5)")
+    lucy = f"import sys; sys.path.insert(0, {str(ROOT)!r}); import lucy_cli; lucy_cli.run([sys.executable, '-c', {command!r}])"
+    stopped = subprocess.run([sys.executable, "-c", lucy], start_new_session=True)
+    assert ended.is_file() and stopped.returncode == 143
+
+
 @pytest.fixture
 def clone(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(lucy_cli, "ROOT", tmp_path)
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: calls.append(list(a)) or 0)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: calls.append(list(a)) or 0)
     monkeypatch.setattr(lucy_cli, "restart_running_lucy", lambda: False)
+    monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: 0)
     (tmp_path / "installer").mkdir(parents=True)
     (tmp_path / "installer" / "modules.json").write_text((ROOT / "modules.json").read_text())
     return tmp_path, calls
@@ -132,6 +158,13 @@ def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     assert "core is always installed" in capsys.readouterr().err
 
 
+def test_the_panel_adds_and_removes_modules_in_one_install(clone):
+    root, calls = clone
+    _select(root, ["teleop_hand", "poses", "so_arm101_urdf"])
+    assert lucy_cli.main(["__change", "random+-poses+reset+-teleop_hand"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf,random,reset"]]
+
+
 def test_without_a_saved_selection_remove_starts_from_every_module(clone):
     root, calls = clone
     assert lucy_cli.main(["remove", "gazebo"]) == 0
@@ -143,8 +176,9 @@ def test_update_pulls_then_installs(clone, monkeypatch):
     (root / ".git").mkdir()
     ran = []
     monkeypatch.setattr(lucy_cli, "run", lambda cmd, env=None: ran.append(cmd) or 0)
+    monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: ran.append(list(script)) or 0)
     assert lucy_cli.main(["update"]) == 0
-    assert ran == [["git", "pull", "--ff-only"]] and calls == [[]]
+    assert ran == [["git", "pull", "--ff-only"], ["installer/module_commands.py", "update"]] and calls == [[]]
 
 
 def test_build_rebuilds_like_the_old_rebuild_entry(clone):
@@ -199,52 +233,20 @@ def test_a_change_restarts_a_running_lucy_once_its_install_succeeds(clone, monke
     assert "Restarting the running Lucy to load teleop_hand." in capsys.readouterr().out
     _select(root, ["so_arm101_urdf", "teleop_hand"])
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
-    monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: 1)
     assert lucy_cli.main(["remove", "teleop_hand"]) == 1
     assert restarts == [1] and "Restarting" not in capsys.readouterr().out
 
 
-def _lucyd_listening(root):
-    server = socket.create_server(("127.0.0.1", 0))
-    address = f"127.0.0.1:{server.getsockname()[1]}"
-    (root / ".lucy" / "run").mkdir(parents=True)
-    (root / ".lucy" / "run" / "lucyd.addr").write_text(address)
-    return server, address
-
-
-def test_a_change_reloads_the_running_lucyd_of_this_clone(clone, monkeypatch, capsys):
-    root, calls = clone
+def test_a_change_reloads_the_running_lucy_once_its_install_succeeds(clone, monkeypatch):
+    root, _ = clone
     _select(root, ["so_arm101_urdf"])
-    commands = []
-    monkeypatch.setattr(lucy_cli, "run", lambda command: commands.append(command) or 0)
-    monkeypatch.setattr(lucy_cli.module_selection, "current_environment", lambda root: "local")
-    server, address = _lucyd_listening(root)
-    with server:
-        assert lucy_cli.main(["add", "teleop_hand"]) == 0
-        assert commands == [["pixi", "run", "-e", "local", "lucyctl", "--", "--address", address, "reload"]]
-        assert "The running Lucy now follows the change of teleop_hand." in capsys.readouterr().out
-        monkeypatch.setattr(lucy_cli, "install_py", lambda *a: 1)
-        assert lucy_cli.main(["add", "teleop_gamepad"]) == 1
-        assert len(commands) == 1
-
-
-def test_a_refused_reload_keeps_the_install_and_says_to_restart_lucy(clone, monkeypatch, capsys):
-    root, calls = clone
-    _select(root, ["so_arm101_urdf"])
-    monkeypatch.setattr(lucy_cli, "run", lambda command: 1)
-    server, _ = _lucyd_listening(root)
-    with server:
-        assert lucy_cli.main(["add", "teleop_hand"]) == 0
-    assert "quit it and run lucy again" in capsys.readouterr().err
-
-
-def test_the_address_left_by_a_dead_lucyd_is_ignored(clone, monkeypatch):
-    root, calls = clone
-    _select(root, ["so_arm101_urdf"])
-    monkeypatch.setattr(lucy_cli, "run", lambda command: pytest.fail("no lucyd to reload"))
-    server, _ = _lucyd_listening(root)
-    server.close()
+    scripts = []
+    monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: scripts.append(script) or 0)
     assert lucy_cli.main(["add", "teleop_hand"]) == 0
+    assert scripts == [("installer/running_lucy.py", "reload")]
+    monkeypatch.setattr(lucy_cli, "install_modules", lambda *a: 1)
+    assert lucy_cli.main(["add", "teleop_gamepad"]) == 1 and len(scripts) == 1
 
 
 def test_a_change_says_nothing_more_when_no_lucy_runs(clone, capsys):
@@ -321,11 +323,18 @@ def test_list_refuses_an_unknown_type_and_names_the_valid_ones(clone, capsys):
     assert "robots" in capsys.readouterr().err
 
 
+def test_the_help_lists_every_command(clone, capsys):
+    for args in (["help"], ["--help"], ["-h"]):
+        assert lucy_cli.main(args) == 0
+        out = capsys.readouterr().out
+        assert [name for name in lucy_cli.build_parser()[1] if f"\n    lucy {name} " not in out] == []
+
+
 def test_the_help_shows_the_list_types_and_an_example(clone, capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "200")
-    for args in (["--help"], ["list", "--help"]):
-        with pytest.raises(SystemExit):
-            lucy_cli.main(args)
+    assert lucy_cli.main(["help"]) == 0
+    with pytest.raises(SystemExit):
+        lucy_cli.main(["help", "list"])
     out = capsys.readouterr().out
     assert "list the modules, or one type: lucy list robots" in out
     assert all(kind in out for kind in ("robots", "addons", "backends", "all (default: all)", "example: lucy list robots"))

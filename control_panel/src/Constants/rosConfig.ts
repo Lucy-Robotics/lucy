@@ -18,7 +18,7 @@ export interface JointLimitRad {
   maxRad: number;
   /** Default / rest servo angle for this joint (radians). */
   defaultRad: number;
-  /** Calibration used to convert slider (servo rad) ↔ trajectory (URDF rad). */
+  /** Calibration `toJointSpace` reads to turn these servo angles into joint angles. */
   mapping: JointMapping;
 }
 

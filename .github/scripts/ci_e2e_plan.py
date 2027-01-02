@@ -26,6 +26,30 @@ CORE = "core"
 IGNORED_DIRS = ("docs/", "apps/")
 IGNORED_NAMES = (".gitignore", "LICENSE", "codecov.yml", "dependabot.yml")
 E2E_WORKFLOWS = (".github/workflows/e2e-minimal.yml", ".github/workflows/e2e-modules.yml")
+TWO_CLIENTS_CODE = (
+    ".github/scripts/ci_two_clients.py",
+    "control_panel/src/Pages/RobotControlPanel.tsx",
+    "control_panel/src/Services/api/jointFrame.ts",
+    "control_panel/src/Services/api/robotStream.ts",
+    "control_panel/src/Services/ros/handlers/ControlMode.handler.ts",
+    "control_panel/src/Services/ros/handlers/JointState.handler.ts",
+    "control_panel/src/Services/ros/ros.service.ts",
+    "control_panel/src/Services/ros/subscribeTopic.ts",
+    "control_panel/src/Services/ros/takeControlFromCurrentPose.ts",
+    "control_panel/src/Utils/clientIdentity.ts",
+    "control_panel/src/Utils/jointFeedback.utils.ts",
+    "modules/core/api/src/bridge/",
+    "modules/core/api/src/controllers.rs",
+    "modules/core/api/src/robot.rs",
+    "modules/core/api/src/ros_link.rs",
+    "modules/core/api/src/routes.rs",
+    "modules/core/api/src/stream.rs",
+    "modules/core/api/src/trajectories.rs",
+    "modules/core/config_pipeline/lucy_config_pipeline/core/control_arbitration.py",
+    "modules/core/config_pipeline/lucy_config_pipeline/ros/client_registry_node.py",
+    "modules/core/module.toml",
+    "modules/core/msgs/srv/ClientControl.srv",
+)
 UNIT_TEST = re.compile(r"(^|/)tests?/.*\.(py|ts)$")
 
 
@@ -85,7 +109,9 @@ def module_jobs(tested: Iterable[str], platforms: Iterable[str], cat: dict, root
     return jobs
 
 
-def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = False) -> dict:
+def plan(
+    paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = False, on: Iterable[str] = PLATFORMS
+) -> dict:
     paths = [p for p in paths if can_break_e2e(p)]
     ids = [m["id"] for m in cat["modules"]]
     touched = None if everything else touched_modules(paths, root)
@@ -97,27 +123,30 @@ def plan(paths: Iterable[str], cat: dict, root: Path = ROOT, everything: bool = 
     e2e = [mid for mid in MINIMAL_E2E if mid in tested]
     robot_ids = {m["id"] for m in cat["modules"] if m["module_type"] == "robot"}
     robots = [mid for mid in e2e if mid in robot_ids] or [DEFAULT_ROBOT]
-    platforms = list(PLATFORMS) if everything else platforms_for(paths)
+    platforms = list(on) if everything else platforms_for(paths)
     module_e2e = ids if everything else modules_needing_their_e2e(changed_modules(paths, root), cat)
     return {
         "run": bool(e2e),
         "modules": resolve(e2e + [MINIMAL_BACKEND, PANEL] + PANEL_E2E_ADDONS + robots, cat) if e2e else [],
         "robots": robots if e2e else [],
         "platforms": [PLATFORMS[p] for p in platforms],
+        "two_clients": everything or any(p.startswith(TWO_CLIENTS_CODE) for p in paths),
         "module_e2e": module_jobs(module_e2e, platforms, cat, root),
     }
 
 
 def main() -> None:
     args = sys.argv[1:]
-    everything = args == ["--all"]
-    paths = [] if everything else args or sys.stdin.read().split()
-    result = plan(paths, catalog(), everything=everything)
+    if args[:1] == ["--all"]:
+        result = plan([], catalog(), everything=True, on=args[1:] or PLATFORMS)
+    else:
+        result = plan(args or sys.stdin.read().split(), catalog())
     lines = [
         f"run={str(result['run']).lower()}",
         f"modules={','.join(result['modules'])}",
         f"robots={' '.join(result['robots'])}",
         f"platforms={json.dumps(result['platforms'], separators=(',', ':'))}",
+        f"two_clients={str(result['two_clients']).lower()}",
         f"module_e2e={json.dumps(result['module_e2e'], separators=(',', ':'))}",
     ]
     print("\n".join(lines))

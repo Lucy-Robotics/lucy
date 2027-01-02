@@ -9,8 +9,11 @@ import shutil
 from lucy_config_generator.definition import DEFINITION_KEY
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.definition import with_actuator_models_of
+from lucy_config_generator.fitted_actuators import FITTED_ACTUATORS_KEY
 from lucy_config_generator.root_blocks import read_root_block
 from lucy_config_generator.root_blocks import strip_root_block
+from lucy_config_store.config_lock import configuration_lock
+from lucy_config_store.seeding import DEFAULT_PRESET
 from lucy_config_store.seeding import with_meta
 import yaml
 
@@ -35,22 +38,45 @@ class ConfigStorePresetsMixin:
         path = self._named_path(config_name)
         if not path.is_file():
             raise FileNotFoundError(path)
-        return self._with_actuator_models(path.read_text(encoding="utf-8"))
+        return self.with_actuator_models(path.read_text(encoding="utf-8"))
 
     def read_active_yaml(self) -> str:
         if not self.active_yaml.is_file():
             raise FileNotFoundError(self.active_yaml)
-        return self._with_actuator_models(self.active_yaml.read_text(encoding="utf-8"))
+        return self.with_actuator_models(self.active_yaml.read_text(encoding="utf-8"))
 
-    def _with_actuator_models(self, text: str) -> str:
+    def with_actuator_models(self, text: str) -> str:
         default = self._named_path("default")
-        if not default.is_file():
-            return text
-        return with_actuator_models_of(default.read_text(encoding="utf-8"), text)
+        definition = default.read_text(encoding="utf-8") if default.is_file() else ""
+        return with_actuator_models_of(definition, text)
 
     def write_named_yaml(self, config_name: str, config_yaml: str) -> Path:
+        if not self._is_default_preset(config_name):
+            return self._write_named_yaml_unlocked(config_name, config_yaml)
+        with configuration_lock(self.config_dir):
+            return self._write_named_yaml_unlocked(config_name, config_yaml)
+
+    def save_and_activate(self, config_name: str, config_yaml: str) -> str:
+        with configuration_lock(self.config_dir):
+            self._write_named_yaml_unlocked(config_name, config_yaml)
+            return self._activate_unlocked(config_name)
+
+    def _is_default_preset(self, config_name: str) -> bool:
+        path, default = self._named_path(config_name), self._named_path(DEFAULT_PRESET)
+        if path == default:
+            return True
+        return path.exists() and default.exists() and path.samefile(default)
+
+    def _write_named_yaml_unlocked(self, config_name: str, config_yaml: str) -> Path:
         self.ensure_layout()
         path = self._named_path(config_name)
+        if self._is_default_preset(config_name) and read_root_block(
+            config_yaml, FITTED_ACTUATORS_KEY
+        ):
+            raise ValueError(
+                f"{FITTED_ACTUATORS_KEY}: the default preset keeps the models of the "
+                "robot, save under another name"
+            )
         atomic_write_text(path, strip_root_block(config_yaml, META_KEY))
         return path
 
@@ -73,6 +99,10 @@ class ConfigStorePresetsMixin:
         return _calibration_block(text)
 
     def activate(self, config_name: str) -> str:
+        with configuration_lock(self.config_dir):
+            return self._activate_unlocked(config_name)
+
+    def _activate_unlocked(self, config_name: str) -> str:
         self.ensure_layout()
         src = self._named_path(config_name)
         if not src.is_file():
@@ -104,6 +134,10 @@ class ConfigStorePresetsMixin:
         return backup_name
 
     def delete(self, config_name: str) -> None:
+        with configuration_lock(self.config_dir):
+            self._delete_unlocked(config_name)
+
+    def _delete_unlocked(self, config_name: str) -> None:
         active = self.get_active_name()
         if config_name in {"default", active}:
             raise ValueError("cannot delete default or active config")

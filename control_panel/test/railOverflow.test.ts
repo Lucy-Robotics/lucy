@@ -27,3 +27,10 @@ test('a group left empty is dropped', () => {
     assert.deepEqual(shown.map((group) => group.key), ['pose']);
     assert.deepEqual(hidden, ['hand', 'logs', 'camera', 'debug']);
 });
+
+test('a pinned group stays on the rail when the others overflow', () => {
+    const pinned = { key: 'addons', label: 'Addons', items: ['addons'], pinEnd: true };
+    const { shown, hidden } = splitRailOverflow([...groups, pinned], 4);
+    assert.deepEqual(shown.map((group) => group.items), [['reset', 'hand'], ['addons']]);
+    assert.deepEqual(hidden, ['logs', 'camera', 'debug']);
+});

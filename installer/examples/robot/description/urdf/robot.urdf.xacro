@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!-- What the robot looks like and how it moves: links are its parts, joints link them (meters, radians).
+     For a mesh: <mesh filename="file://$(arg base_path)/meshes/part.stl"/>, in description/meshes/. -->
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="example_robot">
+  <!-- Lucy fills these. -->
+  <xacro:arg name="base_path" default="."/>
+  <xacro:arg name="use_mock_hardware" default="false"/>
+  <xacro:arg name="ros2_control_dir" default=""/>
+  <xacro:arg name="ros2_control_file" default=""/>
+
+  <xacro:macro name="part" params="link radius length color">
+    <link name="${link}">
+      <visual>
+        <origin xyz="0 0 ${length / 2}"/>
+        <geometry>
+          <cylinder radius="${radius}" length="${length}"/>
+        </geometry>
+        <material name="${link}_color">
+          <color rgba="${color}"/>
+        </material>
+      </visual>
+    </link>
+  </xacro:macro>
+
+  <xacro:macro name="hinge" params="joint parent child height axis">
+    <joint name="${joint}" type="revolute">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="0 0 ${height}"/>
+      <axis xyz="${axis}"/>
+      <limit lower="-1.57" upper="1.57" effort="3" velocity="3"/>
+    </joint>
+  </xacro:macro>
+
+  <link name="base_link"/>
+  <joint name="base_fixed" type="fixed">
+    <parent link="base_link"/>
+    <child link="base"/>
+  </joint>
+  <xacro:part link="base" radius="0.06" length="0.04" color="0.25 0.25 0.25 1"/>
+  <xacro:part link="arm" radius="0.02" length="0.15" color="1 0.5 0.1 1"/>
+  <xacro:part link="hand" radius="0.015" length="0.1" color="0.2 0.7 1 1"/>
+  <xacro:hinge joint="shoulder" parent="base" child="arm" height="0.04" axis="0 1 0"/>
+  <xacro:hinge joint="elbow" parent="arm" child="hand" height="0.15" axis="0 1 0"/>
+
+  <!-- The motors, written by Lucy from config/robot_definition.yaml. -->
+  <xacro:if value="${'$(arg ros2_control_dir)' != ''}">
+    <xacro:include filename="$(arg ros2_control_dir)/$(arg ros2_control_file)"/>
+  </xacro:if>
+</robot>

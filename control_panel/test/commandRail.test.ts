@@ -28,6 +28,18 @@ test('on a phone, MORE shows the hidden buttons with their short titles and clos
     await view.unmount();
 });
 
+test('on a phone, the pinned group comes last, after MORE', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 250 });
+    const items = ['Poses', 'Random', 'Stream', 'Gamepad'].map((label) => ({ key: label, icon: null, label }));
+    const groups = [
+        { key: 'features', label: 'Features', items },
+        { key: 'addons', label: 'Addons', pinEnd: true, items: [{ key: 'addons', icon: null, label: 'Manage addons' }] },
+    ];
+    const view = await render(React.createElement(CommandRail, { orientation: 'horizontal', groups }));
+    assert.deepEqual([...view.container.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')), ['Poses', 'Random', 'More', 'Manage addons']);
+    await view.unmount();
+});
+
 test('a rail button is named by its label and hides its icon from screen readers', async () => {
     const icon = React.createElement('span', { role: 'img' });
     const groups = [{ key: 'all', label: 'All', items: [{ key: 'gamepad', icon, label: 'Gamepad' }] }];

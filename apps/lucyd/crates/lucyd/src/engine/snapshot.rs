@@ -175,6 +175,7 @@ pub fn kill_leftovers(instances: &[InstanceSnapshot]) -> bool {
 
 #[cfg(unix)]
 fn reap_groups(instances: &[InstanceSnapshot]) {
+    use crate::port_claim::port_free;
     let mut killed: Vec<u32> = Vec::new();
     for instance in instances {
         for unit in &instance.units {
@@ -184,12 +185,17 @@ fn reap_groups(instances: &[InstanceSnapshot]) {
             }
         }
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    while std::time::Instant::now() < deadline
-        && killed
+    let is_any_running = || {
+        killed
             .iter()
             .any(|pid| unsafe { libc::killpg(*pid as libc::pid_t, 0) } == 0)
-    {
+    };
+    let is_any_port_taken = || {
+        let mut ports = instances.iter().flat_map(|entry| entry.port_of.values());
+        ports.any(|port| !port_free(*port))
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while std::time::Instant::now() < deadline && (is_any_running() || is_any_port_taken()) {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }

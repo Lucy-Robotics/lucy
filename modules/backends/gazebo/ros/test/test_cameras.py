@@ -1,5 +1,5 @@
 from lucy_gazebo import cameras as gazebo_cameras
-from lucy_gazebo.cameras import sim_camera_topics
+from lucy_gazebo.generated import gazebo_bridge_cameras
 import pytest
 
 
@@ -18,11 +18,14 @@ def test_only_simulated_cameras_with_both_topics_get_a_compressor():
         {"topic": " ", "compressed_topic": "/blank", "link": "x"},
         "not a camera",
     ]
-    assert sim_camera_topics({"cameras": cameras}) == [
+    for index, camera in enumerate(cameras[:-1]):
+        camera.update(name=f"camera{index}")
+    simulated = gazebo_bridge_cameras({"cameras": cameras})
+    assert [(c["topic"], c["compressed_topic"]) for c in simulated] == [
         ("/head/image", "/head/jpeg"),
         ("/world/image", "/world/jpeg"),
     ]
-    assert sim_camera_topics({"cameras": "none"}) == []
+    assert gazebo_bridge_cameras({"cameras": "none"}) == []
 
 
 @pytest.mark.parametrize("ros_distro", ["jazzy", "humble"])

@@ -24,6 +24,7 @@ export interface GetConfigResponse {
     flashed_at: string;
     /** Specs of the actuator models the config uses, keyed by model; absent on older servers. */
     actuator_models_yaml?: string;
+    actuator_model_choices_yaml?: string;
 }
 
 export interface SaveConfigResponse {

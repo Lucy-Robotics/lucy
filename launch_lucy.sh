@@ -5,8 +5,8 @@
 #
 # Usage:
 #   ./launch_lucy.sh                lucyd (started in the background if not running) + the control
-#                                   panel + lucy-tui, the terminal interface (default; --panel
-#                                   without a terminal)
+#                                   panel + a simulated arm + lucy-tui, the terminal interface
+#                                   (default; without lucy-tui when there is no terminal)
 #   ./launch_lucy.sh --tui          lucyd + lucy-tui, without starting the control panel
 #   ./launch_lucy.sh --panel        lucyd + the control panel, then gives the terminal back
 #   ./launch_lucy.sh --legacy       tmux + Control Center launcher (Python, being replaced; no backend:=hardware)
@@ -110,100 +110,13 @@ if [[ ! -f "$REPO_ROOT/install/setup.bash" && ! -f "$REPO_ROOT/install/setup.bat
   exit 1
 fi
 
-lucyd_reachable() {
-  local address
-  address="$(cat "$REPO_ROOT/.lucy/run/lucyd.addr" 2>/dev/null)" || return 1
-  host_port_in_use "${address##*:}"
-}
-
-# The first `pixi run lucyd` compiles it (cargo run --release): give it minutes.
-LUCYD_START_TIMEOUT_S="${LUCYD_START_TIMEOUT_S:-900}"
-# A target wanting control_panel.dev: stopping a robot from the panel leaves the panel up.
-PANEL_UNIT="control_panel.session"
-
-start_lucyd() {
-  lucyd_reachable && return 0
-  mkdir -p "$REPO_ROOT/.lucy"
-  local port ws_port
-  port="$(resolve_host_port lucyd 7420)"
-  ws_port="$(resolve_host_port 'lucyd websocket' "$((port + 1))")"
-  export LUCYD_LISTEN="${LUCYD_LISTEN:-127.0.0.1:$port}" LUCYD_WS_LISTEN="${LUCYD_WS_LISTEN:-127.0.0.1:$ws_port}"
-  echo "Starting lucyd (log: .lucy/lucyd.log)"
-  nohup pixi run -e "$PIXI_ENV" lucyd >"$REPO_ROOT/.lucy/lucyd.log" 2>&1 &
-  local pid=$! waited=0
-  until lucyd_reachable; do
-    if ! kill -0 "$pid" 2>/dev/null || (( waited >= LUCYD_START_TIMEOUT_S )); then
-      echo "lucyd did not start. Last lines of .lucy/lucyd.log:" >&2
-      tail -n 20 "$REPO_ROOT/.lucy/lucyd.log" >&2
-      return 1
-    fi
-    (( waited % 15 == 14 )) && echo "Waiting for lucyd (first start builds it)..."
-    sleep 1
-    waited=$((waited + 1))
-  done
-}
-
-# A lucyd started before this unit existed must re-read the module.toml files.
-start_panel() {
-  pixi run -e "$PIXI_ENV" lucyctl -- start "$PANEL_UNIT" "$@" 2>/dev/null \
-    || { pixi run -e "$PIXI_ENV" lucyctl -- reload \
-         && pixi run -e "$PIXI_ENV" lucyctl -- start "$PANEL_UNIT" "$@"; }
-}
-
-prepare_tui() {
-  local port scheme ip
-  port="$(vite_listen_port_from_envfile || echo 4004)"
-  scheme="$(vite_scheme_from_envfile)"
-  export LUCY_PANEL_URL="${scheme}://localhost:${port}" LUCY_PANEL_NETWORK_URLS=""
-  for ip in $(python3 "$SCRIPT_DIR/launcher/network_ips.py" 2>/dev/null); do
-    LUCY_PANEL_NETWORK_URLS+="${scheme}://${ip}:${port} "
-  done
-  if host_port_in_use "$port"; then
-    export LUCY_NO_OPEN=1
-  fi
-}
-
-open_tui() {
-  local rc=0
-  pixi run -e "$PIXI_ENV" lucy-tui || rc=$?
-  if lucyd_reachable; then
-    echo "Lucy keeps running in the background: ./lucy opens it again, pixi run lucyctl -- shutdown stops it."
-  fi
-  exit "$rc"
-}
-
-if [[ $# -eq 0 ]]; then
-  if [[ "${LUCY_LAUNCHER:-}" == legacy ]]; then
-    set -- --legacy
-  elif [[ ! -t 0 || ! -t 1 ]]; then
-    set -- --panel
-  fi
+if [[ $# -eq 0 && "${LUCY_LAUNCHER:-}" == legacy ]]; then
+  set -- --legacy
 fi
 case "${1:-}" in
   --legacy) shift ;;
   --headless|--shell) ;;
-  --tui)
-    start_lucyd
-    prepare_tui
-    open_tui
-    ;;
-  "")
-    start_lucyd
-    prepare_tui
-    start_panel || true
-    open_tui
-    ;;
-  *)
-    start_lucyd
-    # Robots are started from the panel's robot menu, not here.
-    start_panel --wait
-    panel_port="$(vite_listen_port_from_envfile || echo 4004)"
-    echo
-    echo "Lucy is running. Open the control panel and start a robot from its robot menu:"
-    echo "  $(vite_scheme_from_envfile)://localhost:${panel_port}"
-    echo "lucyd keeps running in the background. Stop everything with: pixi run lucyctl -- shutdown"
-    exit 0
-    ;;
+  *) exec pixi run -e "$PIXI_ENV" python installer/lucy_start.py "$@" ;;
 esac
 
 # Control Center instance (--legacy). A launcher already shown in a terminal belongs to

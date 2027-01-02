@@ -100,7 +100,7 @@ impl App {
                 plan.tools.push(tool(unit, &robot));
                 Ok(plan)
             }
-            Row::Section(_) | Row::Link(_) => Ok(Plan::default()),
+            Row::Section(_) | Row::Link(_) | Row::Headless => Ok(Plan::default()),
         }
     }
 

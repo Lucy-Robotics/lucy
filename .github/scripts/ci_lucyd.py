@@ -42,7 +42,7 @@ def lucyctl(*args: str, check: bool = True) -> None:
 
 
 def start_lucy() -> None:
-    subprocess.run(["bash", "launch_lucy.sh"], cwd=ROOT, check=True)
+    subprocess.run(["bash", "launch_lucy.sh", "--panel"], cwd=ROOT, check=True)
     wait_for("the control panel", lambda: port_open(PANEL_PORT), START_TIMEOUT_S)
 
 

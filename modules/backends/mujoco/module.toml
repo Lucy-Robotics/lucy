@@ -1,0 +1,82 @@
+name = "MuJoCo"
+summary = "Physics simulation behind the real robot's control chain."
+
+requires = ["core", "hardware"]
+
+[pixi.dependencies]
+mujoco-python = ">=3.17,<4"
+
+[e2e]
+platforms = ["linux", "macos"]
+
+[units."robot@"]
+type = "target"
+description = "Robot simulated in MuJoCo"
+requires = ["core.zenohd@%i", "mujoco.stack@%i"]
+wants = ["core.api@%i", "core.config@%i"]
+
+[[units."robot@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+
+# What a config change rebuilds: the config pipeline restarts this target, not robot@.
+[units."stack@"]
+type = "target"
+description = "Robot stack of a MuJoCo instance: URDF, ros2_control, controllers, torque gate, simulation"
+requires = ["mujoco.urdf@%i", "core.rsp@%i", "mujoco.control@%i", "mujoco.controllers@%i",
+            "mujoco.sim@%i"]
+# Only a want: the gate leaves at once when the robot has no motor.
+wants = ["mujoco.torque@%i"]
+slots = ["backend"]
+
+[[units."stack@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+
+[units."urdf@"]
+type = "oneshot"
+description = "Write the hardware URDF, marked as simulated and with meshes MuJoCo can read, and controllers.yaml"
+exec = ["python", "-m", "lucy_mujoco.stack", "%w/modules/robots/%1", "%t/%i"]
+before = ["core.rsp@%i", "mujoco.control@%i", "mujoco.sim@%i"]
+
+[units."control@"]
+type = "service"
+description = "ros2_control_node on the Lucy hardware interface"
+exec = ["ros2", "run", "controller_manager", "ros2_control_node", "--ros-args",
+        "--params-file", "%t/%i/controllers.yaml", "-r", "~/robot_description:=/robot_description"]
+env = { LUCY_SHM_DIR = "%t/%i/shm" }
+requires = ["core.zenohd@%i", "mujoco.urdf@%i"]
+after = ["core.zenohd@%i", "core.rsp@%i", "mujoco.urdf@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+# Requires ros2_control, whose restart makes a new shared memory segment.
+[units."sim@"]
+type = "service"
+description = "MuJoCo, in place of the firmware of the robot"
+exec = ["ros2", "run", "lucy_mujoco", "mujoco-bridge", "%t/%i/robot.urdf", "%w/.lucy/headless"]
+env = { LUCY_SHM_DIR = "%t/%i/shm" }
+ready = { exec = ["python", "-m", "lucy_mujoco.wait_for_simulation", "%t/%i/robot.urdf"], timeout = 90 }
+requires = ["mujoco.control@%i"]
+after = ["mujoco.control@%i"]
+restart = "on-failure"
+restart_sec = 2
+
+[units."controllers@"]
+type = "oneshot"
+description = "Load and activate the controllers of controllers.yaml"
+exec = ["python", "-m", "lucy_config_generator.spawn_controllers", "%t/%i/controllers.yaml"]
+requires = ["mujoco.control@%i"]
+after = ["core.zenohd@%i", "mujoco.control@%i"]
+
+# As hardware.torque@: only ordered after core.config@, so a reload never restarts it.
+[units."torque@"]
+type = "service"
+description = "Torque gate: Control Robot ON/OFF writes the torque_enable controllers"
+exec = ["python", "%w/modules/backends/hardware/scripts/torque_gate.py", "%t/%i/controllers.yaml"]
+requires = ["core.zenohd@%i", "mujoco.control@%i"]
+after = ["core.zenohd@%i", "core.config@%i", "mujoco.urdf@%i"]
+restart = "on-failure"
+restart_sec = 2

@@ -2,14 +2,16 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use anyhow::{bail, Context, Result};
 use lucyd_proto::address::daemon_address;
 use lucyd_proto::{Client, Command, Event, Reply};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::time::timeout;
 
 use crate::app::Input;
 use crate::launch::request_key;
 
-const RETRY: Duration = Duration::from_secs(1);
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub enum Target {
     Fixed(SocketAddr),
@@ -17,7 +19,7 @@ pub enum Target {
 }
 
 impl Target {
-    fn address(&self) -> SocketAddr {
+    pub fn address(&self) -> SocketAddr {
         match self {
             Target::Fixed(address) => *address,
             Target::Workspace(workspace) => daemon_address(workspace.as_deref()),
@@ -25,42 +27,43 @@ impl Target {
     }
 }
 
-pub fn spawn(target: Target, inputs: UnboundedSender<Input>) -> UnboundedSender<Command> {
-    let (commands, receiver) = unbounded_channel();
-    tokio::spawn(run(target, inputs, receiver));
-    commands
+pub struct Connection {
+    client: Client,
+    events: UnboundedReceiver<Event>,
+    pub workspace: String,
 }
 
-async fn run(
-    target: Target,
-    inputs: UnboundedSender<Input>,
-    mut commands: UnboundedReceiver<Command>,
-) {
-    loop {
-        let address = target.address();
-        let _ = inputs.send(Input::Connecting { address });
-        if let Ok((client, events)) = Client::connect(address).await {
-            if let Ok(Reply::Hello {
-                daemon_version,
-                workspace,
-                ..
-            }) = client.hello().await
-            {
-                let _ = inputs.send(Input::Connected {
-                    address,
-                    version: daemon_version,
-                    workspace,
-                });
-                session(client, events, &inputs, &mut commands).await;
-                let _ = inputs.send(Input::Disconnected);
-            }
-        }
-        while commands.try_recv().is_ok() {}
-        tokio::time::sleep(RETRY).await;
-        if inputs.is_closed() {
-            return;
-        }
+pub async fn connect(address: SocketAddr) -> Result<Connection> {
+    timeout(ANSWER_TIMEOUT, greet(address))
+        .await
+        .with_context(|| format!("lucyd does not answer at {address}"))?
+}
+
+async fn greet(address: SocketAddr) -> Result<Connection> {
+    let (client, events) = Client::connect(address)
+        .await
+        .context("lucyd is not running, start it with `pixi run lucyd`")?;
+    match client.hello().await? {
+        Reply::Hello { workspace, .. } => Ok(Connection {
+            client,
+            events,
+            workspace,
+        }),
+        other => bail!("unexpected hello reply {other:?}"),
     }
+}
+
+pub fn spawn(connection: Connection, inputs: UnboundedSender<Input>) -> UnboundedSender<Command> {
+    let (commands, mut receiver) = unbounded_channel();
+    for command in [Command::Subscribe, Command::List, Command::Instances] {
+        let _ = commands.send(command);
+    }
+    tokio::spawn(async move {
+        let Connection { client, events, .. } = connection;
+        session(client, events, &inputs, &mut receiver).await;
+        let _ = inputs.send(Input::Disconnected);
+    });
+    commands
 }
 
 async fn session(
@@ -103,11 +106,11 @@ fn from_event(event: Event) -> Input {
             unit, state, job, ..
         } => Input::State { unit, state, job },
         Event::Reloaded => Input::Reloaded,
-        Event::ShuttingDown => Input::Failed("lucyd is shutting down".into()),
+        Event::ShuttingDown => Input::ShuttingDown,
     }
 }
 
-fn from_reply(asked: Option<String>, reply: anyhow::Result<Reply>) -> Option<Input> {
+fn from_reply(asked: Option<String>, reply: Result<Reply>) -> Option<Input> {
     match reply {
         Ok(Reply::Modules { modules }) => Some(Input::Modules(modules)),
         Ok(Reply::Unit { unit }) => Some(Input::Detail(unit)),
@@ -116,5 +119,68 @@ fn from_reply(asked: Option<String>, reply: anyhow::Result<Reply>) -> Option<Inp
         Ok(Reply::Started { unit }) => asked.map(|asked| Input::Started { asked, unit }),
         Ok(Reply::Hello { .. } | Reply::Done) => None,
         Err(error) => Some(Input::Failed(error.to_string())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lucyd_proto::{DaemonPhase, ServerMessage, PROTO_VERSION};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::net::TcpListener;
+
+    use super::*;
+
+    async fn listener() -> (TcpListener, SocketAddr) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        (listener, address)
+    }
+
+    async fn refusal(address: SocketAddr) -> String {
+        let error = connect(address).await.err().expect("lucyd must be refused");
+        format!("{error:#}")
+    }
+
+    #[tokio::test]
+    async fn without_lucyd_the_error_says_how_to_start_it() {
+        let (listener, address) = listener().await;
+        drop(listener);
+        let error = refusal(address).await;
+        assert!(error.contains("pixi run lucyd"), "{error}");
+        assert!(error.contains(&address.to_string()), "{error}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_port_that_never_answers_is_refused() {
+        let (_listener, address) = listener().await;
+        let error = refusal(address).await;
+        assert!(error.contains("does not answer"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn a_session_lists_the_units_then_reports_the_death_of_lucyd() {
+        let (listener, address) = listener().await;
+        let daemon = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let (read, mut write) = stream.into_split();
+            let mut lines = BufReader::new(read).lines();
+            lines.next_line().await.unwrap();
+            let hello = Reply::Hello {
+                daemon_version: "0.1.0".into(),
+                proto: PROTO_VERSION,
+                workspace: "/ws".into(),
+                phase: DaemonPhase::Running,
+            };
+            let answer = ServerMessage::response(1, Ok(hello));
+            let line = serde_json::to_string(&answer).unwrap() + "\n";
+            write.write_all(line.as_bytes()).await.unwrap();
+            lines.next_line().await.unwrap().unwrap()
+        });
+        let connection = connect(address).await.unwrap();
+        assert_eq!(connection.workspace, "/ws");
+        let (inputs, mut received) = unbounded_channel();
+        let _commands = spawn(connection, inputs);
+        assert!(daemon.await.unwrap().contains("subscribe"));
+        while received.recv().await.expect("the loss is reported") != Input::Disconnected {}
     }
 }

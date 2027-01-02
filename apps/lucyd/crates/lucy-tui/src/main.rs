@@ -1,5 +1,6 @@
 mod app;
 mod catalog;
+mod headless;
 mod keys;
 mod last_robot;
 mod launch;
@@ -9,10 +10,10 @@ mod rows;
 mod ui;
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 use clap::Parser;
 use crossterm::event::EventStream;
 use futures::StreamExt;
@@ -38,6 +39,13 @@ fn is_set(variable: &str) -> bool {
         .is_ok_and(|value| matches!(value.to_lowercase().as_str(), "1" | "true" | "yes"))
 }
 
+fn load_last_robot(app: &mut App, file: &Path) {
+    match last_robot::load(file) {
+        Ok(last) => app.launch.last = last,
+        Err(error) => app.warn(format!("cannot read {}: {error}", file.display()), 10),
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
@@ -48,8 +56,11 @@ async fn main() -> Result<()> {
                 .or_else(|| find_workspace(&std::env::current_dir().ok()?)),
         ),
     };
+    let connection = net::connect(target.address()).await?;
+    let last_robot_file = last_robot::file(&connection.workspace);
+    let headless_file = headless::file(&connection.workspace);
     let (inputs, mut received) = unbounded_channel();
-    let commands = net::spawn(target, inputs.clone());
+    let commands = net::spawn(connection, inputs.clone());
     let mut terminal = ratatui::init();
     let mut keys = EventStream::new();
     let mut app = App::default();
@@ -58,7 +69,8 @@ async fn main() -> Result<()> {
         .map(|urls| urls.split_whitespace().map(String::from).collect())
         .unwrap_or_default();
     app.launch.open_panel_at_launch = !["CI", "LUCY_NO_OPEN"].into_iter().any(is_set);
-    let mut last_robot_file = None;
+    load_last_robot(&mut app, &last_robot_file);
+    app.launch.headless = headless_file.exists();
     let outcome = loop {
         if let Ok(size) = terminal.size() {
             app.fit(ui::launch_height(size.height));
@@ -75,23 +87,23 @@ async fn main() -> Result<()> {
             () = tokio::time::sleep(TICK), if app.has_timed_text() => Input::Tick,
             else => break Ok(()),
         };
-        if let (Input::Connected { workspace, .. }, None) = (&input, &last_robot_file) {
-            let file = last_robot::file(workspace);
-            match last_robot::load(&file) {
-                Ok(last) => app.launch.last = last,
-                Err(error) => app.warn(format!("cannot read {}: {error}", file.display()), 10),
+        let was_headless = app.launch.headless;
+        let asked = app.update(input);
+        // Before the commands: the window reads it when it starts.
+        if app.launch.headless != was_headless {
+            if let Err(error) = headless::save(&headless_file, app.launch.headless) {
+                let file = headless_file.display();
+                app.warn(format!("cannot write {file}: {error}"), 10);
             }
-            last_robot_file = Some(file);
         }
-        for command in app.update(input) {
+        for command in asked {
             let _ = commands.send(command);
         }
-        if let (true, Some(file), Some(last)) =
-            (app.launch.last_changed, &last_robot_file, &app.launch.last)
-        {
+        if let (true, Some(last)) = (app.launch.last_changed, &app.launch.last) {
             app.launch.last_changed = false;
-            if let Err(error) = last_robot::save(file, last) {
-                app.warn(format!("cannot write {}: {error}", file.display()), 10);
+            if let Err(error) = last_robot::save(&last_robot_file, last) {
+                let file = last_robot_file.display();
+                app.warn(format!("cannot write {file}: {error}"), 10);
             }
         }
         if let Some(page) = app.launch.open.take() {
@@ -106,5 +118,8 @@ async fn main() -> Result<()> {
         }
     };
     ratatui::restore();
+    if app.lost_lucyd {
+        bail!("lucyd stopped, so lucy-tui closed");
+    }
     outcome
 }

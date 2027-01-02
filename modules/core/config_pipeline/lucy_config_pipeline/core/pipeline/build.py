@@ -7,24 +7,31 @@ import shutil
 import subprocess
 import threading
 
+from .request import PipelineCancelled
 from .selection import board_build_plan
 from .selection import is_mega_board
 from .selection import mega_artifact_dir
 from .selection import mega_crate_dir
 from .selection import resolve_firmware_paths
+from ..error_format import format_error_lines
 
 MEGA_ELF = Path("target/avr-none/release/arduino-mega.elf")
+
+
+def build_failed_lines(boards: list[str]) -> list[str]:
+    return format_error_lines([f"build failed for boards: {', '.join(sorted(boards))}"])
 
 
 def run_build_phase(
     *,
     data: dict,
     selected_boards: set[str] | None,
-    workspace_src: Path,
+    workspace_src: Path | None,
     artifact_dir: Path | None = None,
     timeout_seconds: int,
     feedback: Callable[..., None],
     log_error: Callable[[str], None],
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> list[str]:
     paths = resolve_firmware_paths(data, workspace_src, artifact_dir)
     if not paths.source_dir.exists():
@@ -59,6 +66,11 @@ def run_build_phase(
 
     failed_boards: list[str] = []
     for board, target in plan:
+        if cancelled():
+            raise PipelineCancelled(
+                f"before building {board}",
+                build_failed_lines(failed_boards) if failed_boards else [],
+            )
         feedback(
             phase="build",
             progress=step_idx / total_steps,

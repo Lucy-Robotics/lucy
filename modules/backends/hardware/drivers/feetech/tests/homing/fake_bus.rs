@@ -39,6 +39,7 @@ pub(crate) struct FakeServo {
     pub(crate) gains: [u8; 3],
     pub(crate) maximum_acceleration: u8,
     pub(crate) goal_speed: u16,
+    pub(crate) goal_position: u16,
     pub(crate) acceleration: u8,
     pub(crate) max_torque: u16,
     pub(crate) protection_current: u16,
@@ -60,6 +61,7 @@ impl FakeServo {
             gains: [32, 32, 0],
             maximum_acceleration: 50,
             goal_speed: 0,
+            goal_position: 0,
             acceleration: 0,
             max_torque: 1000,
             protection_current: 500,
@@ -76,6 +78,7 @@ impl FakeServo {
     fn write(&mut self, register: u8, data: &[u8]) {
         if register == REG_ACCELERATION {
             self.acceleration = data[0];
+            self.goal_position = u16::from_le_bytes([data[1], data[2]]);
             self.goal_speed = u16::from_le_bytes([data[5], data[6]]);
             return;
         }

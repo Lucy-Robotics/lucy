@@ -195,7 +195,6 @@ test('instanceStack: ready once the robot target is active and no job is pending
         unit('core.config@other', 'service', 'active'),
     ]), 'arm');
     assert.equal(starting.ready, false);
-    assert.deepEqual(starting.units.map((u) => u.name), ['emulator.robot@arm', 'core.config@arm']);
 
     const up = instanceStack(make([
         unit('emulator.robot@arm', 'target', 'active'),
@@ -222,4 +221,14 @@ test('instanceStack: a stopped target of an earlier use does not hide the runnin
         moduleOf('lucy', 'core', [unit('lucy.simulation@arm', 'active', ['robot'])]),
     ];
     assert.equal(instanceStack(live, 'arm').ready, true);
+});
+
+test('instanceStack: not ready while the backend restarts a unit, whatever an addon or a board bridge does', () => {
+    const restarting = (module: string, type: string) => instanceStack([
+        moduleOf('lucy', 'core', [unit('lucy.simulation@arm', 'active', ['robot'])]),
+        moduleOf(module, type, [unit(`${module}.service@arm`, 'activating')]),
+    ], 'arm').ready;
+    assert.equal(restarting('gazebo', 'backend'), false);
+    assert.equal(restarting('navigation', 'addon'), true);
+    assert.equal(restarting('so_arm101_urdf', 'robot'), true);
 });

@@ -30,16 +30,12 @@ import {
     UI_TEXT_PRIMARY_ON_DARK,
 } from '../Constants/uiTheme';
 import { ToggleSwitch } from './ToggleSwitch';
-import {
-    GETTING_STARTED_COMPLETED_KEY,
-    REDO_GETTING_STARTED_EVENT,
-} from './GettingStartedModal';
+import { replayTour } from '../features/controlTour/tourCompletion.ts';
 import { MovableModal } from './MovableModal';
 import { PipelineDiagnostics } from './PipelineDiagnostics';
 import { refreshAllPipelines } from '../Services/pipelineProbes';
 import { usePaginatedCategories } from '../contexts/PaginatedCategoriesContext';
 
-import { isProductionModeEnabled, PRODUCTION_MODE_EVENT, PRODUCTION_MODE_SETTING } from '../Utils/productionMode';
 const { Text } = Typography;
 
 interface SettingsModalProps {
@@ -75,7 +71,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const {
         activeHardwareConfigName,
         controllerConfigsFromActive,
-        servoControlAvailable,
     } = useActiveHardwareRos();
 
     const [rosUrl, setRosUrl] = useState(currentUrl);
@@ -84,9 +79,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     );
     const [showDegrees, setShowDegrees] = useState(
         isShowDegreesEnabled
-    );
-    const [productionMode, setProductionMode] = useState(
-        isProductionModeEnabled
     );
     const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
     const { categoriesPerPage, setCategoriesPerPage } = usePaginatedCategories();
@@ -114,14 +106,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         );
         window.dispatchEvent(new Event('showDegreesChanged'));
     }, [showDegrees]);
-
-    useEffect(() => {
-        localStorage.setItem(
-            PRODUCTION_MODE_SETTING,
-            String(productionMode)
-        );
-        window.dispatchEvent(new Event(PRODUCTION_MODE_EVENT));
-    }, [productionMode]);
 
     const handleConnectionChange = () => {
         if (isConnected) {
@@ -195,78 +179,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             }
         >
             <Form layout="vertical">
-                <Form.Item
-                    label={
-                        <Text
-                            style={{
-                                color: UI_TEXT_PRIMARY_ON_DARK,
-                            }}
-                        >
-                            ROS Bridge URL
-                        </Text>
-                    }
-                    tooltip={{
-                        title: 'WebSocket address of the ROS bridge (e.g. ws://host:port/api/ros). Saved locally and reused on next launch.',
-                        icon: (
-                            <InfoCircleOutlined
-                                style={{
-                                    color: UI_ACCENT_BLUE,
-                                }}
-                            />
-                        ),
-                        zIndex: 1100,
-                    }}
-                >
-                    <Input
-                        value={rosUrl}
-                        onChange={(e) =>
-                            setRosUrl(e.target.value)
-                        }
-                        placeholder={originRosUrl}
-                    />
+                <Form.Item>
+                    <Button
+                        onClick={() => {
+                            replayTour();
+                            onClose();
+                        }}
+                        style={{
+                            backgroundColor:
+                                UI_COLOR_TRANSPARENT,
+                            borderColor: UI_BORDER_SOFT,
+                            color: UI_TEXT_PRIMARY_ON_DARK,
+                        }}
+                    >
+                        Replay the tour
+                    </Button>
                 </Form.Item>
 
-                <Form.Item
-                    tooltip={{
-                        title: 'When enabled, the application will attempt to connect to the ROS bridge automatically on startup and periodically when disconnected.',
-                        icon: <InfoCircleOutlined />,
-                        zIndex: 1100,
-                    }}
-                >
-                    <Space align="center" wrap>
-                        <ToggleSwitch
-                            isOn={autoConnect}
-                            onToggle={setAutoConnect}
-                            title="Auto-connect"
-                            width={180}
-                            centerTitle={false}
-                        />
-
-                        <ToggleSwitch
-                            isOn={showDegrees}
-                            onToggle={setShowDegrees}
-                            title="Angle units"
-                            textOn="DEGREES"
-                            textOff="RADIANS"
-                            width={180}
-                            isOffRed={false}
-                            centerTitle={false}
-                        />
-
-                        <span title={servoControlAvailable ? undefined : 'No robot or simulator connected: no servo to drive'}>
-                            <ToggleSwitch
-                                isOn={productionMode || !servoControlAvailable}
-                                onToggle={setProductionMode}
-                                title="Sliders (production mode)"
-                                textOn="URDF JOINTS"
-                                textOff="SERVO"
-                                width={180}
-                                isOffRed={false}
-                                centerTitle={false}
-                                disabled={!servoControlAvailable}
-                            />
-                        </span>
-                    </Space>
+                <Form.Item>
+                    <ToggleSwitch
+                        isOn={showDegrees}
+                        onToggle={setShowDegrees}
+                        title="Angle units"
+                        textOn="DEGREES"
+                        textOff="RADIANS"
+                        width={180}
+                        isOffRed={false}
+                        centerTitle={false}
+                    />
                 </Form.Item>
 
                 <Form.Item
@@ -307,6 +247,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 fontWeight: 'bold',
                             }}
                         >
+                            Visual Themes & Custom CSS
+                        </Text>
+                    }
+                    tooltip={{
+                        title: 'Select preset themes, load custom CSS stylesheets, or write live Quick CSS overrides.',
+                        icon: <InfoCircleOutlined />,
+                        zIndex: 1100,
+                    }}
+                >
+                    <Button
+                        icon={<BgColorsOutlined style={{ color: UI_ACCENT_GREEN }} />}
+                        onClick={() => setIsThemeModalOpen(true)}
+                        style={{
+                            width: '100%',
+                            backgroundColor: UI_COLOR_TRANSPARENT,
+                            borderColor: UI_BORDER_SOFT,
+                            color: UI_TEXT_PRIMARY_ON_DARK,
+                        }}
+                    >
+                        Configure Themes & Custom CSS
+                    </Button>
+                </Form.Item>
+
+                <Form.Item
+                    label={
+                        <Text
+                            style={{
+                                color: UI_TEXT_PRIMARY_ON_DARK,
+                            }}
+                        >
+                            ROS Bridge URL
+                        </Text>
+                    }
+                    tooltip={{
+                        title: 'WebSocket address of the ROS bridge (e.g. ws://host:port/api/ros). Saved locally and reused on next launch.',
+                        icon: (
+                            <InfoCircleOutlined
+                                style={{
+                                    color: UI_ACCENT_BLUE,
+                                }}
+                            />
+                        ),
+                        zIndex: 1100,
+                    }}
+                >
+                    <Input
+                        value={rosUrl}
+                        onChange={(e) =>
+                            setRosUrl(e.target.value)
+                        }
+                        placeholder={originRosUrl}
+                    />
+                </Form.Item>
+
+                <Form.Item>
+                    <ToggleSwitch
+                        isOn={autoConnect}
+                        onToggle={setAutoConnect}
+                        title="Auto-connect"
+                        width={180}
+                        centerTitle={false}
+                    />
+                </Form.Item>
+
+                <Form.Item
+                    label={
+                        <Text
+                            style={{
+                                color: UI_TEXT_PRIMARY_ON_DARK,
+                                fontWeight: 'bold',
+                            }}
+                        >
                             Connection Info
                         </Text>
                     }
@@ -329,63 +341,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             {activeHardwareConfigName || 'N/A'}
                         </Text>
                     </Space>
-                </Form.Item>
-
-                <Form.Item>
-                    <Button
-                        onClick={() => {
-                            localStorage.removeItem(
-                                GETTING_STARTED_COMPLETED_KEY
-                            );
-
-                            window.dispatchEvent(
-                                new Event(
-                                    REDO_GETTING_STARTED_EVENT
-                                )
-                            );
-
-                            onClose();
-                        }}
-                        style={{
-                            backgroundColor:
-                                UI_COLOR_TRANSPARENT,
-                            borderColor: UI_BORDER_SOFT,
-                            color: UI_TEXT_PRIMARY_ON_DARK,
-                        }}
-                    >
-                        Redo getting started
-                    </Button>
-                </Form.Item>
-
-                <Form.Item
-                    label={
-                        <Text
-                            style={{
-                                color: UI_TEXT_PRIMARY_ON_DARK,
-                                fontWeight: 'bold',
-                            }}
-                        >
-                            Visual Themes & Custom CSS
-                        </Text>
-                    }
-                    tooltip={{
-                        title: 'Select preset themes, load custom CSS stylesheets, or write live Quick CSS overrides.',
-                        icon: <InfoCircleOutlined />,
-                        zIndex: 1100,
-                    }}
-                >
-                    <Button
-                        icon={<BgColorsOutlined style={{ color: UI_ACCENT_GREEN }} />}
-                        onClick={() => setIsThemeModalOpen(true)}
-                        style={{
-                            width: '100%',
-                            backgroundColor: UI_COLOR_TRANSPARENT,
-                            borderColor: UI_BORDER_SOFT,
-                            color: UI_TEXT_PRIMARY_ON_DARK,
-                        }}
-                    >
-                        Configure Themes & Custom CSS
-                    </Button>
                 </Form.Item>
 
                 <Form.Item

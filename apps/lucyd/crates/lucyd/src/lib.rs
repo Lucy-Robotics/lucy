@@ -13,6 +13,7 @@ mod port_claim;
 pub mod probe;
 pub mod process;
 pub mod registry;
+mod ros_logs;
 pub mod scheduler;
 pub mod server;
 pub mod session;

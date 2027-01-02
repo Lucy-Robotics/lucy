@@ -5,6 +5,10 @@
 `127.0.0.1`, port `PORT_API` (9180, plus the instance number), so each instance has its own. The control panel's
 Vite server proxies it at `/api`, for instance `ws://<panel>/api/robot/stream`.
 
+An installed Lucy has no Vite server: `lucy-panel`, in the same crate, serves the built panel (`LUCY_PANEL_DIR`) on port
+`PORT_CONTROL_PANEL` (4004), with or without a robot. It relays `/api` and `/api-port/<port>` to the robots, and `/lucyd`
+to lucyd for a browser on this machine only. Like Vite, that port is open to the local network.
+
 The control panel takes control and streams its joint targets through it.
 There are no accounts yet: any client may take control ([wp/603](https://projects.lucy-robotics.com/wp/603)).
 
@@ -74,6 +78,7 @@ skips to the newest frame instead of queueing old ones. An undeclared topic answ
 ## Control
 
 Each WebSocket is a client of `client_registry_node`: the API sends its heartbeat and, when the socket closes, its goodbye.
+The API closes `/robot/stream`, which releases control, when the client answers no ping for 10 s or when the order of the joints changes.
 
 1. The server's first message names the client: `{"client_id": "lucy_api_1"}`, or the name it gave in `?client_id=`. A name is public and proves nothing: control keeps cooperating clients apart, it does not authenticate them.
    A client that also publishes `control = true` topics on `WS /ros` must give the same name on both sockets.

@@ -3,33 +3,20 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { createElement, useEffect } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import { Button, message, notification } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../../../Constants/routes.ts';
+import { useRobotInstancesContext } from '../../../contexts/RobotInstancesContext.tsx';
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { CalibrationHandler } from '../../../Services/ros/handlers/Calibration.handler.ts';
-import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
+import { activateAndApplyPreset } from '../applyActivePreset.ts';
 import { bootRoute, type HardwareIdentity } from './calibrationModel.ts';
 
 /** The firmware starts with the stack, so a first "not ready" answer proves nothing. */
 const ATTEMPTS = 5;
 const RETRY_MS = 3000;
-
-async function activateBoundPreset(identity: HardwareIdentity): Promise<void> {
-    const { robot_package: robotPackage } = await HardwareConfigHandler.getConfig('');
-    const done = await HardwareConfigHandler.activateConfig(identity.matched_config, robotPackage);
-    if (!done.success) throw new Error(done.message);
-    const result = await startConfigurePipeline({
-        robot_package: robotPackage,
-        mapping_file: '',
-        boards_to_flash: [],
-        dry_run: false,
-        build_only: false,
-    }).promise;
-    if (!result.success) throw new Error(result.message);
-}
 
 const CALIBRATE_NOTICE = 'lucy-calibrate-notice';
 
@@ -50,17 +37,37 @@ function offerCalibration(text: string, open: () => void): void {
     });
 }
 
-/** On connecting, act on which arm is plugged in. Mock and simulation route nowhere. */
 export function useBootRouting(): void {
     const navigate = useNavigate();
     const { isConnected } = useRosConnection();
+    const isOurRobot = useRobotInstancesContext().isAnotherLucy === false;
+    const activationInFlight = useRef(Promise.resolve());
 
     useEffect(() => {
-        if (!isConnected) return;
+        if (!isConnected || !isOurRobot) return;
         let cancelled = false;
         let timer: number | undefined;
 
+        const activateBoundPreset = async ({ matched_config: preset }: HardwareIdentity) => {
+            const done = message.loading(`Activating ${preset} for this arm…`, 0);
+            try {
+                const { robot_package: robotPackage } = await HardwareConfigHandler.getConfig('');
+                if (cancelled) return;
+                await activateAndApplyPreset(robotPackage, preset);
+                message.success(`${preset} is active.`);
+            } catch (e) {
+                offerCalibration(
+                    `Could not activate the arm's preset: ${String(e)}`,
+                    () => navigate(ROUTES.robotConfiguration),
+                );
+            } finally {
+                done();
+            }
+        };
+
         const check = async (attempt: number) => {
+            await activationInFlight.current;
+            if (cancelled) return;
             let identity: HardwareIdentity;
             try {
                 identity = await CalibrationHandler.identity();
@@ -77,18 +84,7 @@ export function useBootRouting(): void {
                 }
                 return;
             } else if (route === 'activate') {
-                const done = message.loading(`Activating ${identity.matched_config} for this arm…`, 0);
-                try {
-                    await activateBoundPreset(identity);
-                    message.success(`${identity.matched_config} is active.`);
-                } catch (e) {
-                    offerCalibration(
-                        `Could not activate the arm's preset: ${String(e)}`,
-                        () => navigate(ROUTES.robotConfiguration),
-                    );
-                } finally {
-                    done();
-                }
+                activationInFlight.current = activateBoundPreset(identity);
             }
         };
 
@@ -97,5 +93,5 @@ export function useBootRouting(): void {
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [isConnected, navigate]);
+    }, [isConnected, isOurRobot, navigate]);
 }

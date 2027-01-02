@@ -5,7 +5,7 @@
 This short getting-started guide will walk you through the basics of the control panel and help you get familiar with the main features.
 
 > You can skip this guide with the button below.
-> If you want to replay the guide, you can find it in the setting popup at the top right corner.
+> If you want to read it again, replay the tour from the setting popup at the top right corner: its last screen opens this guide.
 
 ---
 
@@ -72,9 +72,9 @@ The animation system uses the saved poses.
 
 <-- Sensors -->
 
-For this part, we will need to travel a bit.
+The Sensors page is an addon: add it with `lucy add sensors`.
 
-- In the header at the top of the page, you will find the navigation bar, select the second option 'Sensors'.
+- In the navigation bar at the top of the page, select 'Sensors'.
 
 > It sure look empty, let's fix it!
 

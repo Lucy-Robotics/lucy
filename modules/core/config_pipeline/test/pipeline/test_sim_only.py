@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+from lucy_config_generator.effective_config import EffectiveConfig
 from lucy_config_pipeline.core.pipeline.execute import run_pipeline
 from lucy_config_pipeline.core.pipeline.models import PipelinePaths
 from lucy_config_pipeline.core.pipeline.request import PipelineRequest
@@ -64,8 +65,8 @@ def test_simulation_only_skips_build_flash_and_calls_reload(
 
     with (
         patch(
-            "lucy_config_pipeline.core.pipeline.execute.resolve_mapping_input",
-            return_value=("default", config_yaml),
+            "lucy_config_pipeline.core.pipeline.execute.resolve_config",
+            return_value=EffectiveConfig("default", config_yaml),
         ),
         patch(
             "lucy_config_pipeline.core.pipeline.execute.validate_schema",
@@ -73,12 +74,11 @@ def test_simulation_only_skips_build_flash_and_calls_reload(
         ),
         patch("lucy_config_pipeline.core.pipeline.execute.urdf_crosscheck") as cross,
         patch("lucy_config_pipeline.core.pipeline.generate_phase.generate") as gen,
-        patch("lucy_config_pipeline.core.pipeline.render_phase.ensure_generated"),
+        patch("lucy_config_pipeline.core.pipeline.render_phase.run_backend_stack"),
         patch("lucy_config_pipeline.core.pipeline.execute.run_build_phase") as build,
         patch("lucy_config_pipeline.core.pipeline.execute.run_flash_phase") as flash,
     ):
         cross.return_value = MagicMock(errors=[])
-        gen.side_effect = lambda **kwargs: _write_ros2_outputs(kwargs["output_dir"])
 
         result = run_pipeline(
             request,
@@ -94,13 +94,5 @@ def test_simulation_only_skips_build_flash_and_calls_reload(
     assert result.success is True
     build.assert_not_called()
     flash.assert_not_called()
-    assert any(c.kwargs.get("simulation_only") is True for c in gen.call_args_list)
+    gen.assert_not_called()
     reload.assert_called_once()
-
-
-def _write_ros2_outputs(out_dir: Path) -> None:
-    (out_dir / "inmoov_ros2_control.xacro").write_text("<robot/>", encoding="utf-8")
-    (out_dir / "controllers.yaml").write_text(
-        "controller_manager:\n  ros__parameters:\n    update_rate: 100\n",
-        encoding="utf-8",
-    )

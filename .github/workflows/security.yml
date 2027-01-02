@@ -33,7 +33,11 @@ jobs:
       security-events: write
     with:
       upload_sarif: ${{ github.event_name != 'pull_request' }}
-      all_platforms: ${{ github.event_name != 'pull_request' }}
+      # GitHub often has no free Mac, so only the nightly and a run by hand scan macOS.
+      platforms: >-
+        ${{ github.event_name == 'pull_request' && '["linux-64"]'
+        || github.event_name == 'push' && '["linux-64", "linux-aarch64", "win-64"]'
+        || '["linux-64", "linux-aarch64", "win-64", "osx-64", "osx-arm64"]' }}
       ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
 
   scorecard:

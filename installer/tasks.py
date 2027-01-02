@@ -32,7 +32,7 @@ class Task:
     needs: tuple[str, ...] = ()
     when: Callable[[], bool] = field(default=lambda: True)  # False: skipped, dependents still run
     interactive: bool = False  # prompts, sudo: runs alone, nothing else runs meanwhile
-    steps: int = 1  # steps the display opens for it (for the total shown), not used to schedule
+    step: str = ""  # what the display calls it, from the start; without one, it is not shown
 
 
 def order(tasks: list[Task]) -> list[str]:
@@ -95,6 +95,8 @@ def _run_parallel(by_name: dict[str, Task], sequence: list[str], jobs: int,
     errors: list[BaseException] = []
 
     def launch(pool: ThreadPoolExecutor) -> None:
+        if any(by_name[name].interactive for name in running.values()):
+            return
         for name in list(pending):
             task = by_name[name]
             if not set(task.needs) <= finished:

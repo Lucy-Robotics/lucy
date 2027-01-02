@@ -124,3 +124,56 @@ def test_main_refuses_stock_preset_name(tmp_path, capsys):
     err = capsys.readouterr().err
     assert rc == 1
     assert 'default' in err
+
+
+def test_a_preset_calibrated_again_keeps_its_fitted_actuators(tmp_path, monkeypatch):
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
+    cal_path = tmp_path / 'cal.json'
+    cal_path.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
+    assert mod.main([str(cal_path)]) == 0
+    preset = next((tmp_path / 'data').rglob('my_custom_so101_config.yaml'))
+    fitted = {'jaw': 'sts3215/7v4_345'}
+    with preset.open('a', encoding='utf-8') as f:
+        f.write(yaml.safe_dump({'fitted_actuators': fitted}))
+    assert mod.main([str(cal_path)]) == 0
+    for path in (preset, preset.parents[1] / 'active.yaml'):
+        assert yaml.safe_load(path.read_text(encoding='utf-8'))['fitted_actuators'] == fitted
+
+
+@pytest.mark.parametrize('target', ['preset', 'active', 'linked'])
+def test_main_changes_nothing_while_the_configuration_is_in_use(
+    tmp_path, capsys, monkeypatch, target
+):
+    from lucy_config_store.config_lock import configuration_lock
+
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
+    monkeypatch.delenv('LUCY_CONFIG_DIR', raising=False)
+    cal = tmp_path / 'cal.json'
+    cal.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
+    hardware = tmp_path / 'data' / 'robots' / 'so_arm101_urdf' / 'hardware'
+    mod._seeding.prepare_config_dir('so_arm101_urdf', ROOT)
+    active = hardware / 'active.yaml'
+    if target == 'linked':
+        active.rename(hardware / 'saved.yaml')
+        active.symlink_to('saved.yaml')
+    before = active.read_bytes()
+    argv = [str(cal)] + ([] if target == 'preset' else ['--config', str(active)])
+
+    with configuration_lock(hardware):
+        assert mod.main(argv) == 1
+    assert 'error: the robot configuration is in use' in capsys.readouterr().err
+    assert active.read_bytes() == before
+    assert [p.name for p in (hardware / 'configs').iterdir()] == ['default.yaml']
+
+    assert mod.main(argv) == 0
+    assert active.read_bytes() != before
+
+
+def test_a_mistyped_config_path_creates_no_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv('LUCY_DATA_DIR', str(tmp_path / 'data'))
+    monkeypatch.delenv('LUCY_CONFIG_DIR', raising=False)
+    cal = tmp_path / 'cal.json'
+    cal.write_text(json.dumps(REAL_CALIBRATION), encoding='utf-8')
+    with pytest.raises(FileNotFoundError):
+        mod.main([str(cal), '--config', str(tmp_path / 'typo' / 'hardware' / 'active.yaml')])
+    assert not (tmp_path / 'typo').exists()

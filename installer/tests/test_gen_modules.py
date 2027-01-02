@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
 
 def _module():
@@ -316,3 +317,19 @@ def test_tags_tables_are_allowed_and_stay_out_of_pixi_toml(tmp_path):
         '[pixi.dependencies]\ngst = "*"\n\n[tags.robot]\nexclusive = true\n')
     out = {p.name: text for p, text in gen.outputs(repo).items()}
     assert "tags" not in tomllib.loads(out["pixi.toml"])["feature"]["video_stream"]
+
+
+def test_the_module_of_another_maker_stays_out_of_the_catalog(tmp_path):
+    root = _repo(tmp_path)
+    before = _fixture_module().outputs(root)
+    shared = root / "modules" / "addons" / "my_wave"
+    (shared / ".git").mkdir(parents=True)
+    (shared / "module.toml").write_text('colour = "red"')
+    (shared / "package.xml").write_text("<package><name>my_wave</name></package>")
+    assert _fixture_module().outputs(root) == before
+
+
+def test_every_profile_can_start_a_robot_and_the_panel():
+    profiles = json.loads((ROOT / "modules.json").read_text(encoding="utf-8"))["profiles"]
+    for name, picks in profiles.items():
+        assert {"lucy", "control_panel", "emulator"} <= set(picks), name

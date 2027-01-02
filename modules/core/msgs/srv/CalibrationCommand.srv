@@ -1,8 +1,9 @@
 # Request
 string command                # start, capture_mid, begin_joint, accept_joint, apply, cancel,
                               # resume, restore, verify_drive, back_to_review, finish,
-                              # select_adapter, adopt
-string argument               # joint name, preset name, adapter serial, or "override"
+                              # select_adapter, adopt, fit_actuators
+string argument               # joint name, preset name, adapter serial, "override", or for
+                              # fit_actuators a JSON object: actuator id to model
 ---
 # Response
 bool success

@@ -15,7 +15,7 @@ if str(ROOT.parent) not in sys.path:
     sys.path.insert(0, str(ROOT.parent))
 
 import install  # noqa: E402
-from tasks import Task, TaskGraphError, order, run_graph  # noqa: E402
+from tasks import POLL_INTERVAL, Task, TaskGraphError, order, run_graph  # noqa: E402
 
 WAIT = 10  # seconds a test waits for another thread before deciding it will never come
 
@@ -168,7 +168,7 @@ def test_an_interactive_task_runs_alone():
                 active[0] += 1
                 if interactive and active[0] != 1:
                     overlaps.append(f"{name} started beside another task")
-            threading.Event().wait(0.05)  # long enough for a wrongly started task to show up
+            threading.Event().wait(POLL_INTERVAL * 3 if interactive else 0.05)
             with lock:
                 if interactive and active[0] != 1:
                     overlaps.append(f"another task started during {name}")
@@ -233,6 +233,15 @@ def test_the_flow_runs_the_steps_in_the_historical_order(monkeypatch, tmp_path):
                                run_command=lambda *a, **k: 0, log=lambda m: None)
     assert calls == HISTORICAL_ORDER
     assert summary["warnings"] == ["tmux warning", "path warning"]
+
+
+@pytest.mark.parametrize("mode, developer", [("install", False), ("repair", True), ("build-only", False)])
+def test_the_flow_opens_the_planned_steps(monkeypatch, tmp_path, mode, developer):
+    patch_flow(monkeypatch, [], tmp_path)
+    lines = []
+    install.run_flow(tmp_path, mode, developer=developer, modules=["core"], run_command=lambda *a, **k: 0, log=lines.append)
+    assert [line.removesuffix(" ...") for line in lines if line.endswith(" ...")] == install.planned_steps(
+        mode, False, developer, ["core"], "full")
 
 
 def test_developer_mode_has_no_production_panel_build(monkeypatch, tmp_path):

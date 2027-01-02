@@ -25,6 +25,7 @@ import sys
 from ament_index_python.packages import get_package_prefix
 from ament_index_python.packages import PackageNotFoundError
 from launch.actions import LogInfo
+from launch.actions import Shutdown
 from launch_ros.actions import Node
 
 DEFAULT_API_PORT = 9180
@@ -50,6 +51,8 @@ def start_lucy_api(_context):
     if executable is None:
         return [LogInfo(msg="lucy_api: not installed, rebuild with pixi run ros-build")]
     port = lucy_api_port(os.environ)
+    # The panel's port may belong to another Lucy: its page would then drive that one's robot.
+    serves_panel = "LUCY_PANEL_DIR" in os.environ
     return [
         LogInfo(msg=f"lucy_api: listening on 127.0.0.1:{port}"),
         Node(
@@ -57,5 +60,6 @@ def start_lucy_api(_context):
             executable=executable.name,
             output="screen",
             additional_env={"PORT_API": str(port)},
+            on_exit=Shutdown(reason="lucy_api stopped") if serves_panel else None,
         ),
     ]

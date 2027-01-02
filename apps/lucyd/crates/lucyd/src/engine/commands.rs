@@ -9,7 +9,7 @@ use super::{Engine, InstanceEntry};
 use crate::graph::{closure, start_order};
 use crate::name::{StartRequest, UnitName};
 use crate::plan::{restart_set, stop_set};
-use crate::port_claim::{PortClaim, PORT_RANGE};
+use crate::port_claim::{port_free, PortClaim, PORT_RANGE};
 use crate::unit::UnitDef;
 
 /// What `record_instance` will record once every check passed.
@@ -166,10 +166,12 @@ impl Engine {
                 }
             }
         }
-        // One port per declaring unit, kept until the whole instance is stopped.
         let mut port_of = recorded.port_of.clone();
         for (unit_key, resources) in &gathered {
-            if resources.tcp_ports == 0 || port_of.contains_key(unit_key) {
+            let keeps_port = port_of
+                .get(unit_key)
+                .is_some_and(|claim| self.is_up(unit_key) || port_free(claim.port()));
+            if resources.tcp_ports == 0 || keeps_port {
                 continue;
             }
             let claim = PortClaim::first_free().ok_or_else(|| {
@@ -205,11 +207,15 @@ impl Engine {
         let timestamping = serde_json::json!({
             "enabled": { "router": true, "peer": true, "client": true }
         });
+        // Off in rmw_zenoh's default config too: on a busy computer zenoh gives up on a buffer it
+        // shares, so a latched message such as /robot_description is lost for each new subscriber.
+        let transport = serde_json::json!({ "shared_memory": { "enabled": false } });
         let router = serde_json::json!({
             "mode": "router",
             "listen": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
             "scouting": { "multicast": { "enabled": false } },
-            "timestamping": timestamping
+            "timestamping": timestamping,
+            "transport": transport
         });
         // Same as rmw_zenoh's default: listening on every interface makes the nodes try each
         // other's LAN and virtual addresses, which stalls discovery for 10 s on Windows.
@@ -218,7 +224,8 @@ impl Engine {
             "connect": { "endpoints": [format!("tcp/127.0.0.1:{port}")] },
             "listen": { "endpoints": ["tcp/127.0.0.1:0"] },
             "scouting": { "multicast": { "enabled": false } },
-            "timestamping": timestamping
+            "timestamping": timestamping,
+            "transport": transport
         });
         let write = |name: &str, config: &serde_json::Value| {
             std::fs::write(dir.join(name), config.to_string())

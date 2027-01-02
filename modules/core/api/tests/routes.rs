@@ -46,6 +46,12 @@ fn the_core_routes_open_the_joint_states_and_gate_motion() {
         Access::Publish,
     );
     assert!(motion.is_some_and(|r| r.control && r.module == "core"));
+    let followed = table.topic(
+        "/arm_controller/joint_trajectory",
+        trajectory,
+        Access::Subscribe,
+    );
+    assert!(followed.is_some(), "a panel follows the client in control");
     assert!(
         table
             .service("/config/list", "lucy_msgs/srv/ListConfigs")
@@ -119,6 +125,14 @@ fn only_the_installed_modules_expose_their_routes() {
             .topic("/teleop", "std_msgs/msg/String", Access::Subscribe)
             .is_none()
     );
+}
+
+#[test]
+fn a_module_of_the_user_exposes_its_routes() {
+    let installed = r#"{"modules": ["core", "my_wave"], "user": [{"id": "my_wave", "api": {
+        "topic": [{"name": "/wave", "type": "std_msgs/msg/String", "access": "both"}]}}]}"#;
+    let table = loaded("user", Some(installed)).unwrap();
+    assert_eq!(topic_modules(&table), ["core", "my_wave"]);
 }
 
 #[test]

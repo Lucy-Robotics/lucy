@@ -251,10 +251,22 @@ impl Daemon {
             .unwrap_or_else(|| panic!("{unit} never became {state:?}: {:?}", self.history))
     }
 
-    pub async fn shutdown(mut self) {
+    pub async fn shutdown(self) {
         self.client.request(Request::Shutdown).await.unwrap();
+        self.exited().await;
+    }
+
+    pub async fn terminate(self) -> ExitStatus {
+        terminate(&self.process);
+        self.exited().await
+    }
+
+    pub async fn exited(mut self) -> ExitStatus {
         let deadline = Instant::now() + PATIENCE;
-        while self.process.try_wait().unwrap().is_none() {
+        loop {
+            if let Some(status) = self.process.try_wait().unwrap() {
+                return status;
+            }
             assert!(
                 Instant::now() < deadline,
                 "lucyd did not exit after shutdown"

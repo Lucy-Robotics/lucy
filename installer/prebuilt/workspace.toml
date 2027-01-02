@@ -1,0 +1,46 @@
+# What installs the packages of Lucy in a clone, in .lucy/packages. An update replaces this file.
+[workspace]
+name = "lucy"
+channels = ["https://prefix.dev/conda-forge", "https://prefix.dev/robostack-jazzy"]
+platforms = []
+requires-pixi = ">=0.85.0"
+
+[dependencies]
+git = "*"
+
+[target.unix.activation]
+scripts = ["../../installer/prebuilt/activate.sh"]
+
+[target.osx.activation]
+scripts = ["../../installer/prebuilt/activate.sh"]
+env = { RMW_IMPLEMENTATION = "${LUCY_RMW:-rmw_cyclonedds_cpp}" }
+
+# What compiles a module, downloaded only once one has to be.
+[feature.build.dependencies]
+c-compiler = "*"
+cxx-compiler = "*"
+cmake = ">=3.28,<4"
+ninja = "*"
+colcon-common-extensions = "*"
+setuptools = ">=70,<80"
+rust = ">=1.89"
+libclang = "22.*"
+pkg-config = "*"
+
+[feature.build.target.osx-arm64.dependencies]
+lld = "*"
+
+[feature.build.target.osx-arm64.activation]
+env = { LDFLAGS = "-fuse-ld=lld $LDFLAGS", CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER = "$PIXI_PROJECT_ROOT/../../installer/macos/lld_cc.sh" }
+
+# What builds the Control Panel, downloaded only once an interface changed.
+[feature.panel.dependencies]
+nodejs = ">=20"
+yarn = "*"
+
+[environments]
+# Holds the modules picked, each a feature below, and `build` when one is compiled.
+default = { solve-group = "lucy" }
+# Never installed: it locks what every module needs, so that adding one changes no other version.
+modules = { features = [], solve-group = "lucy" }
+panel = { features = ["panel"], no-default-feature = true }

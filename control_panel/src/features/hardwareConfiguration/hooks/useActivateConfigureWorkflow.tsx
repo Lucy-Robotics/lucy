@@ -9,6 +9,7 @@ import type { ConfigurePipelineFeedbackNormalized } from '../../../Constants/har
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { startConfigurePipeline } from '../../../Services/ros/handlers/ConfigurePipeline.handler.ts';
 import { pipelineSkipDetail, stepMarkers } from '../pipelineSkip.ts';
+import { formatPipelineFailure } from '../pipelineFailure.ts';
 import type {
     WorkflowStepId,
     WorkflowStepSlice,
@@ -56,7 +57,13 @@ function initialSteps(
 
     return [
         { id: 'validate', title: 'VALIDATE', status: 'pending', fraction: 0, detail: '' },
-        { id: 'activate', title: 'ACTIVATE', status: 'pending', fraction: 0, detail: '' },
+        {
+            id: 'activate',
+            title: 'ACTIVATE',
+            status: buildOnly ? 'skipped' : 'pending',
+            fraction: 0,
+            detail: buildOnly ? 'Skipped (build only)' : '',
+        },
         {
             id: 'generate',
             title: 'GENERATE',
@@ -87,11 +94,25 @@ function initialSteps(
         {
             id: 'reload',
             title: 'RELOAD',
-            status: activateOnly ? 'skipped' : 'pending',
+            status: buildOnly || activateOnly ? 'skipped' : 'pending',
             fraction: 0,
-            detail: activateOnly ? 'Skipped (activate only)' : '',
+            detail: buildOnly
+                ? 'Skipped (build only)'
+                : activateOnly
+                    ? 'Skipped (activate only)'
+                    : '',
         },
     ];
+}
+
+function failInterruptedSteps(steps: WorkflowStepSlice[], detail: string): WorkflowStepSlice[] {
+    const interrupted = steps.some((s) => s.status === 'running') ? 'running' : 'pending';
+    const firstPending = steps.find((s) => s.status === 'pending');
+    return steps.map((s) =>
+        s.status === interrupted && (interrupted === 'running' || s === firstPending)
+            ? { ...s, status: 'error', detail }
+            : s,
+    );
 }
 
 export function computeWorkflowOverallPercent(steps: WorkflowStepSlice[]): number {
@@ -145,11 +166,13 @@ export function useActivateConfigureWorkflow({
     const [steps, setSteps] = useState<WorkflowStepSlice[]>(() => initialSteps(false, false, false));
     const [lastRunSucceeded, setLastRunSucceeded] = useState(false);
     const abortRef = useRef<(() => void) | null>(null);
+    const abortRequestedRef = useRef(false);
     const runIdRef = useRef(0);
 
     const workflowOverallPercent = computeWorkflowOverallPercent(steps);
 
     const abortWorkflow = useCallback(() => {
+        abortRequestedRef.current = true;
         abortRef.current?.();
         abortRef.current = null;
     }, []);
@@ -178,10 +201,10 @@ export function useActivateConfigureWorkflow({
             const {
                 targetConfigName,
                 boardsToFlash,
-                buildOnly,
                 activateOnly,
                 simulationOnly,
             } = params;
+            const buildOnly = params.buildOnly && !simulationOnly;
             const rp = robotPackageName.trim();
             if (!isConnected) {
                 messageApi.error('Connect to ROS bridge first.');
@@ -198,11 +221,13 @@ export function useActivateConfigureWorkflow({
 
             const runId = ++runIdRef.current;
             abortRef.current = null;
+            abortRequestedRef.current = false;
             setWorkflowRunning(true);
             setLastRunSucceeded(false);
             setSteps(initialSteps(simulationOnly, buildOnly, activateOnly));
 
             const shouldContinue = () => runId === runIdRef.current;
+            let wetRunStarted = false;
 
             const failStep = (id: WorkflowStepId, msg: string) => {
                 if (!shouldContinue()) return;
@@ -210,36 +235,6 @@ export function useActivateConfigureWorkflow({
                 // Toast keeps a short headline; full text is on the step card.
                 const toast = msg.split('\n')[0]?.slice(0, 180) || msg;
                 messageApi.error(toast);
-            };
-
-            const formatPipelineFailure = (res: {
-                message?: string;
-                errors?: string[];
-            }): string => {
-                const bits: string[] = [];
-                const push = (raw: string) => {
-                    const t = raw.trim();
-                    if (!t) return;
-                    if (t.startsWith('{')) {
-                        try {
-                            const j = JSON.parse(t) as { message?: string };
-                            if (typeof j.message === 'string' && j.message.trim()) {
-                                bits.push(j.message.trim());
-                                return;
-                            }
-                        } catch {
-                            /* keep raw */
-                        }
-                    }
-                    bits.push(t);
-                };
-                if (res.message) push(res.message);
-                for (const e of res.errors ?? []) push(e);
-                const unique: string[] = [];
-                for (const b of bits) {
-                    if (!unique.includes(b)) unique.push(b);
-                }
-                return unique.join('\n') || 'Configure pipeline failed';
             };
 
             try {
@@ -277,22 +272,24 @@ export function useActivateConfigureWorkflow({
                 }
                 patchStep('validate', { status: 'done', fraction: 1, detail: 'OK' });
 
-                patchStep('activate', { status: 'running', fraction: 0.5, detail: '/config/activate…' });
+                if (!buildOnly) {
+                    patchStep('activate', { status: 'running', fraction: 0.5, detail: '/config/activate…' });
 
-                const act = await HardwareConfigHandler.activateConfig(targetConfigName.trim(), rp);
-                if (!shouldContinue()) return;
-                if (!act.success) {
-                    failStep('activate', act.message || 'Activate failed');
-                    return;
+                    const act = await HardwareConfigHandler.activateConfig(targetConfigName.trim(), rp);
+                    if (!shouldContinue()) return;
+                    if (!act.success) {
+                        failStep('activate', act.message || 'Activate failed');
+                        return;
+                    }
+                    const backup = act.backup_name?.trim();
+                    patchStep('activate', {
+                        status: 'done',
+                        fraction: 1,
+                        detail: backup ? `Backup: ${backup}` : 'OK',
+                    });
+                    await params.refreshSavedConfigs();
+                    await refetchActiveHardware();
                 }
-                const backup = act.backup_name?.trim();
-                patchStep('activate', {
-                    status: 'done',
-                    fraction: 1,
-                    detail: backup ? `Backup: ${backup}` : 'OK',
-                });
-                await params.refreshSavedConfigs();
-                await refetchActiveHardware();
 
                 if (activateOnly && !simulationOnly) {
                     patchStep('generate', {
@@ -321,24 +318,26 @@ export function useActivateConfigureWorkflow({
                     return;
                 }
 
-                patchStep('generate', { status: 'running', fraction: 0, detail: '' });
-                if (!simulationOnly) {
-                    patchStep('build', { status: 'pending', fraction: 0, detail: '' });
-                    if (!buildOnly) {
-                        patchStep('flash', { status: 'pending', fraction: 0, detail: '' });
-                    }
+                if (abortRequestedRef.current) {
+                    failStep('generate', 'Cancelled before generate. The preset is already active.');
+                    return;
                 }
-                patchStep('reload', { status: 'pending', fraction: 0, detail: '' });
 
+                patchStep('generate', { status: 'running', fraction: 0, detail: '' });
                 let sawGenerate = false;
                 let sawBuild = false;
                 let sawFlash = false;
                 let sawReload = false;
                 const { markDone, markSkipped } = stepMarkers(patchStep);
+                if (buildOnly) {
+                    markSkipped('flash', 'Skipped (build only)');
+                    markSkipped('reload', 'Skipped (build only)');
+                }
+                wetRunStarted = true;
                 const wet = startConfigurePipeline(
                     {
                         robot_package: rp,
-                        mapping_file: '',
+                        mapping_file: targetConfigName.trim(),
                         boards_to_flash: boardsToFlash,
                         dry_run: false,
                         build_only: buildOnly,
@@ -354,15 +353,7 @@ export function useActivateConfigureWorkflow({
                                 patchStep('generate', { status: 'done', fraction: 1, detail: 'OK' });
                                 if (!simulationOnly) {
                                     markDone('build');
-                                    if (buildOnly) {
-                                        patchStep('flash', {
-                                            status: 'skipped',
-                                            fraction: 0,
-                                            detail: 'Skipped (build only)',
-                                        });
-                                    } else {
-                                        markDone('flash');
-                                    }
+                                    markDone('flash');
                                 }
                                 patchStep('reload', {
                                     status: 'running',
@@ -419,6 +410,8 @@ export function useActivateConfigureWorkflow({
                         if (sawReload) failStep('reload', msg);
                         else failStep('generate', msg);
                     } else if (sawReload) {
+                        markDone('build');
+                        markDone('flash');
                         failStep('reload', msg);
                     } else if (sawFlash) {
                         failStep('flash', msg);
@@ -429,23 +422,16 @@ export function useActivateConfigureWorkflow({
                     } else {
                         failStep('generate', msg);
                     }
+                    void refetchActiveHardware();
                     return;
                 }
 
                 patchStep('generate', { status: 'done', fraction: 1, detail: 'OK' });
                 if (!simulationOnly) {
                     markDone('build');
-                    if (buildOnly) {
-                        patchStep('flash', {
-                            status: 'skipped',
-                            fraction: 0,
-                            detail: 'Skipped (build only)',
-                        });
-                    } else {
-                        markDone('flash');
-                    }
+                    markDone('flash');
                 }
-                patchStep('reload', { status: 'done', fraction: 1, detail: 'OK' });
+                markDone('reload');
                 await refetchActiveHardware();
                 messageApi.success(`Workflow finished: ${wetRes.message || 'OK'}`);
                 setLastRunSucceeded(true);
@@ -453,11 +439,8 @@ export function useActivateConfigureWorkflow({
                 if (!shouldContinue()) return;
                 const msg = e instanceof Error ? e.message : 'Workflow failed';
                 messageApi.error(msg);
-                setSteps((prev) =>
-                    prev.map((s) =>
-                        s.status === 'running' ? { ...s, status: 'error', detail: msg, fraction: s.fraction } : s,
-                    ),
-                );
+                setSteps((prev) => failInterruptedSteps(prev, msg));
+                if (wetRunStarted) void refetchActiveHardware();
             } finally {
                 abortRef.current = null;
                 if (runId === runIdRef.current) setWorkflowRunning(false);

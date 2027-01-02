@@ -17,6 +17,7 @@ public static class Catalog
     {
         (Emulator, "Emulator"),
         (Simulation, "Gazebo"),
+        ("lucy.mujoco@", "MuJoCo"),
         (Hardware, "Hardware"),
         (Panel, "Control Panel"),
         ("ros_gui.rviz@", "Visualizer (RViz)"),

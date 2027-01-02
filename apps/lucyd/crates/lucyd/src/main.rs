@@ -37,6 +37,7 @@ enum Action {
 fn main() -> ExitCode {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
+        .log_internal_errors(false)
         .with_env_filter(
             EnvFilter::try_from_env("LUCYD_LOG").unwrap_or_else(|_| EnvFilter::new("info")),
         )

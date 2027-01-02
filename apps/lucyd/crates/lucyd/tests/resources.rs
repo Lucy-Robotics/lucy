@@ -4,7 +4,7 @@ use std::path::Path;
 
 use lucyd_proto::address::{address_file, ws_address_file};
 use lucyd_proto::{ActiveState, Command};
-use support::{exec, Daemon, Workspace};
+use support::{exec, start, Daemon, Workspace};
 
 // The port range is global: serialize these tests so they do not race on it.
 static PORT_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -87,6 +87,41 @@ async fn allocated_port_expands_as_percent_p_and_serves_ready() {
         .unwrap();
     daemon
         .wait_for("demo.listener@three", ActiveState::Active)
+        .await;
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_unit_started_again_leaves_a_port_another_program_took_meanwhile() {
+    let _guard = PORT_LOCK.lock().await;
+    let workspace = port_workspace();
+    let mut daemon = Daemon::start(&workspace).await;
+    for unit in ["demo.serial@one", "demo.listener@one"] {
+        daemon.send(start(unit)).await.unwrap();
+        daemon.wait_for(unit, ActiveState::Active).await;
+    }
+    let port = port_of(&daemon, "demo.listener@one").await;
+    daemon.send(start("demo.listener@one")).await.unwrap();
+    assert_eq!(
+        port_of(&daemon, "demo.listener@one").await,
+        port,
+        "a running unit keeps its port"
+    );
+
+    daemon
+        .send(Command::Stop {
+            unit: "demo.listener@one".into(),
+        })
+        .await
+        .unwrap();
+    daemon
+        .wait_for("demo.listener@one", ActiveState::Inactive)
+        .await;
+    let _other_program = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    daemon.send(start("demo.listener@one")).await.unwrap();
+    assert_ne!(port_of(&daemon, "demo.listener@one").await, port);
+    daemon
+        .wait_for("demo.listener@one", ActiveState::Active)
         .await;
     daemon.shutdown().await;
 }
@@ -324,6 +359,10 @@ requires = ["demo.zenohd@%i"]
         session["listen"]["endpoints"],
         serde_json::json!(["tcp/127.0.0.1:0"]),
         "the nodes of a robot only listen on loopback"
+    );
+    assert_eq!(
+        session["transport"]["shared_memory"]["enabled"], false,
+        "a busy computer loses the latched messages kept in shared memory"
     );
     daemon.shutdown().await;
 }

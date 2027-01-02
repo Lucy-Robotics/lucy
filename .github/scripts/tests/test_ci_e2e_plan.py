@@ -4,16 +4,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "installer"))
 
-from ci_e2e_plan import plan
+from ci_e2e_plan import TWO_CLIENTS_CODE, plan
 from ci_platforms import PLATFORMS
-from module_selection import catalog
+from module_selection import ROOT, catalog
 
 CAT = catalog()
 
 
 def test_docs_and_the_windows_app_alone_run_no_e2e():
     result = plan(["docs/INSTALL.md", "modules/addons/poses/README.md", "apps/windows/App.xaml.cs"], CAT)
-    assert result == {"run": False, "modules": [], "robots": [], "platforms": [PLATFORMS["linux"]], "module_e2e": []}
+    assert result == {"run": False, "modules": [], "robots": [], "platforms": [PLATFORMS["linux"]], "two_clients": False, "module_e2e": []}
+
+
+def test_only_the_code_of_control_runs_the_two_clients_on_the_so101():
+    for path in TWO_CLIENTS_CODE:
+        assert (ROOT / path).exists(), path
+        result = plan([path], CAT)
+        assert result["two_clients"] and "so_arm101_urdf" in result["robots"], path
+    for path in ("control_panel/src/App.tsx", "modules/core/api/src/video.rs", "modules/core/calibration/setup.py", "pixi.lock"):
+        assert not plan([path], CAT)["two_clients"], path
+    assert plan([], CAT, everything=True)["two_clients"]
 
 
 def test_files_the_e2e_never_reads_run_no_e2e():
@@ -107,7 +117,14 @@ def test_the_full_e2e_runs_every_platform_and_every_backend():
     assert result["platforms"] == list(PLATFORMS.values())
     assert result["modules"] == plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)["modules"]
     assert [job["name"] for job in result["module_e2e"]] == [
-        "gazebo (linux)", "gazebo (linux-arm)", "robocar_urdf (linux)"]
+        "gazebo (linux)", "gazebo (linux-arm)", "mujoco (linux)", "mujoco (macos)",
+        "robocar_urdf (linux)"]
+
+
+def test_the_full_e2e_runs_on_the_given_platforms_only():
+    result = plan([], CAT, everything=True, on=["linux", "windows"])
+    assert result["platforms"] == [PLATFORMS["linux"], PLATFORMS["windows"]]
+    assert {job["runner"] for job in result["module_e2e"]} <= {"ubuntu-latest", "windows-latest"}
 
 
 def test_the_gamepad_and_the_launch_module_run_the_robocar_e2e_but_core_does_not():

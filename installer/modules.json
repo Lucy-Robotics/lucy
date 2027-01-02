@@ -186,7 +186,7 @@
             "control": true,
             "name": "/*/joint_trajectory",
             "type": "trajectory_msgs/msg/JointTrajectory",
-            "access": "publish"
+            "access": "both"
           },
           {
             "control": true,
@@ -243,6 +243,7 @@
       "when": {},
       "default": true,
       "packages": [
+        "lucy_emulator",
         "lucy_emulator_control"
       ],
       "panel": false,
@@ -288,6 +289,7 @@
       "when": {},
       "default": false,
       "packages": [
+        "lucy_hardware",
         "lucy_ros2_control_hardware"
       ],
       "panel": false,
@@ -295,6 +297,32 @@
       "e2e": null,
       "api": {},
       "path": "modules/backends/hardware"
+    },
+    {
+      "id": "mujoco",
+      "name": "MuJoCo",
+      "description": "Physics simulation behind the real robot's control chain.",
+      "module_type": "backend",
+      "requires": [
+        "core",
+        "hardware"
+      ],
+      "when": {},
+      "default": false,
+      "packages": [
+        "lucy_mujoco"
+      ],
+      "panel": false,
+      "pixi_feature": true,
+      "e2e": {
+        "script": "modules/backends/mujoco/ci/e2e.sh",
+        "platforms": [
+          "linux",
+          "macos"
+        ]
+      },
+      "api": {},
+      "path": "modules/backends/mujoco"
     },
     {
       "id": "arduino_mega",
@@ -325,7 +353,8 @@
       "requires": [
         "core",
         "feetech",
-        "hardware"
+        "hardware",
+        "serial"
       ],
       "when": {},
       "default": false,
@@ -615,7 +644,7 @@
         "core"
       ],
       "when": {},
-      "default": true,
+      "default": false,
       "packages": [],
       "panel": true,
       "pixi_feature": false,
@@ -923,6 +952,7 @@
         "core",
         "gazebo",
         "hardware",
+        "mujoco",
         "cli",
         "navigation",
         "oak_camera",
@@ -941,6 +971,8 @@
   "profiles": {
     "minimal": [
       "core",
+      "lucy",
+      "control_panel",
       "emulator",
       "so_arm101_urdf"
     ],
@@ -953,7 +985,6 @@
       "poses",
       "random",
       "reset",
-      "sensors",
       "teleop_hand",
       "so_arm101_urdf",
       "hardware"
@@ -983,6 +1014,7 @@
       "emulator",
       "gazebo",
       "hardware",
+      "mujoco",
       "cli",
       "device_camera",
       "navigation",

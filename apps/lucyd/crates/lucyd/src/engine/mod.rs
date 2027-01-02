@@ -272,6 +272,12 @@ impl Engine {
             && self.units.values().all(|unit| unit.process.is_none())
     }
 
+    fn is_up(&self, key: &str) -> bool {
+        self.units
+            .get(key)
+            .is_some_and(|unit| !unit.state.is_down())
+    }
+
     fn is_live(&self, key: &str, unit: &UnitRuntime) -> bool {
         !unit.state.is_down()
             || self

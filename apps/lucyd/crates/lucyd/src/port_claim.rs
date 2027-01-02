@@ -16,11 +16,9 @@ impl PortClaim {
     pub fn first_free() -> Option<PortClaim> {
         PORT_RANGE
             .filter_map(PortClaim::hold)
-            .find(|claim| TcpListener::bind((Ipv4Addr::LOCALHOST, claim.port)).is_ok())
+            .find(|claim| port_free(claim.port))
     }
 
-    /// Takes a port back after a crash, without a look at its tcp side: the killed unit may
-    /// still be closing it.
     pub fn recorded(port: u16) -> Option<PortClaim> {
         PORT_RANGE
             .contains(&port)
@@ -36,4 +34,8 @@ impl PortClaim {
     pub fn port(&self) -> u16 {
         self.port
     }
+}
+
+pub fn port_free(port: u16) -> bool {
+    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
 }

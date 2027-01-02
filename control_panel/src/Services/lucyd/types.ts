@@ -22,6 +22,8 @@ export interface ArgInfo {
     name: string;
     /** The argument is an installed module of this type. */
     module_type?: string;
+    /** Installed modules of this type that the template cannot start. */
+    refused?: string[];
     /** The files an argument of kind `file` may name. */
     choices?: string[];
     default?: string;

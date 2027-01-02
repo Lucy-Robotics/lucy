@@ -5,9 +5,9 @@
 """
 Exec one firmware bridge of a robot board, for a lucyd unit.
 
-``bridge_exec.py <robot_root> <board_id>``: the robot module declares one unit per
-board (the boards are fixed per robot), this resolves what only the runtime knows:
-the board's ``serial_id`` in the active hardware config. The bridge replaces this
+``bridge_exec.py <robot_root> <board_id> <run_dir>``: the robot module declares one
+unit per board (the boards are fixed per robot), this resolves what only the runtime
+knows: the board's ``serial_id`` in the run folder's config. The bridge replaces this
 process (``execvp``), so lucyd signals and supervises the bridge itself. Windows cannot
 replace a process: there this one stays as the parent until the bridge exits.
 
@@ -26,10 +26,10 @@ import sys
 from typing import Sequence
 
 from lucy_config_generator.actuators import require_actuator_drivers
-from lucy_config_generator.data_dir import resolve_config_dir
-from lucy_config_generator.generated_files import generated_files
+from lucy_config_generator.publish import SOURCE_FILE
 from lucy_config_generator.robot_paths import load_robot_launch_defaults
 from lucy_config_generator.schema import derive_ros2_node_name
+from lucy_config_generator.servo_args import servo_args
 import yaml
 
 # Robot `bridge:` value -> (colcon package, executable), as for `ros2 run`.
@@ -50,22 +50,31 @@ def declared_bridge(robot_root: Path) -> str:
     return bridge
 
 
-def hardware_yaml_of(robot_root: Path) -> Path:
-    files = generated_files(resolve_config_dir(robot_root.name))
-    return files.source_yaml or files.ros2_control_dir / "source.yaml"
+def hardware_yaml_of(run_dir: Path) -> Path:
+    hardware_yaml = run_dir / SOURCE_FILE
+    if not hardware_yaml.is_file():
+        raise LookupError(
+            f"{hardware_yaml} is missing: hardware.urdf@ writes it, "
+            "start the robot by its robot@ target"
+        )
+    return hardware_yaml
 
 
 def read_boards(hardware_yaml: Path) -> dict:
-    """The ``boards`` mapping of the active hardware config (``{}`` when unreadable)."""
+    """The ``boards`` mapping of the hardware config the stack runs on."""
     try:
-        data = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8")) or {}
-    except (OSError, yaml.YAMLError):
-        return {}
+        data = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise ValueError(f"{hardware_yaml} is unreadable: {error}") from error
     boards = data.get("boards") if isinstance(data, dict) else None
-    return boards if isinstance(boards, dict) else {}
+    if not isinstance(boards, dict):
+        raise ValueError(f"{hardware_yaml} has no boards")
+    return boards
 
 
-def bridge_argv(bridge: str, board_id: str, boards: dict) -> list[str]:
+def bridge_argv(
+    bridge: str, board_id: str, boards: dict, run_dir: Path
+) -> list[str]:
     """
     Arguments after the executable: the ros2_control node, plus the serial when set.
 
@@ -78,8 +87,10 @@ def bridge_argv(bridge: str, board_id: str, boards: dict) -> list[str]:
     if bridge == "mcu_bridge":
         if not serial and len(boards) > 1:
             raise ValueError(
-                f"{board_id}: no serial_id in the hardware config, and the robot has "
-                f"{len(boards)} boards: the bridge could not tell which one is its own"
+                f"{board_id}: no serial_id in {run_dir / SOURCE_FILE}, and the robot has "
+                f"{len(boards)} boards: the bridge could not tell which one is its own. "
+                "After a change of the hardware config, restart "
+                f"hardware.stack@{run_dir.name}, which writes this file"
             )
         return [node, serial] if serial else [node]
     return [node]
@@ -95,6 +106,8 @@ def bridge_executable(bridge: str, prefixes: Sequence[str] | None = None) -> str
         for candidate in (lib_dir / executable, lib_dir / f"{executable}.exe"):
             if candidate.is_file():
                 return str(candidate)
+    if (Path(__file__).resolve().parents[4] / ".lucy" / "packages").is_dir():
+        raise LookupError(f"The firmware of this robot is not installed. To compile it: lucy add {package.removeprefix('lucy_')}")
     raise LookupError(
         f"{package} is not built (`ros2 run {package} {executable}` would fail): "
         "run `pixi run firmware-setup`, then `pixi run build`"
@@ -120,16 +133,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Exec the firmware bridge of one board.")
     parser.add_argument("robot_root", type=Path)
     parser.add_argument("board_id")
+    parser.add_argument("run_dir", type=Path)
     args = parser.parse_args(argv)
     robot_root = args.robot_root.resolve()
     try:
         bridge = declared_bridge(robot_root)
-        hardware_yaml = hardware_yaml_of(robot_root)
+        hardware_yaml = hardware_yaml_of(args.run_dir)
+        boards = read_boards(hardware_yaml)
         require_actuator_drivers(hardware_yaml)
         command = [
             bridge_executable(bridge),
-            *bridge_argv(bridge, args.board_id, read_boards(hardware_yaml)),
+            *bridge_argv(bridge, args.board_id, boards, args.run_dir),
         ]
+        if bridge == "host":
+            command += servo_args(hardware_yaml, derive_ros2_node_name(args.board_id))
     except (ValueError, LookupError) as exc:
         print(exc, file=sys.stderr)
         return 1

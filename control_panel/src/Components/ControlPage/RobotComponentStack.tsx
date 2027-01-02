@@ -4,8 +4,8 @@
  */
 
 import React from 'react';
-import { Alert } from 'antd';
 import { COMPONENTS, JOINT_SLIDERS, type ControlPage, type RobotComponent } from '../../features/panelModules.ts';
+import { MissingAddon } from './MissingAddon.tsx';
 
 interface RobotComponentStackProps {
     components: RobotComponent[];
@@ -16,9 +16,7 @@ interface RobotComponentStackProps {
 function renderComponent({ type, params }: RobotComponent, sliders: React.ReactNode, page: ControlPage) {
     if (type === JOINT_SLIDERS) return sliders;
     const Component = COMPONENTS[type];
-    if (!Component) {
-        return <Alert type="warning" showIcon message={`The addon that provides ${type} is missing from this panel build`} />;
-    }
+    if (!Component) return <MissingAddon type={type} />;
     return <Component params={params} page={page} />;
 }
 

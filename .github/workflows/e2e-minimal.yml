@@ -28,6 +28,7 @@ jobs:
       modules: ${{ steps.plan.outputs.modules }}
       robots: ${{ steps.plan.outputs.robots }}
       platforms: ${{ steps.plan.outputs.platforms }}
+      two_clients: ${{ steps.plan.outputs.two_clients }}
       module_e2e: ${{ steps.plan.outputs.module_e2e }}
     steps:
       - uses: actions/checkout@v5
@@ -63,6 +64,7 @@ jobs:
       PIXI_ENV: minimal-e2e
       MODULES: ${{ needs.plan.outputs.modules }}
       ROBOTS: ${{ needs.plan.outputs.robots }}
+      LUCY_E2E_TWO_CLIENTS: ${{ needs.plan.outputs.two_clients }}
     steps:
       - uses: actions/checkout@v5
 
@@ -153,12 +155,16 @@ jobs:
           rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/lucy"
           pixi run -e "$PIXI_ENV" tui-launch-test $ROBOTS
 
-      - name: Upload the ROS logs of a failed run
+      - name: Upload the ROS logs and the screenshots of a failed run
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: ros-logs-minimal-${{ matrix.pixi_platform }}
-          path: ~/.ros/log
+          path: |
+            ~/.ros/log
+            .lucy/run/logs
+            log/panel_e2e_*.png
+          include-hidden-files: true
           if-no-files-found: ignore
 
   modules:
@@ -168,3 +174,18 @@ jobs:
     with:
       plan: ${{ needs.plan.outputs.module_e2e }}
       ref: ${{ github.sha }}
+
+  fixer:
+    name: FIXER
+    needs: [workspace, modules]
+    if: >-
+      !cancelled() && contains(needs.*.result, 'failure') && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/fixer.yml
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      LUCY_FIXER_PRIVATE_KEY: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}

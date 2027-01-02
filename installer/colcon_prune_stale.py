@@ -4,10 +4,12 @@
 A package that moved keeps a build/<pkg> whose CMakeCache.txt (or symlinks) point at the
 old source path, and a renamed or deleted package leaves build/<pkg> and install/<pkg>
 behind. Only entries of the workspace's own build/ and install/ are touched.
+It then says how many packages colcon builds, which progress.py counts.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -60,13 +62,21 @@ def stale_entries(root: Path, packages: dict[str, Path]) -> list[Path]:
     return [p for p in stale if p.exists() or p.is_symlink()]
 
 
+def to_build(packages: dict[str, Path], defaults: str | None) -> list[str]:
+    """Without those that the defaults file of colcon, which is JSON here, leaves out."""
+    skipped = json.loads(Path(defaults).read_text(encoding="utf-8"))["build"]["packages-skip"] if defaults else []
+    return [name for name in packages if name not in skipped]
+
+
 def main() -> int:
-    for path in stale_entries(ROOT, colcon_packages(ROOT)):
+    packages = colcon_packages(ROOT)
+    for path in stale_entries(ROOT, packages):
         print(f"colcon: removing stale {path.relative_to(ROOT)}")
         if path.is_dir() and not path.is_symlink():
             shutil.rmtree(path)
         else:
             path.unlink()
+    print(f"Packages to compile: {len(to_build(packages, os.environ.get('COLCON_DEFAULTS_FILE')))}", flush=True)
     return 0
 
 

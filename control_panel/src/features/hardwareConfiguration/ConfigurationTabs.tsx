@@ -4,7 +4,9 @@
  */
 
 import { useContext, useEffect, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Grid, Tabs } from 'antd';
+import { ROUTES } from '../../Constants/routes.ts';
 import { getScreenPadding } from '../../Constants/theme.ts';
 import { HeaderHeightContext } from '../../contexts/HeaderHeightContext.ts';
 import './configurationTabs.css';
@@ -43,14 +45,27 @@ const ConfigurationTabs = () => {
     const robotPackage = useRobotPackage();
     const session = useCalibrationSession(robotPackage);
     const [tab, setTab] = useState('calibrate');
+    const [askedToCalibrate, setAskedToCalibrate] = useState(Boolean(useLocation().state?.calibrate));
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
-    const { servoControlAvailable } = useActiveHardwareRos();
-    const { modules } = useRobotInstancesContext();
+    const { simulated, emulated } = useActiveHardwareRos();
+    const { modules, isAnotherLucy } = useRobotInstancesContext();
 
-    if (session.supported === null) return <ConfigurationPage />;
+    if (isAnotherLucy) return <Navigate to={ROUTES.control} replace />;
 
-    const withoutRealHardware = !servoControlAvailable || isSimulatedArm(session.status);
+    if (emulated) {
+        const teaser = askedToCalibrate && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported !== false, true);
+        return teaser ? <CalibrationTeaserPage teaser={teaser} /> : <Navigate to={ROUTES.control} replace />;
+    }
+
+    if (session.supported === null) {
+        const teaser = askedToCalibrate && simulated && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), true, true);
+        return teaser
+            ? <CalibrationTeaserPage teaser={teaser} onManualConfiguration={() => setAskedToCalibrate(false)} />
+            : <ConfigurationPage />;
+    }
+
+    const withoutRealHardware = simulated || isSimulatedArm(session.status);
     const teaser = calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported, withoutRealHardware);
     const wizard = <CalibrationWizard session={session} />;
 

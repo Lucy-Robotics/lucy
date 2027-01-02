@@ -21,14 +21,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Every crate except builder (not compiling yet), plus the host firmwares.
-  # arduino_mega (pinned AVR nightly) and rp2040 (thumbv6m) build separately.
-  FIRMWARE_HOST_PACKAGES: >-
-    common/communication common/core drivers/feetech common/host drivers/pwm
-    drivers/pwm-servo common/security drivers/serial common/telemetry
-    firmwares/host firmwares/mcu_bridge
-
 jobs:
   changes:
     name: Changed paths
@@ -38,6 +30,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      markdown: ${{ github.event_name != 'pull_request' || steps.files.outputs.code == 'false' }}
       ros: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ros }}
       workspace: ${{ github.event_name != 'pull_request' || steps.filter.outputs.workspace }}
       lint: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lint }}
@@ -52,8 +45,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
-        id: filter
+        id: files
         if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            code:
+              - '!**/*.md'
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: steps.files.outputs.code == 'true'
         with:
           filters: |
             shared: &shared
@@ -90,8 +90,10 @@ jobs:
               - *shared
               - control_panel/**
               - modules/addons/*/panel/**
+              - installer/examples/**
             firmware:
               - *shared
+              - .github/workflows/firmware-host.yml
               - modules/backends/hardware/**
             firmware_windows:
               - *shared
@@ -126,6 +128,20 @@ jobs:
             lucyd:
               - *shared
               - apps/lucyd/**
+
+  markdown:
+    name: Markdown (links, module list, Pixi version)
+    needs: changes
+    if: needs.changes.outputs.markdown == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: PYTHONPATH=.github/scripts pytest -p ci_skip_guard .github/scripts/tests/test_md_links.py installer/tests/test_gen_modules.py installer/tests/test_pixi_version_pin.py
 
   ros:
     name: ROS packages (build + colcon test)
@@ -297,6 +313,8 @@ jobs:
     defaults:
       run:
         working-directory: modules/backends/hardware
+    # host_packages.txt: every crate except builder (not compiling yet), plus the host firmwares.
+    # arduino_mega (pinned AVR nightly) and rp2040 (thumbv6m) build separately.
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
     steps:
@@ -315,13 +333,13 @@ jobs:
       - name: cargo fmt
         run: |
           set -e
-          for pkg in common/builder $FIRMWARE_HOST_PACKAGES firmwares/rp2040; do
+          for pkg in common/builder $(cat host_packages.txt) firmwares/rp2040; do
             cargo fmt --manifest-path "$pkg/Cargo.toml" -- --check
           done
       - name: cargo clippy (host)
         run: |
           set -e
-          for pkg in $FIRMWARE_HOST_PACKAGES; do
+          for pkg in $(cat host_packages.txt); do
             cargo clippy --manifest-path "$pkg/Cargo.toml" --all-targets -- -D warnings
           done
       - name: "Android: cargo clippy (host, built for the phone)"
@@ -331,7 +349,7 @@ jobs:
         run: |
           set -e
           mkdir -p "$GITHUB_WORKSPACE/coverage"
-          for pkg in $FIRMWARE_HOST_PACKAGES; do
+          for pkg in $(cat host_packages.txt); do
             # llvm-cov fails on a crate with no tests, it has no coverage data to load
             grep -rqs '#\[test\]' "$pkg" || continue
             cargo llvm-cov --manifest-path "$pkg/Cargo.toml" --cobertura \
@@ -352,50 +370,13 @@ jobs:
         run: cargo build --release
 
   firmware-host-os:
-    name: Firmware host tests (${{ matrix.os }})
+    name: Firmware host tests
     needs: changes
     if: needs.changes.outputs.firmware == 'true'
-    # The serial and udev code differs per OS; the firmware job above covers ubuntu-latest.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: modules/backends/hardware
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-    steps: &firmware_host_steps
-      - uses: actions/checkout@v5
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev
-      - uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-        with:
-          workspaces: |
-            modules/backends/hardware/firmwares/host -> ../../../../../target
-            modules/backends/hardware/common/host -> ../../../../../target
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - name: cargo test (host)
-        run: |
-          set -e
-          for pkg in $FIRMWARE_HOST_PACKAGES; do
-            cargo test --manifest-path "$pkg/Cargo.toml"
-          done
-
-  firmware-host-macos:
-    name: Firmware host tests (macos-latest)
-    needs: changes
-    if: needs.changes.outputs.firmware == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: modules/backends/hardware
-    env:
-      CARGO_TARGET_DIR: ${{ github.workspace }}/target
-    steps: *firmware_host_steps
+    # The firmware job above covers ubuntu-latest, the nightly of e2e.yml covers macOS.
+    uses: ./.github/workflows/firmware-host.yml
+    with:
+      runner: ubuntu-24.04-arm
 
   firmware-windows:
     name: "Windows: host bridges, pipe client and bridge stop"
@@ -567,7 +548,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
+    needs: [changes, markdown, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed, or was skipped on a pull request
