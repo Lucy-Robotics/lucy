@@ -41,7 +41,8 @@ def object_markers(simulation: Simulation) -> list[Marker]:
         drawn = model.geom(model.body_geomadr[body] + model.body_geomnum[body] - 1)
         if drawn.type == mujoco.mjtGeom.mjGEOM_MESH:
             marker.type = Marker.MESH_RESOURCE
-            marker.mesh_resource = model.mesh(drawn.dataid[0]).name
+            name = model.mesh(drawn.dataid[0]).name
+            marker.mesh_resource = name.removeprefix(f"{marker.ns} ")
         markers.append(marker)
     return markers
 

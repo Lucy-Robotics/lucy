@@ -294,6 +294,17 @@ def test_the_cube_of_so_arm101_is_drawn_from_its_mesh_at_the_size_of_its_box(wri
     assert points.max(axis=0) == pytest.approx([0.025] * 3, abs=1e-4)
 
 
+def test_two_objects_can_share_a_mesh(write_urdf):
+    urdf = write_urdf("so_arm101_urdf")
+    [cube] = ET.fromstring(urdf).findall("lucy_object")
+    second = ET.tostring(ET.Element("lucy_object", cube.attrib | {
+        "name": "second", "xyz": "1 0 0.05", "size": "0.1 0.1 0.1",
+    }), encoding="unicode")
+    two = object_markers(Simulation(urdf.replace("</robot>", f"{second}</robot>")))
+    assert {marker.mesh_resource for marker in two} == {cube.get("mesh")}
+    assert [marker.scale.x for marker in two] == pytest.approx([0.05, 0.1])
+
+
 def test_the_fingers_of_so_arm101_touch_where_they_are_drawn(write_urdf):
     simulation = Simulation(write_urdf("so_arm101_urdf"))
     model, data = simulation.model, simulation.data
