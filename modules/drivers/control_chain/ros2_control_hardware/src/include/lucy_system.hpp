@@ -100,6 +100,7 @@ public:
   rclcpp::Logger get_logger() const override {return *logger_;}
 
 private:
+  hardware_interface::CallbackReturn init_heartbeat_timeout();
   hardware_interface::CallbackReturn init_joint_limits();
   hardware_interface::CallbackReturn init_actuator_mappings();
   bool create_shm();
@@ -120,6 +121,7 @@ private:
   std::optional<SharedMemoryChannel> shared_memory_channel_;
   std::optional<OneMillisecondTimerResolution> timer_resolution_;
 
+  std::chrono::milliseconds heartbeat_timeout_{LinkMonitor::kHeartbeatTimeout};
   LinkMonitor link_monitor_{LinkMonitor::Clock::now()};
   LinkMonitor::Clock::time_point last_link_warning_{};
 

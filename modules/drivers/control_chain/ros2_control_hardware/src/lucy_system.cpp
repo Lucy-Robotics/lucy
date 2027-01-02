@@ -20,6 +20,7 @@
 #include <format>
 #include <cctype>
 #include <cerrno>
+#include <charconv>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -28,6 +29,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -80,6 +82,9 @@ hardware_interface::CallbackReturn LucySystemHardware::on_init(
   // torque_enable is claimed by a forward_command_controller. Stay off until it writes.
   hw_torque_enabled_.resize(info_.joints.size(), 0.0);
 
+  if (init_heartbeat_timeout() != hardware_interface::CallbackReturn::SUCCESS) {
+    return hardware_interface::CallbackReturn::ERROR;
+  }
   if (init_joint_limits() != hardware_interface::CallbackReturn::SUCCESS) {
     return hardware_interface::CallbackReturn::ERROR;
   }
@@ -87,6 +92,26 @@ hardware_interface::CallbackReturn LucySystemHardware::on_init(
     return hardware_interface::CallbackReturn::ERROR;
   }
 
+  return hardware_interface::CallbackReturn::SUCCESS;
+}
+
+hardware_interface::CallbackReturn LucySystemHardware::init_heartbeat_timeout()
+{
+  const auto it = info_.hardware_parameters.find("heartbeat_timeout_ms");
+  if (it == info_.hardware_parameters.end()) {
+    return hardware_interface::CallbackReturn::SUCCESS;
+  }
+  const std::string & text = it->second;
+  const char * text_end = text.data() + text.size();
+  int timeout_ms = 0;
+  const auto [end, error] = std::from_chars(text.data(), text_end, timeout_ms);
+  if (error != std::errc{} || end != text_end || timeout_ms <= 0) {
+    RCLCPP_FATAL(
+      get_logger(), "heartbeat_timeout_ms must be a whole number of milliseconds above 0, got '%s'",
+      text.c_str());
+    return hardware_interface::CallbackReturn::ERROR;
+  }
+  heartbeat_timeout_ = std::chrono::milliseconds(timeout_ms);
   return hardware_interface::CallbackReturn::SUCCESS;
 }
 
@@ -255,7 +280,7 @@ bool LucySystemHardware::create_shm()
   RCLCPP_INFO(get_logger(), "SHM initialized");
 
   // create() zeroed the header: the firmware gets a full timeout to start beating.
-  link_monitor_ = LinkMonitor(LinkMonitor::Clock::now());
+  link_monitor_ = LinkMonitor(LinkMonitor::Clock::now(), heartbeat_timeout_);
   last_link_warning_ = {};
   return true;
 }

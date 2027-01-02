@@ -1,3 +1,7 @@
 {% extends "ros2_control.xacro.j2" %}
 {% block generator %}lucy_mujoco{% endblock %}
 {% block plugin %}lucy_ros2_control_hardware/LucySystemHardware{% endblock %}
+{% block hardware_params scoped %}
+{{ super() }}
+      <param name="heartbeat_timeout_ms">2000</param>
+{% endblock %}

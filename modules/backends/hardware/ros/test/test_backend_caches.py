@@ -59,6 +59,15 @@ def test_a_backend_writes_only_its_own_cache(stacks, tmp_path, backend):
     assert [path.name for path in caches.iterdir()] == [backend]
 
 
+@pytest.mark.parametrize("backend", ["emulator", "gazebo", "hardware"])
+def test_only_mujoco_changes_how_long_a_silent_firmware_is_trusted(
+    stacks, tmp_path, backend
+):
+    assert _run(stacks[backend], tmp_path / "run") == 0
+    urdf = (tmp_path / "run" / "robot.urdf").read_text("utf-8")
+    assert "heartbeat_timeout_ms" not in urdf
+
+
 @pytest.mark.parametrize("backend", ["emulator", "hardware"])
 def test_the_control_backends_render_the_shared_template(
     stacks, tmp_path, monkeypatch, backend

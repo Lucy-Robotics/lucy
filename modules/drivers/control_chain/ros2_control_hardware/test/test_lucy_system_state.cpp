@@ -543,6 +543,37 @@ TEST_F(LucySystemStateTest, FrozenHeartbeatForcesTorqueOff)
   EXPECT_EQ((*fw).hw_torque_enabled()[0], 0.0f);
 }
 
+TEST_F(LucySystemStateTest, ALongerHeartbeatTimeoutKeepsTorqueOnThroughAPauseThenCutsIt)
+{
+  ASSERT_TRUE(bring_up({actuated_joint("j0", 0)}, {{"heartbeat_timeout_ms", "1000"}}));
+  FirmwareMapping fw(shm_name_, joint_count_);
+  ASSERT_TRUE(fw.ok());
+
+  fw.tick(1);
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  command_torque("j0", 1.0);
+  wait_for_heartbeat_timeout();
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 0.0);
+  EXPECT_EQ((*fw).hw_torque_enabled()[0], 1.0f);
+
+  std::this_thread::sleep_for(std::chrono::milliseconds(800));
+  ASSERT_EQ(do_read(), hardware_interface::return_type::OK);
+  ASSERT_EQ(do_write(), hardware_interface::return_type::OK);
+  EXPECT_EQ(value("j0", "link_lost"), 1.0);
+  EXPECT_EQ((*fw).hw_torque_enabled()[0], 0.0f);
+}
+
+TEST_F(LucySystemStateTest, AnInvalidHeartbeatTimeoutIsRefused)
+{
+  for (const std::string timeout : {"", "0", "-250", "2s", "1e3", "99999999999"}) {
+    LogCapture logs;
+    EXPECT_FALSE(bring_up({actuated_joint("j0", 0)}, {{"heartbeat_timeout_ms", timeout}}));
+    EXPECT_EQ(logs.count(RCUTILS_LOG_SEVERITY_FATAL, "heartbeat_timeout_ms"), 1) << timeout;
+  }
+}
+
 TEST_F(LucySystemStateTest, PublishActuatorsFalseStillGatesTorqueOnTheFirmwareLink)
 {
   ASSERT_TRUE(bring_up({actuated_joint("j0", 0)}, {{"publish_actuators", "false"}}));

@@ -47,8 +47,9 @@ public:
   static constexpr std::chrono::milliseconds kHeartbeatTimeout{250};
 
   /// The shm header starts zeroed, so this is also the state before the first update().
-  explicit LinkMonitor(Clock::time_point now)
-  : last_beat_time_(now)
+  explicit LinkMonitor(
+    Clock::time_point now, std::chrono::milliseconds heartbeat_timeout = kHeartbeatTimeout)
+  : last_beat_time_(now), heartbeat_timeout_(heartbeat_timeout)
   {
   }
 
@@ -59,7 +60,7 @@ public:
       last_beat_time_ = now;
     }
 
-    if (now - last_beat_time_ > kHeartbeatTimeout) {
+    if (now - last_beat_time_ > heartbeat_timeout_) {
       health_ = LinkHealth::FirmwareFrozen;
     } else if (link_state != kLinkConnected) {
       health_ = LinkHealth::Disconnected;
@@ -97,6 +98,7 @@ private:
 
   std::uint64_t last_heartbeat_{0};
   Clock::time_point last_beat_time_;
+  std::chrono::milliseconds heartbeat_timeout_;
   LinkHealth health_{LinkHealth::Disconnected};
   bool rearm_required_{false};
 };

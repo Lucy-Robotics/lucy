@@ -94,6 +94,15 @@ def test_the_urdf_tells_the_panel_that_the_robot_is_simulated(write_urdf):
     assert robot.find("link[@name='world']") is None
 
 
+def test_every_servo_group_forgives_a_pause_of_the_simulation(write_urdf):
+    robot = ET.fromstring(write_urdf("inmoov_i2_urdf"))
+    blocks = robot.findall("ros2_control/hardware")
+    timeouts = [b.findtext("param[@name='heartbeat_timeout_ms']") for b in blocks]
+    assert len(blocks) > 1
+    assert set(timeouts) == {"2000"}
+    assert all(b.findtext("param[@name='node_name']") for b in blocks)
+
+
 def test_a_robot_that_declares_no_capability_is_marked_as_simulated_too(tmp_path):
     urdf = tmp_path / "robot.urdf"
     urdf.write_text('<robot name="arm"/>', encoding="utf-8")
