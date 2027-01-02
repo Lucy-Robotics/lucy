@@ -32,7 +32,6 @@ import { useRobotSelection } from '../hooks/useRobotSelection.ts';
 import { useIsPageOutdated } from '../hooks/useIsPageOutdated.ts';
 import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
-import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { useHeld, useSwitchHold } from '../hooks/useSwitchHold.ts';
@@ -927,7 +926,7 @@ export const RobotControlPanel: React.FC = () => {
             {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} {...managingProps} />}
             {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} {...managingProps} />}
             {managing === 'backend' && lucyModules && stackStatus?.backends && (
-                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} {...managingProps} />
+                <ManageModulesModal {...backendModules(lucyModules, noRobot ? '' : stackStatus.backend ?? '', stackStatus.backends)} {...managingProps} />
             )}
 
             {lucyd?.backendChange && (

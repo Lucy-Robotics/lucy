@@ -19,7 +19,7 @@ test('a backend left just as the old robot goes down is not started', async () =
         React.useLayoutEffect(() => {
             if (!isOldRobotDown || hasPickedAgain) return;
             hasPickedAgain = true;
-            selection!.selectBackend('simulation');
+            selection!.selectBackend('gazebo');
         }, [isOldRobotDown]);
         return null;
     };
@@ -34,5 +34,5 @@ test('a backend left just as the old robot goes down is not started', async () =
     await page.unmount();
     lucyd.restore();
     assert.deepEqual(started, ['start lucy.simulation@inmoov_urdf']);
-    assert.equal(backend, 'simulation');
+    assert.equal(backend, 'gazebo');
 });
