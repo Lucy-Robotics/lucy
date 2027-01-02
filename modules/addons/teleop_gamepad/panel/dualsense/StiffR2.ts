@@ -15,6 +15,14 @@ export function StiffR2({ device, stiff }: { device: HidDevice; stiff: boolean }
     useEffect(() => {
         sendEffects(device, { r2: isStiff ? 'stiff' : 'free' });
     }, [device, isStiff]);
+    useEffect(() => {
+        const free = () => sendEffects(device, { r2: 'free' });
+        window.addEventListener('pagehide', free);
+        return () => {
+            window.removeEventListener('pagehide', free);
+            free();
+        };
+    }, [device]);
 
     return null;
 }

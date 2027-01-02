@@ -57,12 +57,12 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
     const { supported, device } = useDualSenseDevice();
     if (!device && marks !== NO_MARKS) setMarks(NO_MARKS);
     const chosen = useChosenSource();
-    const source = drivingSource({ car: !!carJoy, browser: !!seen });
+    const source = drivingSource({ car: carJoy && true, browser: !!seen });
     const robotHere = robotIsHere();
     const drawn = robotHere || source === 'browser' ? seen : null;
     const controllerId = mapping?.controller ?? 'xbox';
     const profile = controllerProfile(layout ?? (drawn?.standard ? drawnLayout(controllerId, drawn.id) : controllerId));
-    const joy = source === 'browser' ? seen?.joy ?? null : carJoy;
+    const joy = source === 'browser' ? seen?.joy ?? null : carJoy || null;
     const showDualSense = device || (seen ? isDualSenseId(seen.id) : supported && (robotHere || !joy));
     const showVibration = seen ? seen.canVibrate : device || (robotHere && carJoy);
 
