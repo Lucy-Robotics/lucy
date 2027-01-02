@@ -1,0 +1,5 @@
+#!/bin/bash
+if [ "$1" = run ]; then
+  exec "$CONDA_PREFIX/lib/$2/$3" "${@:4}"
+fi
+exec "$CONDA_PREFIX/bin/ros2cli" "$@"

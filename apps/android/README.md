@@ -1,6 +1,6 @@
 # Lucy for Android
 
-One app, without Termux: it runs the prebuilt Lucy on the phone, shows the Control Panel and drives an SO-101 plugged into the phone's USB port. It needs Android 12, a 64-bit ARM phone and 2 GB of free storage.
+One app, without Termux: it runs the prebuilt Lucy on the phone, shows the Control Panel and drives an SO-101 plugged into the phone's USB port. It needs Android 12, a 64-bit ARM phone and 1 GB of free storage.
 
 - With an arm plugged in, Lucy starts on it. Without one, it starts a simulated arm, and switches when you plug the arm in.
 - The screen stays on. With an arm, Lucy keeps running and keeps control when the phone sleeps: use **Stop** in the notification. Without one, it stops about a minute after you leave the app.
@@ -24,7 +24,7 @@ On a Linux arm64 machine, build the image, then copy it to `apps/android/app/src
 
 ```bash
 pixi run prebuilt-package
-apps/android/image/build_image.sh build/prebuilt/linux-aarch64/lucy-[0-9]*.conda lucy.image
+apps/android/image/build_image.sh build/prebuilt/linux-aarch64 lucy.image
 ```
 
 With the Android SDK and Java 21:
