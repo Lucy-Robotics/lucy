@@ -198,7 +198,6 @@ def test_an_addon_left_out_of_a_build_is_built_once_lucy_can_read_it(lucy, node)
 
 @pytest.fixture
 def lucyctl(lucy, tmp_path, monkeypatch):
-    """Stands for lucyctl: the commands it got, except get, which answers with the state of the unit."""
     if os.name == "nt":
         pytest.skip("a POSIX stand-in for lucyctl")
 
