@@ -15,6 +15,8 @@ import Robot3DViewer from '../src/Pages/Robot3DViewer.tsx';
 import { HIGHLIGHT_COLOR, TEXT_PRIMARY } from '../src/Constants/theme.ts';
 import { JointMoveContext, createJointMoveStore } from '../src/hooks/useJointMove.ts';
 import { setGhostVisible } from '../src/hooks/useGhostVisible.ts';
+import type { MotorOverheat } from '../src/hooks/useMotorOverheatGuard.ts';
+import { MotorOverheatContext } from '../src/contexts/MotorOverheatContext.ts';
 import { setLiveDrag } from '../src/hooks/useLiveDrag.ts';
 import { describeRobot } from './describeRobot.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
@@ -27,10 +29,11 @@ window.HTMLElement.prototype.getBoundingClientRect = () => SIZE as DOMRect;
 
 const GHOST_RENDER_ORDER = 10;
 
-async function showGhost(t: TestContext) {
+async function showGhost(t: TestContext, overheat: MotorOverheat | null = null) {
     fakeRosConnection();
     const store = createJointMoveStore();
-    const view = await render(React.createElement(JointMoveContext.Provider, { value: store }, React.createElement(Robot3DViewer)));
+    const view = await render(React.createElement(JointMoveContext.Provider, { value: store },
+        React.createElement(MotorOverheatContext.Provider, { value: overheat }, React.createElement(Robot3DViewer))));
     t.after(async () => {
         await view.unmount();
         setLiveDrag(false);
@@ -83,4 +86,13 @@ test('a hidden ghost still shows where a release would send the robot, but not a
     await act(async () => setLiveDrag(true));
     await act(async () => store.move('neck_joint', 0.5));
     assert.deepEqual(ghostColours(), []);
+});
+
+test('live, the ghost of a joint that is off for overheating keeps the colour of the aim', async (t) => {
+    const { store, ghostColours } = await showGhost(t, {
+        temperatures: new Map(), trippedJoints: new Set(['neck_joint']), canContinue: false, continueWithOverheat: () => {},
+    });
+    await act(async () => setLiveDrag(true));
+    await act(async () => store.move('neck_joint', 0.5));
+    assert.deepEqual(ghostColours(), AIM);
 });

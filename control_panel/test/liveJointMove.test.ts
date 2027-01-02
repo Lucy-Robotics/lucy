@@ -178,6 +178,7 @@ test('a joint whose motor is off for overheating does not follow the drag', asyn
         await mouse('mousemove', document, 180);
         await act(() => wait(200));
         assert.ok(commands().slice(before).every((command) => command.Elbow === 0), 'its target stays where it is');
+        assert.ok(slider('Elbow').classList.contains('joint-slider-moving'), 'its slider does not wear the colour of a sent goal');
     } finally {
         await close();
     }

@@ -22,12 +22,12 @@ import { RobotGhost } from '../Components/RobotGhost';
 import { useGhostRobot } from '../hooks/useGhostRobot';
 import { setGhostVisible, useGhostVisible } from '../hooks/useGhostVisible';
 import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
-import { setLiveDrag, useLiveDrag } from '../hooks/useLiveDrag';
+import { setLiveDrag, useIsSentLive, useLiveDrag } from '../hooks/useLiveDrag';
 import { useGhostOpacity } from '../hooks/useGhostOpacity';
 import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
 import { LoadingBar } from '../Components/LoadingBar';
 import { useTargetPose } from '../hooks/useTargetPose';
-import { useIsJointMoving } from '../hooks/useJointMove';
+import { useMovingJointName } from '../hooks/useJointMove';
 import { ViewCube } from '../Components/ViewCube';
 import { ViewSettingsButton } from '../Components/ViewSettingsButton';
 import { CameraViewTween, type ViewRequest } from '../Components/CameraViewTween';
@@ -586,7 +586,9 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const themeColors = useThemeColors3D();
     const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
     const isLive = useLiveDrag();
-    const isAiming = useIsJointMoving() && !isLive;
+    const movingJoint = useMovingJointName();
+    const isSentLive = useIsSentLive(movingJoint);
+    const isAiming = movingJoint !== undefined && !isSentLive;
     const ghost = useGhostRobot(loading ? null : robot, isAiming ? themeColors.ghost : themeColors.accent);
     const ghostOpacity = useGhostOpacity();
     const targetPose = useHeld(useTargetPose(isConnected), isHeld);
@@ -847,7 +849,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     joints={joints}
                     onJointValueChange={onJointValueChange}
                     controlsRef={controlsRef}
-                    colors={isLive ? { ...themeColors, ghost: themeColors.accent } : themeColors}
+                    colors={isSentLive ? { ...themeColors, ghost: themeColors.accent } : themeColors}
                 />
 
                 <CameraFollowController
