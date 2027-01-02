@@ -7,7 +7,7 @@ import { useState } from 'react';
 import Icon from '@ant-design/icons';
 import type { ControlPage, PanelModule } from '@panel/features/panelModules.ts';
 import { MovableModal } from '@panel/Components/MovableModal.tsx';
-import { useControlLight } from './dualSenseLight.ts';
+import { useDualSenseDevice } from './dualsense/index.ts';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
 import { DRIVING_REASON, useJointDrive } from './useJointDrive.ts';
@@ -27,7 +27,7 @@ function useWindow(page: ControlPage) {
     const [open, setOpen] = useState(false);
 
     usePauseDrive(open);
-    useControlLight(page.isSending);
+    const { device } = useDualSenseDevice();
     const { driving, fine } = useJointDrive(page, status, open);
 
     return {
@@ -43,16 +43,19 @@ function useWindow(page: ControlPage) {
             disabledReason: status ? 'This robot has no gamepad controls' : 'The gamepad node is not running: start Core',
         },
         window: (
-            <MovableModal
-                modalName="GAMEPAD"
-                isVisible={open}
-                onClose={() => setOpen(false)}
-                initialSize={{ w: 1200, h: 600 }}
-                contentPadding={16}
-                centered
-            >
-                {open && <GamepadSettings status={status} fine={fine} />}
-            </MovableModal>
+            <>
+                {device && <device.ControlLight device={device.hid} inControl={page.isSending} />}
+                <MovableModal
+                    modalName="GAMEPAD"
+                    isVisible={open}
+                    onClose={() => setOpen(false)}
+                    initialSize={{ w: 1200, h: 600 }}
+                    contentPadding={16}
+                    centered
+                >
+                    {open && <GamepadSettings status={status} fine={fine} />}
+                </MovableModal>
+            </>
         ),
     };
 }
