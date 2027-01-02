@@ -86,3 +86,10 @@ def test_a_fix_that_edits_the_ci_is_refused(sent, monkeypatch):
     with pytest.raises(SystemExit, match="refused"):
         run(monkeypatch, "fix(ci): skip the tests")
     assert sent == []
+
+
+def test_a_fix_that_adds_a_comment_is_refused_with_its_line(sent, monkeypatch):
+    Path("stop.py").write_text("stop = 1\n# It stops.\n")
+    with pytest.raises(SystemExit, match="stop.py:2: # It stops."):
+        run(monkeypatch, "fix(panel): stop")
+    assert sent == []

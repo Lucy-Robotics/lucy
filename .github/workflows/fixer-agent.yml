@@ -74,7 +74,8 @@ jobs:
         run: |
           git fetch -q origin "$GITHUB_SHA"
           git show FETCH_HEAD:.github/fixer-prompt.md > "$RUNNER_TEMP/prompt.md"
-          git show FETCH_HEAD:.github/scripts/run_claude.sh > "$RUNNER_TEMP/run_claude.sh"
+          for file in run_claude.sh added_comments.py; do git show "FETCH_HEAD:.github/scripts/$file" > "$RUNNER_TEMP/$file"; done
+          python3 -I -m pip install -q --no-deps --only-binary :all: --target "$RUNNER_TEMP" pygments==2.21.1
           printf '%s\n' remarks.json ci-failure.log >> .git/info/exclude
           echo "$REMARKS" > remarks.json
       - name: Read the logs of the failed jobs
@@ -93,6 +94,8 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           SITUATION: ${{ inputs.situation }}
+          HOOKS: >-
+            {"hooks":{"PreToolUse":[{"matcher":"StructuredOutput","hooks":[{"type":"command","command":"python3 '${{ runner.temp }}/added_comments.py'"}]}]}}
           SCHEMA: >-
             {"type":"object","additionalProperties":false,"required":["subject","verdicts","checks"],"properties":{
             "subject":{"type":"string"},"checks":{"type":"array","items":{"type":"string"}},"verdicts":{"type":"array",
@@ -100,7 +103,7 @@ jobs:
             "properties":{"remark":{"type":"integer"},"verdict":{"enum":["fixed","rejected","left","human"]},
             "reason":{"type":"string"},"tests":{"type":"array","items":{"type":"string"}},"command":{"type":"string"}}}}}}
         run: >-
-          bash "$RUNNER_TEMP/run_claude.sh" "$SITUATION"$'\n\n'"$(cat "$RUNNER_TEMP/prompt.md")" --allowedTools "Read,Edit,Write,Glob,Grep,Bash"
+          bash "$RUNNER_TEMP/run_claude.sh" "$SITUATION"$'\n\n'"$(cat "$RUNNER_TEMP/prompt.md")" --settings "$HOOKS" --allowedTools "Read,Edit,Write,Glob,Grep,Bash"
       - name: Keep the change as a patch
         run: git add -A && git diff --cached --binary --no-renames "$HEAD_SHA" > "$RUNNER_TEMP/fix.patch"
       - uses: actions/upload-artifact@v7

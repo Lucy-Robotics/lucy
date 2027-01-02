@@ -103,7 +103,8 @@ jobs:
           GH_TOKEN: ${{ steps.fixer.outputs.token }}
           OPENPROJECT_TOKEN: ${{ secrets.OPENPROJECT_TOKEN }}
         run: |
-          subject=$(python3 .github/scripts/fixer_commit.py "$RUNNER_TEMP/fix.patch" "$BRANCH" "$SUBJECT" --new)
+          python3 -I -m pip install -q --no-deps --only-binary :all: --target "$RUNNER_TEMP" pygments==2.21.1
+          subject=$(PYTHONPATH="$RUNNER_TEMP" python3 .github/scripts/fixer_commit.py "$RUNNER_TEMP/fix.patch" "$BRANCH" "$SUBJECT" --new)
           ticket=$(python3 .github/scripts/ci_fix_ticket.py "$subject" "$REPORT")
           gh pr create --draft --base dev --head "$BRANCH" --title "$subject" --body "- $ticket"$'\n\n'"$REPORT"
       # A pull request only runs the Linux tests, and the failure can be on another platform.

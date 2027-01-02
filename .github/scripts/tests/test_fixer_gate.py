@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -79,3 +80,8 @@ def test_a_newer_commit_stops_the_fix_of_a_ci_run_but_not_of_a_coderabbit_review
     fixer_gate.main()
     assert ("run=true" in output.read_text()) == runs
     assert ("sha=newer" in output.read_text()) == runs
+
+
+def test_the_gate_starts_on_a_machine_without_pygments():
+    start = "import sys; sys.modules['pygments'] = None; sys.path.insert(0, sys.argv[1]); import fixer_gate"
+    subprocess.run([sys.executable, "-c", start, str(Path(fixer_gate.__file__).parent)], check=True)
