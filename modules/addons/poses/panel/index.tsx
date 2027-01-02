@@ -110,8 +110,7 @@ function useWindow({ isSending, joints, loadPose, publishPose }: ControlPage) {
             icon: <PoseOutlined />,
             label: 'Manage poses & animations',
             caption: 'POSES',
-            onClick: () => setIsVisible(shown => !shown),
-            active: isVisible,
+            onClick: () => setIsVisible(true),
         },
         window: (
             <ManagePosesModal

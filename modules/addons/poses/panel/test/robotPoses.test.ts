@@ -38,7 +38,7 @@ test('every pose is listed while the robot is unknown', () => {
     assert.ok(isPoseOfRobot(pose('unnamed', ['neck_joint']), '', []));
 });
 
-test('the POSES button opens and closes a window with the poses and animations of the running robot, and changes nothing stored', async () => {
+test('the window lists the poses and animations of the running robot, and changes nothing stored', async () => {
     const saved = store([
         pose('inmoov pose', ['neck_joint'], 'inmoov_urdf'),
         pose('i2 pose', ['neck_joint'], 'inmoov_i2_urdf'),
@@ -60,17 +60,11 @@ test('the POSES button opens and closes a window with the poses and animations o
         const named = (prefix: string) => [...document.querySelectorAll(`[aria-label^="${prefix}"]`)]
             .map(entry => entry.getAttribute('aria-label')!.slice(prefix.length));
         await waitFor(() => !!poses());
-        assert.equal(poses().getAttribute('aria-pressed'), 'false');
 
         await act(async () => poses().click());
         await waitFor(() => named('Rename pose ').length > 0);
-        assert.equal(poses().getAttribute('aria-pressed'), 'true');
         assert.deepEqual(named('Rename pose '), ['inmoov pose', 'old inmoov pose']);
         assert.deepEqual(named('Edit animation '), ['inmoov nod', 'lost pose']);
-
-        await act(async () => poses().click());
-        await waitFor(() => named('Rename pose ').length === 0);
-        assert.equal(poses().getAttribute('aria-pressed'), 'false');
         for (const [key, value] of Object.entries(saved)) assert.equal(localStorage.getItem(key), value);
     } finally {
         await page.unmount();
