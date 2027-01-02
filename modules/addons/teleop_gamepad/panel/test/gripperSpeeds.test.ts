@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import { gripperArm } from '../gripperSpeeds.ts';
+import { jointTarget, MAX_LEAD_RAD } from '../jointTarget.ts';
 import { ARM_URDF } from './armUrdf.ts';
 
 const DEGREE = Math.PI / 180;
@@ -120,4 +121,27 @@ test('without a push, feedback from every joint, or a tool point, nothing moves'
     states[2].actualValue = undefined;
     assert.deepEqual(arm.speeds(new Vector3(1, 0, 0), {}, WRIST, states, at, TICK_S), {});
     assert.equal(gripperArm(ARM_URDF.replace(/<lucy_tcp [^>]*>/, ''), 0), null);
+});
+
+test('with one joint late, the tool stays on its line and no joint gets further ahead', () => {
+    const arm = gripperArm(ARM_URDF, 0)!;
+    for (const late of [0, 1, 2]) {
+        const target = jointTarget();
+        const states = joints(...START);
+        const velocity = new Vector3(0.1, 0.1, 0.1);
+        const line = velocity.clone().normalize();
+        let way = new Vector3();
+        for (let i = 0; i < 20; i += 1) {
+            const speeds = arm.speeds(velocity, {}, WRIST, states, target.of, TICK_S);
+            const pose = target.advance(speeds, states, TICK_S, [], Object.keys(speeds))!;
+            way = tipOf(states.map(target.of)).sub(tipOf(START));
+            assert.ok(way.clone().addScaledVector(line, -way.dot(line)).length() < 0.005, `${late}: ${way.toArray()}`);
+            states.forEach((state, j) => {
+                const goal = pose[state.name] ?? state.currentValue;
+                assert.ok(Math.abs(goal - state.actualValue!) <= MAX_LEAD_RAD + 1e-9);
+                state.actualValue! += (goal - state.actualValue!) * (j === late ? 0.1 : 1);
+            });
+        }
+        assert.ok(way.dot(line) > 0.03, `${late}: ${way.toArray()}`);
+    }
 });

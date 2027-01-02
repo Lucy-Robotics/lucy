@@ -117,7 +117,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const ownJoints = new Set(actions.flatMap(({ joint }) => joint ?? []));
             const reach = arm.current?.speeds(view.apply(velocity, actions), own, ownJoints, joints, target.of, seconds) ?? {};
             const speeds = { ...own, ...reach };
-            const moved = target.advance(speeds, joints, seconds, stepped);
+            const moved = target.advance(speeds, joints, seconds, stepped, Object.keys(reach));
             stepped = isStep ? Object.keys(reach) : [];
             const goals = triggerAngles(joy, controls, actions, joints);
             const isFollowing = triggers.follow(goals, joints);

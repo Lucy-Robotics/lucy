@@ -38,6 +38,11 @@ function nextAngle(from: number, step: number, { actualValue, minValue, maxValue
     return isInside && (reached - from) * step > 0 ? reached : from;
 }
 
+function possibleShare(from: number, step: number, joint: JointControlState): number {
+    const wanted = Math.min(joint.maxValue, Math.max(joint.minValue, from + step)) - from;
+    return wanted === 0 ? 1 : Math.max(0, (nextAngle(from, step, joint) - from) / wanted);
+}
+
 const stoppedAngle = ({ slack, targets }: Motion, measured: number) =>
     measured + targets[targets.length - 1] - targets[0] + slack;
 
@@ -48,16 +53,20 @@ export function jointTarget() {
     return {
         of: ({ name, currentValue }: JointControlState) => target?.[name] ?? currentValue,
 
-        advance(speeds: Angles, joints: JointControlState[], seconds: number, stepped: string[] = []): Angles | null {
+        advance(speeds: Angles, joints: JointControlState[], seconds: number, stepped: string[] = [], together: string[] = []): Angles | null {
             if (!target && Object.keys(speeds).length === 0) return null;
             target ??= heldPose(joints);
+            const from = (joint: JointControlState) => target![joint.name] ?? joint.currentValue;
+            const share = Math.min(1, ...joints
+                .filter(({ name, actualValue }) => together.includes(name) && actualValue !== undefined)
+                .map((joint) => possibleShare(from(joint), speeds[joint.name] * seconds, joint)));
             let isChanged = false;
             for (const joint of joints) {
                 const { name, currentValue, actualValue } = joint;
                 if (actualValue === undefined) continue;
                 if (speeds[name]) {
                     const motion = moving[name] ??= { slack: isFar(joint, MAX_LEAD_RAD) ? 0 : (target[name] ?? currentValue) - actualValue, targets: [] };
-                    target[name] = nextAngle(target[name] ?? currentValue, speeds[name] * seconds, joint);
+                    target[name] = nextAngle(from(joint), speeds[name] * seconds * (together.includes(name) ? share : 1), joint);
                     motion.targets = [...motion.targets, target[name]].slice(-TARGETS_ON_THE_WAY);
                 } else if (moving[name]) {
                     if (!stepped.includes(name)) target[name] = stoppedAngle(moving[name], actualValue);
