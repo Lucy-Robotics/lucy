@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import type { DriveStatus } from './gamepadNode.ts';
 import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
+import { useChosenSource } from './gamepadSource.ts';
 import { useDrivePaused } from './settingsOpen.ts';
 import { useBrowserGamepad } from './useBrowserGamepad.ts';
 import { useKeyboardDrive } from './useKeyboardDrive.ts';
@@ -38,6 +39,7 @@ export function usePanelDrive(status: DriveStatus | null, allowed: boolean) {
     const [padTried, setPadTried] = useState(false);
     const { drive: keys, held, tried: keysTried } = useKeyboardDrive(live);
     const gamepad = useBrowserGamepad();
+    const ownJoy = useChosenSource() === 'car' ? undefined : gamepad?.joy;
 
     useEffect(() => {
         if (live) setPadTried(false);
@@ -49,11 +51,11 @@ export function usePanelDrive(status: DriveStatus | null, allowed: boolean) {
     // The node drives only once it saw the deadman released: without this the first key press is ignored.
     const justAllowed = useLinger(!live, REST_AFTER_CONTROL_MS);
     const idle = controls && justAllowed ? releasedJoy(controls) : null;
-    const joy = !live || !controls ? null : manual ? joyFromFractions(controls, manual) : gamepad?.joy ?? idle;
+    const joy = !live || !controls ? null : manual ? joyFromFractions(controls, manual) : ownJoy ?? idle;
     usePanelJoyPublisher(joy, controls ? releasedJoy(controls) : NO_JOY);
 
     const command = joy && controls && status ? commandFromJoy(joy, controls, status, status.boosting) : null;
-    const shown = manual ?? (gamepad && controls ? fractionsFromJoy(gamepad.joy, controls) : null);
+    const shown = manual ?? (ownJoy && controls ? fractionsFromJoy(ownJoy, controls) : null);
     const driving = !!joy && !!controls && !!joy.buttons[controls.deadman];
     const gamepadTried = !live && !!shown && (shown.throttle !== 0 || shown.steering !== 0);
     const tried = useLinger(!live && (padTried || keysTried || gamepadTried), TRIED_LINGER_MS);

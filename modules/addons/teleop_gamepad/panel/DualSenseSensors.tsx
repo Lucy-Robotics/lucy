@@ -11,7 +11,7 @@ import { useDualSenseSensors, type HidDevice } from './dualSenseDevice.ts';
 import { tilt, TOUCHPAD, type DualSenseInput } from './sensorsReport.ts';
 
 const { Text } = Typography;
-const HEIGHT = 90;
+const HEIGHT = 80;
 const FASTEST = 500;
 const ROTATIONS = ['Pitch', 'Yaw', 'Roll'];
 const AT_REST: DualSenseInput = { fingers: [], padPressed: false, acceleration: [0, 1, 0], rotation: [0, 0, 0] };
@@ -32,7 +32,7 @@ export function DualSenseSensors({ device }: { device: HidDevice }) {
     const line = { stroke: token.colorBorder, strokeWidth: 1.5 };
 
     return (
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, width: 330, maxWidth: '100%' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, flex: '0 1 288px' }}>
             <Figure caption="Touchpad">
                 <svg viewBox={`0 0 ${TOUCHPAD.width} ${TOUCHPAD.height}`} height={HEIGHT} role="img" aria-label={padPressed ? 'Touchpad pressed' : 'Touchpad'}>
                     <rect width={TOUCHPAD.width} height={TOUCHPAD.height} rx={120} fill={padPressed ? token.colorPrimaryBg : token.colorFillSecondary} stroke={padPressed ? token.colorPrimary : token.colorBorder} strokeWidth={24} />

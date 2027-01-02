@@ -14,6 +14,9 @@ const SAME_GOAL_RAD = 1e-3;
 const FREE_GAP_RAD = 5 * Math.PI / 180;
 const FULL_GAP_RAD = 20 * Math.PI / 180;
 const TRAVEL_WEIGHT = 10;
+const GRIP_GAP_RAD = 2 * Math.PI / 180;
+const GRIP_LOAD = 0.15;
+const LOADED_READINGS = 4;
 
 export type Angles = Record<string, number>;
 
@@ -106,16 +109,21 @@ export function triggerGoals() {
             return Object.keys(goals).some((name) => Math.abs(goals[name] - last[name]) > SAME_GOAL_RAD);
         },
 
-        pressure(actions: ActionInfo[]): number {
+        pressure(actions: ActionInfo[], loads: ReadonlyMap<string, number>): number {
             if (readings.length < READINGS_KEPT) return 0;
-            const gaps = actions.map(({ joint = '', released_at }) => {
+            return Math.max(0, ...actions.map(({ joint = '', released_at }) => {
                 if (!released_at || !readings.every(({ goals }) => joint in goals)) return 0;
+                const load = loads.get(joint);
                 const closing = released_at === 'max' ? 1 : -1;
-                const angles = readings.map(({ measured }) => measured[joint]);
+                const recent = load === undefined ? readings : readings.slice(-LOADED_READINGS);
+                const angles = recent.map(({ measured }) => measured[joint]);
                 const travelled = Math.max(...angles) - Math.min(...angles);
-                return Math.min(...readings.map(({ goals }, i) => closing * (angles[i] - goals[joint]))) - TRAVEL_WEIGHT * travelled;
-            });
-            return Math.min(1, Math.max(0, (Math.max(...gaps) - FREE_GAP_RAD) / (FULL_GAP_RAD - FREE_GAP_RAD)));
+                const gap = Math.min(...recent.map(({ goals }, i) => closing * (angles[i] - goals[joint])));
+                if (load !== undefined) {
+                    return gap > GRIP_GAP_RAD && travelled < STILL_RAD ? Math.min(1, (Math.abs(load) - GRIP_LOAD) / (1 - GRIP_LOAD)) : 0;
+                }
+                return Math.min(1, (gap - TRAVEL_WEIGHT * travelled - FREE_GAP_RAD) / (FULL_GAP_RAD - FREE_GAP_RAD));
+            }));
         },
 
         stop(joints: JointControlState[]): Angles {

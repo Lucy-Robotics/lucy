@@ -130,11 +130,11 @@ test('a trigger that does not move asks for nothing new', () => {
     assert.deepEqual([1, 0.5, 0.5, 2].map((Jaw) => triggers.follow({ Jaw }, [jaw(1)])), [false, true, false, true]);
 });
 
-function pressureOf(goals: number[], measured: number[]) {
+function pressureOf(goals: number[], measured: number[], loads: number[] = []) {
     const triggers = triggerGoals();
     return goals.map((Jaw, i) => {
         triggers.follow({ Jaw }, [jaw(measured[0], measured[i])]);
-        return triggers.pressure(ACTIONS);
+        return triggers.pressure(ACTIONS, new Map(loads.length ? [['Jaw', loads[i]]] : []));
     });
 }
 
@@ -154,4 +154,15 @@ test('on an object, the force grows with the trigger and falls with it', () => {
     const settled = pressureOf(goals, goals.map(() => 1)).filter((_, i) => i % 6 === 5);
     assert.equal(settled[0], 0);
     assert.ok(settled[1] > 0 && settled[2] > settled[1] && settled[3] === 1 && settled[4] < settled[1], `${settled}`);
+});
+
+test('with a measured load, the force is that load, once the jaw is still with its goal beyond it', () => {
+    const closing = [2, 1.6, 1.2, 1, 1, 1, 1, 1];
+    const felt = pressureOf(closing.map(() => 0.9), closing, closing.map((_, i) => (i ? 0.9 : 0)));
+    assert.deepEqual(felt.map((force) => force > 0), [false, false, false, false, false, false, true, true]);
+    const force = (load: number, goal = 0.9) => pressureOf(Array(6).fill(goal), Array(6).fill(1), Array(6).fill(load)).at(-1)!;
+    assert.deepEqual([force(0.1, 0), force(0.9, 1 - DEGREE), force(0.9, 1.5)], [0, 0, 0]);
+    assert.ok(force(0.3) > 0 && force(0.3) < force(0.6) && force(0.6) < force(0.95), 'grows');
+    assert.equal(force(1), 1);
+    assert.equal(force(-0.6), force(0.6));
 });

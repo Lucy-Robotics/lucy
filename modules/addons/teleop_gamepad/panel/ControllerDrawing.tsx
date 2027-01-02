@@ -37,6 +37,7 @@ const LAYOUTS: Record<Exclude<ControllerId, 'generic'>, PadLayout> = {
 export const BODY = 'M76 36 Q120 30 164 36 C196 38 210 50 217 78 L232 132 C238 154 232 170 216 171 C202 172 194 162 186 150 '
     + 'C180 140 172 136 160 136 H80 C68 136 60 140 54 150 C46 162 38 172 24 171 C8 170 2 154 8 132 L23 78 C30 50 44 38 76 36 Z';
 const DPAD = 'M-5 -17 H5 V-5 H17 V5 H5 V17 H-5 V5 H-17 V-5 H-5 Z';
+const GAUGE = 52;
 const STICK_RADIUS = 13;
 const STICK_TRAVEL = 8;
 
@@ -46,9 +47,10 @@ interface ControllerDrawingProps {
     controls: Controls;
     joy?: JoyState | null;
     width?: number | string;
+    marks?: [l2: number[], r2: number[]];
 }
 
-export function ControllerDrawing({ profile, actions, controls, joy, width = '100%' }: ControllerDrawingProps) {
+export function ControllerDrawing({ profile, actions, controls, joy, width = '100%', marks }: ControllerDrawingProps) {
     const { token } = theme.useToken();
     const button = (index: number) => !!joy?.buttons[index];
     const axis = (index: number) => joy?.axes[index] ?? 0;
@@ -66,12 +68,15 @@ export function ControllerDrawing({ profile, actions, controls, joy, width = '10
     return (
         <svg viewBox="0 0 240 174" width={width} role="img" aria-label={`${profile.name} gamepad`}>
             <path d={BODY} fill={token.colorBgContainer} {...line} />
-            {TRIGGERS.map(({ index, x, y }) => (
+            {TRIGGERS.map(({ index, x, y }, side) => (
                 <Tooltip zIndex={TOOLTIP_Z_INDEX} key={`t${index}`} title={hint({ axes: [index] })}><g>
-                    <rect x={x - 18} y={y} width={36} height={10} rx={3} fill={fill(false)} {...line} />
+                    <rect x={x - GAUGE / 2} y={y} width={GAUGE} height={10} rx={3} fill={fill(false)} {...line} />
                     {/* Triggers rest at 0 and read -1 fully pressed. */}
-                    <rect x={x - 18} y={y} width={36 * pulled(index)} height={10} rx={3} fill={token.colorPrimary} />
+                    <rect x={x - GAUGE / 2} y={y} width={GAUGE * pulled(index)} height={10} rx={3} fill={token.colorPrimary} />
                     <text x={x} y={y + 7.5} fontSize={7} textAnchor="middle" fill={ink(pulled(index) > 0.5)}>{axisName(profile, index)}</text>
+                    {marks?.[side].map((at) => (
+                        <rect key={at} data-mark x={x + GAUGE * (at - 0.5) - 1} y={y - 1} width={2} height={12} rx={1} fill={token.colorBgContainer} stroke={token.colorText} strokeWidth={0.6} />
+                    ))}
                 </g></Tooltip>
             ))}
             {SHOULDERS.map(({ index, x, y }) => (

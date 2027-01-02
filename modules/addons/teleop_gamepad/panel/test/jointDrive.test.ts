@@ -8,6 +8,7 @@ import type { ControlPage } from '@panel/features/panelModules.ts';
 import { savedCamera } from '@panel/Utils/camera.utils.ts';
 import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import gamepad from '../index.tsx';
+import { chooseSource } from '../gamepadSource.ts';
 import { ARM_URDF } from './armUrdf.ts';
 import { vibrate } from '../useBrowserGamepad.ts';
 import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
@@ -30,6 +31,7 @@ const joyOf = (stick: number, ...pressed: number[]) =>
 
 async function arm(t: TestContext, { drivingReasons = [] as string[] } = {}) {
     t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+    localStorage.removeItem('gamepadSource');
     let hidden = false;
     t.mock.getter(document, 'hidden', () => hidden);
     let now = 0;
@@ -122,14 +124,46 @@ test('a silent or unplugged gamepad stops the arm until the deadman is released'
     await robot.done();
 });
 
-test('a second gamepad at rest does not stand for the released deadman of the first one', async (t) => {
-    const robot = await arm(t);
+function plug(t: TestContext) {
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
     const pad = { id: 'pad', mapping: 'standard', connected: true, axes: [0, 0, 0, -1], buttons };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
     t.after(() => Reflect.deleteProperty(navigator, 'getGamepads'));
+    return pad;
+}
+
+test('only the chosen gamepad drives, and both stop', async (t) => {
+    const robot = await arm(t);
+    const { buttons } = plug(t);
+    chooseSource('browser');
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 3);
+    assert.equal(robot.published.length, 0);
     await robot.send(joyOf(0));
     buttons[4].pressed = true;
+    await robot.send(joyOf(0), 3);
+    const sent = robot.published.length;
+    assert.ok(sent > 0);
+    await robot.send(joyOf(0, STOP));
+    await robot.send(joyOf(0), 3);
+    assert.equal(robot.published.length, sent + 1);
+    buttons[4].pressed = false;
+    chooseSource('car');
+    await robot.send(joyOf(0));
+    buttons[4].pressed = true;
+    await robot.send(joyOf(0), 3);
+    assert.equal(robot.published.length, sent + 1);
+    await robot.send(joyOf(1, DEADMAN));
+    assert.equal(robot.published.length, sent + 2);
+    await robot.done();
+});
+
+test('a second gamepad at rest does not stand for the released deadman of the chosen one', async (t) => {
+    const robot = await arm(t);
+    const pad = plug(t);
+    chooseSource('browser');
+    await robot.send(joyOf(0));
+    pad.buttons[4].pressed = true;
     await robot.send(joyOf(0), 2);
     const moving = robot.published.length;
     assert.ok(moving > 0);
@@ -174,13 +208,67 @@ test('without control nothing is sent, not even a stop', async (t) => {
     await robot.done();
 });
 
-test('a hidden tab stops the arm', async (t) => {
+type Arm = Awaited<ReturnType<typeof arm>>;
+
+async function withoutTimers(robot: Arm, joy: ReturnType<typeof joyOf> | null, count: number) {
+    for (let i = 0; i < count; i += 1) {
+        robot.freeze(TICK_MS);
+        if (joy) await robot.ros.receiveMessage('/joy', joy);
+        await robot.ros.receiveMessage('/joint_states', { name: ['Elbow'], position: [robot.joint.actualValue] });
+    }
+}
+
+test('the gamepad of the robot keeps moving the arm in a hidden tab, where timers sleep', async (t) => {
     const robot = await arm(t);
-    await robot.send(joyOf(0));
-    await robot.send(joyOf(1, DEADMAN), 2);
-    const sent = robot.published.length;
     await robot.hide();
-    await robot.send(joyOf(1, DEADMAN), 3);
+    await withoutTimers(robot, joyOf(1, DEADMAN), 2);
+    assert.equal(robot.published.length, 0);
+    await withoutTimers(robot, joyOf(0), 1);
+    await withoutTimers(robot, joyOf(1, DEADMAN), 4);
+    assert.equal(robot.published.length, 4);
+    await robot.done();
+});
+
+const HIDDEN_STOPS: Record<string, { joy: ReturnType<typeof joyOf>; end?: (robot: Arm) => Promise<void> }> = {
+    'the deadman is released': { joy: joyOf(1) },
+    'stop is pressed': { joy: joyOf(1, DEADMAN, STOP) },
+    'control is released': {
+        joy: joyOf(1, DEADMAN),
+        end: async (robot) => { robot.page.isSending = false; await robot.rerender(); },
+    },
+    'the gamepad goes silent for 200 ms': {
+        joy: joyOf(1, DEADMAN),
+        end: async (robot) => { robot.freeze(4 * TICK_MS); await withoutTimers(robot, null, 1); },
+    },
+};
+
+for (const [name, { joy, end }] of Object.entries(HIDDEN_STOPS)) {
+    test(`the arm stops in a hidden tab when ${name}`, async (t) => {
+        const robot = await arm(t);
+        await robot.hide();
+        await withoutTimers(robot, joyOf(0), 1);
+        await withoutTimers(robot, joyOf(1, DEADMAN), 4);
+        assert.equal(robot.published.length, 4);
+        await end?.(robot);
+        await withoutTimers(robot, joy, 1);
+        const stopped = robot.published.length;
+        assert.ok(stopped <= 5);
+        await withoutTimers(robot, joy, 3);
+        assert.equal(robot.published.length, stopped);
+        await robot.done();
+    });
+}
+
+test('the gamepad of this computer stops the arm when the tab is hidden', async (t) => {
+    const robot = await arm(t);
+    const { buttons } = plug(t);
+    await robot.ticks(1);
+    buttons[4].pressed = true;
+    await robot.ticks(3);
+    const sent = robot.published.length;
+    assert.ok(sent > 0);
+    await robot.hide();
+    await withoutTimers(robot, null, 4);
     assert.equal(robot.published.length, sent + 1);
     await robot.done();
 });
@@ -312,7 +400,7 @@ test('a stick moves the gripper, and a D-pad press moves it by one step that sta
 });
 
 test('a page that freezes for a second moves the gripper by one short step', async (t) => {
-    const { side, ...robot } = await reaching(t);
+    const robot = await reaching(t);
     await robot.send(joyOf(0));
     await robot.send(joyOf(1, DEADMAN), 4);
     const before = robot.published.at(-1)!;
@@ -438,6 +526,27 @@ test('the gamepad vibrates on an object, up to full strength with the trigger, f
 });
 
 type Gripping = Awaited<ReturnType<typeof gripping>>;
+
+test('the vibration has eight steps that follow the measured load of the jaw', async (t) => {
+    const robot = await gripping(t);
+    const feltAt = async (load: number) => {
+        await robot.ros.receiveMessage('/dynamic_joint_states', { joint_names: ['Jaw'], interface_values: [{ interface_names: ['load'], values: [load] }] });
+        await robot.ticks(1);
+        return robot.motor.felt();
+    };
+    assert.equal(await feltAt(0.1), 0);
+    const felt: number[] = [];
+    for (let load = 0.18; load <= 1; load += 0.02) felt.push(await feltAt(load));
+    const steps = [...new Set(felt)];
+    assert.deepEqual(steps, [...steps].sort((a, b) => a - b));
+    assert.equal(steps.length, 8);
+    assert.equal(steps[7], 1);
+    steps.slice(1).forEach((step, i) => assert.ok(step / steps[i] > 1.3, `${steps}`));
+    const held = await feltAt(0.68);
+    for (const load of [0.67, 0.69, 0.68, 0.7]) assert.equal(await feltAt(load), held);
+    await robot.done();
+});
+
 const ENDS: Record<string, (robot: Gripping) => Promise<void>> = {
     'the deadman is released': async (robot) => { robot.buttons[4].pressed = false; },
     'stop is pressed': async (robot) => { robot.buttons[0].pressed = true; },
