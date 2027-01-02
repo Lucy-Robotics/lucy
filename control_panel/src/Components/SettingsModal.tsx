@@ -33,6 +33,7 @@ import {
 import { ToggleSwitch } from './ToggleSwitch';
 import { replayTour } from '../features/controlTour/tourCompletion.ts';
 import { MovableModal } from './MovableModal';
+import { PanelHostSetting } from './PanelHostSetting';
 import { PipelineDiagnostics } from './PipelineDiagnostics';
 import { refreshAllPipelines } from '../Services/pipelineProbes';
 import { usePaginatedCategories } from '../contexts/PaginatedCategoriesContext';
@@ -181,6 +182,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         Replay the tour
                     </Button>
                 </Form.Item>
+
+                <PanelHostSetting />
 
                 <Form.Item>
                     <ToggleSwitch

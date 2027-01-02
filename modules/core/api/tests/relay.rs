@@ -57,7 +57,7 @@ impl Panel {
             format!(r#"[{{"port_of":{{"core.api@arm":{robot},"core.zenohd@arm":1}}}}]"#);
         fs::write(folder.join("instances.json"), instances).unwrap();
         fs::write(folder.join("lucyd.ws"), format!("127.0.0.1:{robot}\n")).unwrap();
-        let app = lucy_api::panel::router(&folder, folder.clone());
+        let app = lucy_api::panel::router(&folder, folder.clone(), Router::new());
         let port = serve(free([0]).await, app).await;
         Self {
             port,

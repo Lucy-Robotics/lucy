@@ -123,7 +123,7 @@ You pick backends, robots and addons; firmwares and drivers follow the robots th
 
 - `.lucy/packages` holds `pixi.toml`, `pixi.lock` and `commit`, the one the packages were built from. Its `default` environment holds a feature per picked module, plus `build` when something is compiled.
 - The panel of the package holds the interface of every module and shows those of the installed ones. When one changed, [panel_build.py](../installer/prebuilt/panel_build.py) builds it again in `.lucy/panel`, with the Node of the environment `panel`. When the build fails, the panel stays as it was. `lucy dev` serves the sources with Vite, on the port after the panel's.
-- `lucy-panel` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`) and to the local network: anyone on it can take control.
+- `lucy-panel` serves the panel on `http://localhost:4004` (`PORT_CONTROL_PANEL`), on this device only. Open it to a network in its settings: anyone on that network can then take control.
 - Configurations, calibration and the journal stay in `~/.local/share/lucy`. Poses stay in the browser, per address: keep the port of the panel.
 - Linux often blocks the USB port of the arm: the installer and the panel say to run `lucy allow-usb` once, the only step that asks for a password.
 - The modules you wrote or added by their Git address are in `modules/`, beside those of Lucy. One Lucy cannot read is left out with the reason. Their ROS code is compiled, their `[pixi]` packages are not installed.
@@ -265,6 +265,7 @@ Calibration and the active hardware config live in `~/.local/share/lucy/robots/<
 |----------|---------|---------|
 | `DEV` | unset | `true`: developer install |
 | `PORT_CONTROL_PANEL` | `4004` (+ instance number) | Host port of the control panel |
+| `LUCY_PANEL_HOST` | `127.0.0.1` | IPv4 address the control panel is open on, until one is saved in its settings; `0.0.0.0` for every network |
 | `PORT_API` | `9180` (+ instance number) | Universal API (lucy_api), proxied by Vite at `/api` |
 | `LUCY_ROBOT_PACKAGE` | see above | Robot package for the `pixi run` tasks |
 | `LUCY_NO_OPEN` | unset | `1`: the launcher does not open the control panel in the browser (`lucy --no-open`) |
