@@ -89,6 +89,16 @@ def test_a_servo_moves_no_faster_than_the_speed_sent_with_its_goal(
     assert speed == pytest.approx(gain, rel=0.15)
 
 
+def test_a_servo_of_unknown_load_still_obeys_the_speed_sent_with_its_goal(
+    declare_actuator_model, hardware_interface, stop
+):
+    figures = sts3215("12v_345")
+    del figures["dynamics"]["load_per_rad"]
+    urdf = declare_actuator_model(**figures)
+    speed = peak_speed(urdf, hardware_interface, stop, servo_speed=1.0)
+    assert speed == pytest.approx(1.0, rel=0.15)
+
+
 def test_a_servo_of_unknown_firmware_ignores_the_speed_sent_with_its_goal(
     hardware_interface, stop
 ):
