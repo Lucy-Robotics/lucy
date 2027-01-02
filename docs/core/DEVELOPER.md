@@ -10,11 +10,14 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 |--------|---------|----------------|
 | `modules/core/bringup` | `lucy_bringup` | `lucy.launch.py` (emulator backend, RViz, domain; Gazebo and hardware run under lucyd) and `web_ros_api.launch.py` (lucy_api + config pipeline). |
 | `modules/core/config_pipeline` | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` (validate, generate, build, flash, reload). |
-| `modules/core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config, `ros2_control` xacro, `controllers.yaml`. |
+| `modules/core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config and `controllers.yaml`, plus the cache, joint rendering and `stack` command line every backend uses. |
 | `modules/core/config_store` | `lucy_config_store` | Config store over the truth dir, and its seeding from `robot_definition.yaml`. |
 | `modules/core/calibration` | `lucy_calibration` | Calibration rules, session and `calibration_node`. |
 | `modules/core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
-| `modules/backends/hardware/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
+| `modules/drivers/control_chain/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
+| `modules/backends/emulator/ros` | `lucy_emulator` | Emulator backend: its ros2_control template, cache and `stack` command. |
+| `modules/backends/hardware/ros` | `lucy_hardware` | Hardware backend: its ros2_control template, cache and `stack` command, limits check and calibration gate. |
+| `modules/backends/gazebo/ros` | `lucy_gazebo` | Gazebo backend: its templates, cache, `stack` command, world and cameras. |
 | `modules/core/msgs` | `lucy_msgs` | Messages, services, actions. |
 
 Addons: `modules/addons/video_stream` (`camera_ros` in `ros/`, its control panel part in `panel/`), `modules/addons/oak_camera` (`lucy_oak_camera`), `modules/addons/device_camera` (`lucy_device_camera`) and `modules/addons/cli` (`lucy_cli`). Robot packages: `modules/robots/`.
@@ -51,8 +54,8 @@ Do not use `rosdep`: add dependencies to `pixi.toml` ([pixi_setup.md](../pixi_se
 ### `lucy_ros2_control_hardware`
 
 - Plugin `lucy_ros2_control_hardware/LucySystemHardware` (`lucy_ros2_control_hardware.xml`), C++ under `src/`, gtests under `test/`.
-- Robot packages do not install controller YAML any more: `lucy_config_generator` writes `controllers.yaml` and the ros2_control xacro into the cache (`~/.cache/lucy/robots/<robot_package>/generated/`).
-- Lives in the hardware backend, `modules/backends/hardware/ros2_control_hardware`: [ROS2_CONTROL.md](../../modules/backends/hardware/docs/ROS2_CONTROL.md).
+- Robot packages do not install controller YAML any more: each backend writes `controllers.yaml` and its ros2_control xacro into its cache (`~/.cache/lucy/robots/<robot_package>/<backend>/`).
+- Lives in `modules/drivers/control_chain`, which the hardware and MuJoCo backends require: [ROS2_CONTROL.md](../../modules/backends/hardware/docs/ROS2_CONTROL.md).
 
 ### `lucy_config_generator`
 

@@ -102,7 +102,7 @@ export const AuthForm: React.FC<AuthFormProps> = ({ onLogin, error }) => {
 
                 {error && (
                     <Alert
-                        message={error}
+                        title={error}
                         type="error"
                         style={{
                             marginBottom: 24,

@@ -1,0 +1,5 @@
+{% extends "ros2_control.xacro.j2" %}
+{% block generator %}lucy_emulator{% endblock %}
+{% block plugin %}lucy_emulator_control/EmulatorSystem{% endblock %}
+{% block boardless_plugin %}lucy_emulator_control/EmulatorSystem{% endblock %}
+{% block hardware_params %}{% endblock %}

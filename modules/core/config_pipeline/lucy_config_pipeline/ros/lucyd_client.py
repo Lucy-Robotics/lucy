@@ -28,6 +28,11 @@ class _TransportError(LucydError):
     """Socket-level failure (retryable once by reconnecting)."""
 
 
+def stack_backend(unit: str) -> str | None:
+    backend, _, instance = unit.partition(".stack@")
+    return backend if backend and instance else None
+
+
 class LucydClient:
     def __init__(
         self,

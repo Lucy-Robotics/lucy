@@ -33,7 +33,7 @@ export const CONTROLLERS: ControllerProfile[] = [
         axes: [...STICK_AXES, 'L2', 'R2'],
         glyphs: { 0: '×', 1: '○', 2: '□', 3: '△' },
     },
-    { id: 'generic', name: 'Other gamepad', buttons: [], axes: [], glyphs: {} },
+    { id: 'generic', name: 'Any gamepad (raw values)', buttons: [], axes: [], glyphs: {} },
 ];
 
 export function controllerProfile(id: string): ControllerProfile {

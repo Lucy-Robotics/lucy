@@ -43,8 +43,8 @@ class StackRunner(ChildProcesses, BridgeLauncher, ControllerSpawner):
     def xacro_cmd(self, cfg: _StackConfig) -> list[str]:
         tail = [
             str(cfg.urdf_path),
-            f"base_path:={cfg.base_path}",
-            f"controller_config:={cfg.controllers_yaml}",
+            f"base_path:={cfg.base_path.as_posix()}",
+            f"controller_config:={cfg.controllers_yaml.as_posix()}",
             f"use_mock_hardware:={'true' if cfg.use_mock_hardware else 'false'}",
             f"ros2_control_file:={cfg.ros2_control_file}",
             *cfg.generated_xacro_args,

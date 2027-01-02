@@ -67,7 +67,7 @@ export function ManageModulesModal({ kind, modules, label = (id) => id, descript
                 </Button>,
             ]}
         >
-            {updater?.running ? <ModuleUpdateProgress change={updater.running} label={label} /> : <Space direction="vertical" style={{ width: '100%' }} size="middle">
+            {updater?.running ? <ModuleUpdateProgress change={updater.running} label={label} /> : <Space orientation="vertical" style={{ width: '100%' }} size="middle">
                 {updater && updater.problem.length > 0 && (
                     <Text role="alert" style={{ color: UI_ERROR, whiteSpace: 'pre-line' }}>{updater.problem.join('\n')}</Text>
                 )}

@@ -35,7 +35,7 @@ async function renderStreamWindow(services: Record<string, unknown> = {}) {
         .closest<HTMLElement>('.ant-select')!;
     await waitFor(() => document.body.textContent!.includes('USB camera'));
     const choose = (size: string) => act(async () => {
-        menu().querySelector('.ant-select-selector')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        menu().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         await waitFor(() => !!document.querySelector(`.ant-select-item-option[title="${size}"]`));
         document.querySelector<HTMLElement>(`.ant-select-item-option[title="${size}"]`)!.click();
     });

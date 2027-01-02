@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCANNED = ("installer", "launcher", ".github/scripts", "modules/backends/hardware/scripts")
+SCANNED = ("installer", "launcher", ".github/scripts", "modules/backends/hardware/scripts", "modules/drivers/control_chain/scripts")
 SKIP_DIRS = {".pixi", "src", "build", "install", "log", "node_modules", ".git", "dist"}
 
 # Deliberate uses, with the reason each one cannot orphan a node or block.
