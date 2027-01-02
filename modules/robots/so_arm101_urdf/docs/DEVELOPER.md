@@ -16,7 +16,8 @@ actuators, pins, servo types, with no physical limits. Each arm's state and deri
 |------|-------|
 | Active preset, the single source of truth (calibration, limits) | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
 | Named presets, backups | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/{configs,backups}/` |
-| ros2_control xacro, controllers, Gazebo plugin + bridge, joint limits | `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
+| ros2_control xacro, controllers, joint limits | `~/.cache/lucy/robots/so_arm101_urdf/generated/` |
+| Gazebo plugin + bridge, its controllers and joint limits | `~/.cache/lucy/robots/so_arm101_urdf/gazebo/` |
 
 Every launch seeds `active.yaml` from the definition when it is missing (or when the definition
 changed), then regenerates `~/.cache/lucy` if `active.yaml` changed. `rm -r ~/.cache/lucy` is always safe.  
@@ -92,8 +93,8 @@ so_arm101_urdf/
 The xacro reads `lower`/`upper` from `config/hardware/urdf_limits_stock.yaml`, or from the
 file given as `joint_limits_file:=`. A calibrated preset (wizard or
 `apply_lerobot_calibration.py`) writes that arm's measured travel (joint space) to
-`~/.cache/lucy/.../generated/joint_limits.yaml`, which the stack passes in. Table values above are
-stock defaults.
+`~/.cache/lucy/.../generated/joint_limits.yaml` (Gazebo: `gazebo/joint_limits.yaml` beside it), which
+the stack passes in. Table values above are stock defaults.
 
 Kinematics come from the calibrated `so101_new_calib.urdf` (SO-ARM100 / onshape-to-robot lineage).
 
@@ -145,7 +146,8 @@ The launch files fill these in from `ensure_generated()`. Standalone expand:
 ```bash
 # Bare description
 ros2 run xacro xacro description/urdf/robot.urdf.xacro base_path:=$(pwd)/description
-# With the generated ros2_control block (run a launch once to fill the cache)
+# With the generated ros2_control block. Fill generated/ once first (a Gazebo start does not):
+#   ros2 launch lucy_bringup lucy.launch.py backend:=emulator robot_package:=so_arm101_urdf
 GEN=~/.cache/lucy/robots/so_arm101_urdf/generated
 ros2 run xacro xacro description/urdf/robot.urdf.xacro base_path:=$(pwd)/description \
   ros2_control_dir:=$GEN ros2_control_file:=so_arm101_ros2_control.xacro \
@@ -206,6 +208,7 @@ Regenerate afterwards (§9).
 
 Nothing to do by hand: every launch (and the control-panel **VALIDATE → ACTIVATE → RELOAD**
 pipeline) brings `~/.cache/lucy/robots/so_arm101_urdf/generated/` up to date with `active.yaml`.
+A Gazebo start does the same for `gazebo/` beside it.
 Nothing generated is committed in this package.
 
 To render a preset somewhere else for inspection (from the repository root):

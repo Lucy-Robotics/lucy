@@ -3,14 +3,15 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { theme, Typography } from 'antd';
-import { AXIS_ROW, AxisBar } from './AxisBar.tsx';
-import { BODY } from './ControllerDrawing.tsx';
-import { useDualSenseSensors, type HidDevice } from './dualSenseDevice.ts';
-import { tilt, TOUCHPAD, type DualSenseInput } from './sensorsReport.ts';
+import { AXIS_ROW, AxisBar } from '../AxisBar.tsx';
+import { BODY } from '../ControllerDrawing.tsx';
+import type { HidDevice } from './dualSenseDevice.ts';
+import { readSensors, tilt, TOUCHPAD, type DualSenseInput } from './sensorsReport.ts';
 
 const { Text } = Typography;
+const CALIBRATION_REPORT_ID = 0x05;
 const HEIGHT = 80;
 const FASTEST = 500;
 const ROTATIONS = ['Pitch', 'Yaw', 'Roll'];
@@ -24,6 +25,33 @@ const Figure = ({ caption, wide, children }: { caption: string; wide?: boolean; 
 );
 
 const degrees = (value: number) => `${value}°`.padStart(5);
+
+function useDualSenseSensors(device: HidDevice): DualSenseInput | null {
+    const [input, setInput] = useState<DualSenseInput | null>(null);
+
+    useEffect(() => {
+        let frame = 0;
+        let latest: DualSenseInput | null = null;
+        const read = (event: Event) => {
+            const { reportId, data } = event as Event & { reportId: number; data: DataView };
+            const sensors = readSensors(reportId, data);
+            if (!sensors) return;
+            latest = sensors;
+            frame ||= requestAnimationFrame(() => {
+                frame = 0;
+                setInput(latest);
+            });
+        };
+        device.addEventListener('inputreport', read);
+        device.receiveFeatureReport(CALIBRATION_REPORT_ID).catch(() => {});
+        return () => {
+            device.removeEventListener('inputreport', read);
+            cancelAnimationFrame(frame);
+        };
+    }, [device]);
+
+    return input;
+}
 
 export function DualSenseSensors({ device }: { device: HidDevice }) {
     const { token } = theme.useToken();

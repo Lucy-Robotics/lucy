@@ -11,9 +11,9 @@ from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.definition import seeded_text
 from lucy_config_generator.ensure import ensure_generated
-from lucy_config_generator.ensure import STAMP_FILE
 from lucy_config_generator.fitted_actuators import models_by_id
 from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
+from lucy_config_generator.publish import STAMP_FILE
 from lucy_config_generator.root_blocks import set_root_block
 from lucy_config_generator.root_blocks import strip_root_block
 from lucy_config_pipeline.core.pipeline import execute
