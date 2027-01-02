@@ -11,6 +11,8 @@ ros-jazzy-joint-trajectory-controller = "*"
 ros-jazzy-joint-state-broadcaster = "*"
 ros-jazzy-forward-command-controller = "*"
 ros-jazzy-simulation-interfaces = "*"
+# lucy_api compiles its messages: sensors publish Float32Array.
+ros-jazzy-ros-gz-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
