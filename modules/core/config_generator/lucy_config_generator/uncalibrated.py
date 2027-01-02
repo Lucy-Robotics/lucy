@@ -7,18 +7,33 @@ from __future__ import annotations
 
 import copy
 import math
+from pathlib import Path
 from typing import Any
 from typing import Collection
 from typing import Sequence
+
+import yaml
 
 from .physical_limits import has_physical_limits
 from .physical_limits import PHYSICAL_LIMIT_KEYS
 from .schema import _label
 from .schema import BOARD_CLASS_BUS_SERVO_ONLY
 
+UNREADABLE_CONFIG = "(hardware config unreadable)"
+
 
 class UncalibratedError(ValueError):
     pass
+
+
+def uncalibrated_actuators(hardware_yaml: Path) -> list[str]:
+    try:
+        data = yaml.safe_load(hardware_yaml.read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError):
+        return [UNREADABLE_CONFIG]
+    if not isinstance(data, dict):
+        return [UNREADABLE_CONFIG]
+    return missing_physical_limits(data)
 
 
 def missing_physical_limits(
@@ -62,10 +77,9 @@ def renderable(
     data: dict[str, Any],
     urdf_limits: dict[str, tuple[float, float]],
     targets: set[str],
-    simulation_only: bool,
     firmware_boards: Sequence[str],
 ) -> dict[str, Any]:
-    if targets & {"firmware", "all"} and not simulation_only:
+    if targets & {"firmware", "all"}:
         require_firmware_limits(data, firmware_boards)
     return fill_uncalibrated(data, urdf_limits)
 

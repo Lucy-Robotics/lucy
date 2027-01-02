@@ -106,7 +106,7 @@ playwright = "1.61.*"
 [feature.dev.tasks]
 doctor = "python launcher/scripts/ros_doctor.py"
 setup-udev = "bash modules/backends/hardware/scripts/setup_udev.sh"
-workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest installer/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest launcher/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest .github/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest modules/backends/hardware/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard"
+workspace-test = "PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest installer/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest launcher/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest .github/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=.github/scripts pytest modules/backends/hardware/scripts/tests modules/drivers/control_chain/scripts/tests -q -p pytester -p python -p terminal -p ci_skip_guard"
 core-bringup-test = "bash -c 'source launcher/scripts/dds_env.sh 2>/dev/null; python .github/scripts/ci_core_bringup_test.py'"
 panel-e2e-test = "python .github/scripts/ci_panel_e2e_test.py"
 tui-launch-test = "python .github/scripts/ci_tui_launch_test.py"
@@ -164,6 +164,7 @@ ros-jazzy-joint-trajectory-controller = "*"
 ros-jazzy-joint-state-broadcaster = "*"
 ros-jazzy-forward-command-controller = "*"
 ros-jazzy-simulation-interfaces = "*"
+ros-jazzy-ros-gz-interfaces = "*"
 ros-jazzy-backward-ros = "*"
 # Robot descriptions are xacro; Gazebo used to bring it in.
 ros-jazzy-xacro = "*"
@@ -306,6 +307,10 @@ rviz = { cmd = "python launcher/scripts/pixi_lucy_launch.py rviz:=true" }
 ros-jazzy-ackermann-msgs = "*"
 ros-jazzy-joy = "*"
 
+# --- teleop_leader (modules/addons/teleop_leader/module.toml) ---
+[feature.teleop_leader.dependencies]
+pyserial = "*"
+
 # --- video_stream (modules/addons/video_stream/module.toml) ---
 [feature.video_stream.dependencies]
 ros-jazzy-cv-bridge = "*"
@@ -313,8 +318,8 @@ py-opencv = "*"
 
 [environments]
 minimal = { features = ["core", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-default = { features = ["core", "hardware", "cli", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
-full = { features = ["core", "gazebo", "hardware", "mujoco", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+default = { features = ["core", "hardware", "cli", "teleop_leader", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
+full = { features = ["core", "gazebo", "hardware", "mujoco", "cli", "navigation", "oak_camera", "ros_gui", "teleop_gamepad", "teleop_leader", "video_stream", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 minimal-e2e = { features = ["core", "cli", "e2e", "build", "panel", "dev", "launcher"], solve-group = "lucy" }
 # <<< generated
 prebuilt = { features = ["prebuilt"], no-default-feature = true }

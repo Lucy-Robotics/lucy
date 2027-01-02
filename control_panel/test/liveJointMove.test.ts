@@ -99,7 +99,8 @@ async function renderPage() {
         ms: msg.points[0].time_from_start.nanosec / 1e6,
     }) as Record<string, number>);
     assert.ok(await waitFor(() => cards().length === 2), 'the page shows both joints');
-    await ros.receiveMessage('/joint_states', { name: ['Pitch', 'Elbow'], position: [0.2, 0] });
+    const armIsAt = (pitch: number, elbow: number) => ros.receiveMessage('/joint_states', { name: ['Pitch', 'Elbow'], position: [pitch, elbow] });
+    await armIsAt(0.2, 0);
     await act(() => wait(150));
     await give(ControlModeHandler.getInstance().clientId);
     const close = async () => {
@@ -108,7 +109,7 @@ async function renderPage() {
         overheatMock.clear();
         setLiveDrag(false);
     };
-    return { page, slider, mouse, give, commands, close };
+    return { page, slider, mouse, give, armIsAt, commands, close };
 }
 
 test('on release, the robot waits for the end of the drag', async () => {
@@ -144,11 +145,12 @@ test('live, the dragged joint follows, as a release would, and the others keep t
 });
 
 test('control lost during a drag stops the robot there, even once control is back', async () => {
-    const { slider, mouse, give, commands, close } = await renderPage();
+    const { slider, mouse, give, armIsAt, commands, close } = await renderPage();
     try {
         await act(async () => setLiveDrag(true));
         await mouse('mousedown', slider('Elbow').querySelector('.ant-slider-handle')!, 100);
         await mouse('mousemove', document, 120);
+        await armIsAt(0.2, 0.2);
         await act(() => wait(LIVE_STEP_MS * 1.5));
         const before = commands().length;
         await act(async () => {

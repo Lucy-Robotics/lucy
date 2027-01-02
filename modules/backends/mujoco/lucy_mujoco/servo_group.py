@@ -12,7 +12,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class ServoGroup:
-    # The conversions of joint_config.cpp in modules/backends/hardware/ros2_control_hardware.
+    # The conversions of joint_config.cpp in modules/drivers/control_chain/ros2_control_hardware.
     node: str
     joints: tuple[str, ...]
     actuator_models: tuple[str | None, ...]
