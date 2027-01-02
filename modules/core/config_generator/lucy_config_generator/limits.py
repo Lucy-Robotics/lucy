@@ -4,13 +4,8 @@
 
 from __future__ import annotations
 
-import re
-
 from lucy_config_generator.errors import CalibrationError
 from lucy_config_generator.physical_limits import has_physical_limits
-
-# Generated values are written with six significant digits.
-LIMIT_TOLERANCE_RAD = 1e-3
 
 
 def servo_window_to_joint_limits(
@@ -44,37 +39,3 @@ def urdf_limits_from_config(config: dict) -> dict[str, tuple[float, float]]:
                 float(actuator.get("scale", 1)),
             )
     return limits
-
-
-def generated_limit_mismatches(xacro_text: str, config: dict) -> list[str]:
-    """Describe where a generated ros2_control xacro disagrees with this config."""
-    problems: list[str] = []
-    for actuator in config.get("actuators") or []:
-        joint = str(actuator.get("urdf_joint") or "").strip()
-        if not joint or not has_physical_limits(actuator):
-            continue
-        section = re.search(
-            rf'<joint name="{re.escape(joint)}">(.*?)</joint>', xacro_text, re.S
-        )
-        if section is None:
-            problems.append(f"{joint}: not in the generated xacro")
-            continue
-        lower, upper = urdf_limits_from_config({"actuators": [actuator]})[joint]
-        expected = {
-            "offset": float(actuator["offset"]),
-            "limit_min": float(actuator["limit_min"]),
-            "limit_max": float(actuator["limit_max"]),
-            "min": lower,
-            "max": upper,
-        }
-        for name, wanted in expected.items():
-            found = re.search(
-                rf'<param name="{name}">([^<]+)</param>', section.group(1)
-            )
-            if found is None:
-                problems.append(f"{joint}: no {name} param")
-            elif abs(float(found.group(1)) - wanted) > LIMIT_TOLERANCE_RAD:
-                problems.append(
-                    f"{joint}: {name} is {found.group(1)}, expected {wanted:g}"
-                )
-    return problems

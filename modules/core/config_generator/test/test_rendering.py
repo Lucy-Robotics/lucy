@@ -13,6 +13,7 @@ from lucy_config_generator.ros2_control import CommandInterface
 from lucy_config_generator.ros2_control import Controller
 from lucy_config_generator.ros2_control import ControlSystem
 from lucy_config_generator.ros2_control import Joint
+import pytest
 import yaml
 
 
@@ -45,6 +46,30 @@ def test_a_velocity_controller_needs_no_torque_control(tmp_path):
         "joint_state_broadcaster",
         "wheels_controller",
     ]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"left_wheel": {"p": 1.0}},
+        "on",
+        "a: b",
+        "it's <left> & right",
+        True,
+        2,
+        [],
+        [0.5],
+    ],
+    ids=str,
+)
+def test_a_controller_parameter_keeps_its_value_and_its_type(value):
+    wheels = Controller(
+        name="wheels_controller",
+        controller_type="velocity_controllers/JointGroupVelocityController",
+        parameters=(("option", value),),
+    )
+    data = yaml.safe_load(render_controllers(50, [wheels]))
+    assert data["wheels_controller"]["ros__parameters"] == {"option": value}
 
 
 def test_the_template_of_a_caller_picks_its_plugin_and_shares_the_joints(tmp_path):

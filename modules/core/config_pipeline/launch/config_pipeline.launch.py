@@ -9,6 +9,11 @@ def generate_launch_description() -> LaunchDescription:
         "robot_package", default_value="so_arm101_urdf"
     )
     config_dir_arg = DeclareLaunchArgument("config_dir", default_value="")
+    backend_arg = DeclareLaunchArgument(
+        "backend",
+        default_value="",
+        description="Backend a reload restarts when lucyd does not run it",
+    )
 
     node = Node(
         package="lucy_config_pipeline",
@@ -18,6 +23,7 @@ def generate_launch_description() -> LaunchDescription:
             {
                 "robot_package": LaunchConfiguration("robot_package"),
                 "config_dir": LaunchConfiguration("config_dir"),
+                "backend": LaunchConfiguration("backend"),
             }
         ],
     )
@@ -46,6 +52,7 @@ def generate_launch_description() -> LaunchDescription:
         [
             robot_pkg_arg,
             config_dir_arg,
+            backend_arg,
             node,
             registry_node,
             robot_select_node,
