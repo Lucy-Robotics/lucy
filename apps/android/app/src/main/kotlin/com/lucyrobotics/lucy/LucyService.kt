@@ -29,7 +29,8 @@ class LucyService : Service() {
     override fun onCreate() {
         image = UbuntuImage(
             filesDir,
-            version = ZipFile(applicationInfo.sourceDir).use { it.getEntry("assets/$IMAGE").crc.toString() },
+            version = ZipFile(applicationInfo.sourceDir).use { it.getEntry("assets/$IMAGE").crc.toString() } +
+                if (BuildConfig.SIMULATION_ONLY) " simulation" else "",
             packedSize = assets.openFd(IMAGE).use { it.length },
             open = { assets.open(IMAGE) },
         )
@@ -58,7 +59,7 @@ class LucyService : Service() {
     private fun follow() {
         try {
             image.install { publish(LucyStatus.Installing(it)) }
-            val adapter = arm.adapter()
+            val adapter = if (BuildConfig.SIMULATION_ONLY) null else arm.adapter()
             if (adapter != null && !arm.allowed(adapter) && !permissionAsked) {
                 permissionAsked = true
                 arm.askPermission(adapter, command(ACTION_START, PendingIntent.FLAG_MUTABLE))

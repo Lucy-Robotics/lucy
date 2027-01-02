@@ -34,9 +34,11 @@ cd apps/android
 ./gradlew testDebugUnitTest lintDebug installDebug
 ```
 
+Add `-PsimulationOnly` for an app without the real arm: no USB, no background service, fewer permissions.
+
 ## Publish
 
-Run the **Android: publish the app** workflow: it builds the image and the signed bundle, and uploads them to the Play Store internal track. It needs these repository secrets:
+Run the **Android: publish the app** workflow: it builds the image and the signed bundle, and uploads them to the Play Store internal track. The Play Store gets the simulation only, until a video can show the background service with a real arm. It needs these repository secrets:
 
 | Secret | Content |
 | --- | --- |

@@ -25,7 +25,7 @@ class LucyStack(private val proot: Proot, image: UbuntuImage) {
 
     fun start(backend: Backend, onStep: (StartStep) -> Unit, onExit: (exitCode: Int) -> Unit) {
         pidFile.delete()
-        val started = proot.start("/opt/lucy/start", backend.launchName)
+        val started = proot.start("/opt/lucy/start", backend.launchName, if (BuildConfig.SIMULATION_ONLY) "simulation-only" else "")
         process = started
         this.backend = backend
         thread(name = "lucy-log") {
