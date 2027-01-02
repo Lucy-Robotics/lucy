@@ -33,7 +33,6 @@ import { useIsPageOutdated } from '../hooks/useIsPageOutdated.ts';
 import { useLucyModules } from '../hooks/useLucyModules.ts';
 import { useNewModules } from '../hooks/useNewModules.ts';
 import { useLucydRobotSelection } from '../hooks/useLucydRobotSelection.ts';
-import { backendModule } from '../Services/lucyd/launch.ts';
 import { useStackStatus } from '../hooks/useStackStatus.ts';
 import { useRobotWait } from '../hooks/useRobotWait.ts';
 import { useHeld, useSwitchHold } from '../hooks/useSwitchHold.ts';
@@ -256,6 +255,7 @@ export const RobotControlPanel: React.FC = () => {
     const liveMenus = {
         robotPackage: lucyd ? lucyd.robotPackage : serverRobotPackage || null,
         robots,
+        backendTags: lucyd?.backendTags,
         backend: lucyd ? lucyd.stackStatus.backend : stackStatus?.backend || undefined,
         backends: stackStatus?.backends,
     };
@@ -654,7 +654,7 @@ export const RobotControlPanel: React.FC = () => {
     const installed = isLucydListing ? modules.map(({ id }) => id) : launcherModules?.installed ?? [];
     const { newModules, markSeen } = useNewModules(
         installed,
-        [liveMenus.robotPackage, lucyd?.backendChange?.robot, backendModule(liveMenus.backend ?? ''), ...openWindows].filter((id) => !!id) as string[],
+        [liveMenus.robotPackage, lucyd?.backendChange?.robot, liveMenus.backend, ...openWindows].filter((id) => !!id) as string[],
     );
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
@@ -770,12 +770,13 @@ export const RobotControlPanel: React.FC = () => {
                 ? {
                     active: menus.backend,
                     available: menus.backends,
+                    tags: menus.backendTags,
                     switchingTo: wait.problem ? null : pickedBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
                     manage: lucyModules ? () => setManaging('backend') : undefined,
                     refused: lucyd ? { robotName: robotLabel(lucyd.robotPackage, robots?.names), backends: lucyd.refusedBackends } : undefined,
-                    newModules: menus.backends.filter((id) => newModules.includes(backendModule(id))),
-                    onSeen: (id) => markSeen(backendModule(id)),
+                    newModules: menus.backends.filter((id) => newModules.includes(id)),
+                    onSeen: markSeen,
                 }
                 : null}
         >
@@ -961,7 +962,7 @@ export const RobotControlPanel: React.FC = () => {
             {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} {...managingProps} />}
             {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} {...managingProps} />}
             {managing === 'backend' && lucyModules && stackStatus?.backends && (
-                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} {...managingProps} />
+                <ManageModulesModal {...backendModules(lucyModules, noRobot ? '' : stackStatus.backend ?? '', stackStatus.backends)} {...managingProps} />
             )}
 
             {lucyd?.backendChange && (

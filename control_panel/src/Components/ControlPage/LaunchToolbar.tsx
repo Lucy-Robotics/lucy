@@ -6,6 +6,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { RobotList } from '../../Utils/robotPackages.ts';
 import { RobotMenuButton } from './RobotMenuButton.tsx';
+import type { BackendTags } from '../../Utils/backendGroups.ts';
 import type { RefusedBackends } from '../../Utils/backendSwitchMenu.ts';
 import { BackendMenuButton } from './BackendMenuButton.tsx';
 
@@ -32,6 +33,7 @@ interface LaunchToolbarProps {
     backend?: {
         active: string;
         available: string[];
+        tags?: BackendTags;
         switchingTo: string | null;
         select: (backend: string) => void;
         manage?: () => void;
@@ -69,6 +71,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, isWaiting, isLoading
                     <BackendMenuButton
                         backend={backend.active}
                         backends={backend.available}
+                        tags={backend.tags}
                         switchingTo={backend.switchingTo}
                         isLoading={isLoading}
                         blockedReason={robotSwitchBlocked}

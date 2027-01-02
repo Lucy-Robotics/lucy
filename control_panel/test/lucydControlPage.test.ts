@@ -119,7 +119,7 @@ test('with no robot running, picking a robot starts nothing until a backend is p
     await pick('Robot', 'Marty');
     assert.deepEqual(lucyd.commands(), []);
     assert.equal(button('Robot')!.textContent, 'Marty');
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     assert.deepEqual(lucyd.commands(), ['start lucy.simulation@marty_urdf']);
     await close();
 });
@@ -140,7 +140,7 @@ test('a robot and a backend installed since the last visit carry a dot until the
 
     await pick('Robot', 'Marty, new');
     assert.deepEqual(dotted(), [false, true]);
-    await pick('Backend', 'Simulation, new');
+    await pick('Backend', 'Gazebo, new');
     assert.deepEqual(dotted(), [false, false]);
     await close();
     localStorage.removeItem('lucy_seen_modules');
@@ -202,7 +202,7 @@ test('a robot the backend does not run asks before it changes the backend too', 
     const { ros, lucyd, button, pick, close } = await renderPage(undefined, undefined, {}, (fake) => fake.refuseRobot('lucy.simulation@', 'marty_urdf'));
     await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'active');
     await ros.setConnection('connected');
-    assert.ok(await waitFor(() => button('Backend')?.textContent === 'Simulation'));
+    assert.ok(await waitFor(() => button('Backend')?.textContent === 'Gazebo'));
     const answer = async (label: string) => {
         const choice = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === label);
         assert.ok(await waitFor(() => !!choice()), `${label} is offered`);
@@ -210,7 +210,7 @@ test('a robot the backend does not run asks before it changes the backend too', 
     };
 
     await pick('Robot', 'Marty');
-    assert.ok(await waitFor(() => /Marty does not run on Simulation/.test(document.body.textContent!)));
+    assert.ok(await waitFor(() => /Marty does not run on Gazebo/.test(document.body.textContent!)));
     await answer('Cancel');
     assert.deepEqual(lucyd.commands(), []);
 
@@ -229,16 +229,16 @@ test('a backend that does not run the robot is greyed out, with the reason', asy
     await ros.setConnection('connected');
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'Marty' && !button('Backend')!.disabled));
     await act(async () => button('Backend')!.click());
-    const simulation = () => [...document.querySelectorAll('.ant-dropdown-menu-item')].find((entry) => entry.textContent === 'Simulation');
+    const simulation = () => [...document.querySelectorAll('.ant-dropdown-menu-item')].find((entry) => entry.textContent === 'Gazebo');
     assert.ok(await waitFor(() => !!simulation()));
     assert.equal(simulation()!.getAttribute('aria-disabled'), 'true');
-    assert.equal(simulation()!.getAttribute('title'), 'Marty does not run on Simulation');
+    assert.equal(simulation()!.getAttribute('title'), 'Marty does not run on Gazebo');
     await close();
 });
 
 test('switching backend keeps the robot', async () => {
     const { lucyd, pick, close } = await renderRunningInMoov();
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
     assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@inmoov_urdf', 'start lucy.simulation@inmoov_urdf']);
     await close();
@@ -246,10 +246,10 @@ test('switching backend keeps the robot', async () => {
 
 test('a backend then a robot picked at once start together, once the running robot is down', async () => {
     const { lucyd, button, pick, close } = await renderRunningInMoov();
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'deactivating', 'stop');
     await pick('Robot', 'Marty');
-    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Simulation', 'Marty']);
+    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Gazebo', 'Marty']);
     assert.ok(lucyd.commands().every((command) => command === 'stop lucy.emulator@inmoov_urdf'));
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
     assert.deepEqual(lucyd.commands().filter((command) => command.startsWith('start')), ['start lucy.simulation@marty_urdf']);
@@ -258,7 +258,7 @@ test('a backend then a robot picked at once start together, once the running rob
 
 test('a robot picked right after another was started stops that one first', async () => {
     const { ros, lucyd, button, pick, close } = await renderRunningInMoov();
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
     assert.equal(lucyd.commands().at(-1), 'start lucy.simulation@inmoov_urdf');
     await lucyd.setUnit('core.rsp@inmoov_urdf', 'activating', 'start');
@@ -270,7 +270,7 @@ test('a robot picked right after another was started stops that one first', asyn
     await ros.setConnection('connected');
     await describeRobot(ROBOT_URDF);
     assert.ok(await waitFor(() => !isLoading('Robot')));
-    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Simulation', 'Marty']);
+    assert.deepEqual([button('Backend')!.textContent, button('Robot')!.textContent], ['Gazebo', 'Marty']);
     await close();
 });
 
@@ -297,7 +297,7 @@ for (const [name, state] of [['running', 'active'], ['failed', 'failed']] as con
         const { lucyd, pick, close } = await renderRunningInMoov();
         await lucyd.setUnit('core.rsp@inmoov_urdf', 'active');
         await lucyd.setUnit('lucy.emulator@inmoov_urdf', state);
-        await pick('Backend', 'Simulation');
+        await pick('Backend', 'Gazebo');
         await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
         assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@inmoov_urdf']);
         await lucyd.setUnit('core.rsp@inmoov_urdf', 'inactive');
@@ -575,7 +575,7 @@ test('a simulation that hangs says so, and one that restarts loads until it answ
 
 test('a simulation that never answers ends its loader in the failed start, said once', async () => {
     const { ros, lucyd, pick, close, text } = await renderRunningInMoov();
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
     assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.simulation@inmoov_urdf'));
     await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'activating', 'start');
@@ -656,11 +656,11 @@ test('switching backend changes nothing but the two menus, both loading until th
         if (found) seen.push(found.className);
         if (!page.isConnected) seen.push('page remounted');
     });
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     record.observe(document.body, { subtree: true, childList: true, attributes: true });
     const assertUnchanged = (when: string) => {
         assert.deepEqual([isLoading('Robot'), isLoading('Backend')], [true, true], when);
-        assert.equal(button('Backend')!.textContent, 'Simulation', when);
+        assert.equal(button('Backend')!.textContent, 'Gazebo', when);
         assert.equal(button('Robot')!.textContent, 'InMoov', when);
         assert.match(text(), /neck/, when);
         assert.ok(control().disabled, when);
@@ -830,7 +830,7 @@ test('a robot whose start failed can be started again while its API is still up'
 test('a robot whose start failed starts on another backend while its API is still up', async () => {
     const { lucyd, button, pick, close } = await renderFailedMartyWithItsApiUp();
     assert.ok(await waitFor(() => button('Robot')?.textContent === 'Marty'));
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     assert.deepEqual(lucyd.commands(), ['start lucy.emulator@marty_urdf', 'stop lucy.emulator@marty_urdf', 'start lucy.simulation@marty_urdf']);
     await close();
 });
@@ -840,7 +840,7 @@ test('a robot picked while the API of a failed one is still up is the one that s
     await ros.setConnection('connected');
     await pick('Robot', 'InMoov');
     assert.equal(button('Robot')!.textContent, 'InMoov');
-    await pick('Backend', 'Simulation');
+    await pick('Backend', 'Gazebo');
     assert.deepEqual(lucyd.commands(), ['stop lucy.emulator@marty_urdf', 'start lucy.simulation@inmoov_urdf']);
     await close();
 });

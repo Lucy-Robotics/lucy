@@ -50,11 +50,11 @@ export function isLive(unit: { state: ActiveState; job?: JobKind }): boolean {
 export function shortName(unit: UnitSummary): string {
     const prefix = `${unit.module}.`;
     const name = unit.name.startsWith(prefix) ? unit.name.slice(prefix.length) : unit.name;
-    return name.split('@')[0];
+    return backendModule(name.split('@')[0]);
 }
 
 /** The catalog module behind a backend of the menu: Gazebo's unit is `lucy.simulation@`. */
-export function backendModule(backend: string): string {
+function backendModule(backend: string): string {
     return backend === 'simulation' ? 'gazebo' : backend;
 }
 
@@ -72,7 +72,7 @@ export function launchSections(modules: ModuleInfo[]): LaunchSection[] {
         .map(([tag, units]) => ({
             tag,
             units,
-            takesRobot: units.some((unit) => unit.template && robotPosition(unit) >= 0),
+            takesRobot: tag === 'robot' && units.some((unit) => unit.template && robotPosition(unit) >= 0),
         }))
         .sort((a, b) => Number(b.takesRobot) - Number(a.takesRobot));
 }

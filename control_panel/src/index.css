@@ -923,6 +923,17 @@ h6 {
   color: var(--color-highlight) !important;
 }
 
+.ant-dropdown-menu-item-group-title,
+.ant-dropdown-menu-item-extra {
+  color: color-mix(in srgb, var(--color-text-primary) 62%, transparent) !important;
+}
+
+.ant-dropdown-menu-item-group-title {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
 /* Slider */
 .ant-slider-rail {
   background-color: color-mix(in srgb, var(--color-text-primary) 24%, transparent) !important;

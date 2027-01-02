@@ -20,7 +20,7 @@ test('a backend left just as the old robot goes down is not started', async () =
         React.useLayoutEffect(() => {
             if (!isOldRobotDown || hasPickedAgain) return;
             hasPickedAgain = true;
-            selection!.selectBackend('simulation');
+            selection!.selectBackend('gazebo');
         }, [isOldRobotDown]);
         return null;
     };
@@ -35,5 +35,22 @@ test('a backend left just as the old robot goes down is not started', async () =
     await page.unmount();
     lucyd.restore();
     assert.deepEqual(started, ['start lucy.simulation@inmoov_urdf']);
-    assert.equal(backend, 'simulation');
+    assert.equal(backend, 'gazebo');
+});
+
+test('the backends stay in one list, with their tags, when one carries more tags than the other', async () => {
+    const lucyd = fakeLucyd(['hardware', 'simulation']);
+    lucyd.tag('lucy.simulation@', ['robot', 'simulation', 'no-physics']);
+    let selection: ReturnType<typeof useLucydRobotSelection> = null;
+    const Probe = () => {
+        selection = useLucydRobotSelection(false);
+        return null;
+    };
+    const page = await render(React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, React.createElement(Probe))));
+    assert.ok(await waitFor(() => selection !== null));
+    const { stackStatus, backendTags } = selection!;
+    await page.unmount();
+    lucyd.restore();
+    assert.deepEqual(stackStatus.backends, ['hardware', 'gazebo']);
+    assert.deepEqual(backendTags, { hardware: ['robot'], gazebo: ['robot', 'simulation', 'no-physics'] });
 });
