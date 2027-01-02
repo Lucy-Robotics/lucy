@@ -9,12 +9,14 @@ import sys
 import tomllib
 import xml.etree.ElementTree as ET
 
+from lucy_mujoco.object_markers import object_markers
 from lucy_mujoco.scene import COLLISION_GROUP
 from lucy_mujoco.simulation import Simulation
 from lucy_mujoco.stack import mark_as_simulated
 import mujoco
 import numpy as np
 import pytest
+from visualization_msgs.msg import Marker
 
 MODULE = Path(__file__).resolve().parents[1]
 ROBOTS = MODULE.parents[1] / "robots"
@@ -151,10 +153,29 @@ def test_so_arm101_starts_around_its_cube_and_only_has_to_close_and_raise(
     assert cube.xpos[2] > 0.08
 
 
+def test_the_cube_of_so_arm101_is_drawn_from_its_mesh_at_the_size_of_its_box(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    model, data = simulation.model, simulation.data
+    [marker] = object_markers(simulation)
+    assert marker.type == Marker.MESH_RESOURCE
+    assert Path(marker.mesh_resource.removeprefix("file://")).is_file()
+    assert [marker.scale.x, marker.scale.y, marker.scale.z] == pytest.approx([0.04] * 3)
+    cube = model.body("cube")
+    drawn = model.geom(cube.geomadr[0] + 1)
+    mesh = model.mesh(drawn.dataid[0])
+    start = mesh.vertadr[0]
+    points = model.mesh_vert[start:start + mesh.vertnum[0]]
+    points = points @ data.geom_xmat[drawn.id].reshape(3, 3).T
+    points += data.geom_xpos[drawn.id] - data.body("cube").xpos
+    assert points.min(axis=0) == pytest.approx([-0.02] * 3, abs=1e-4)
+    assert points.max(axis=0) == pytest.approx([0.02] * 3, abs=1e-4)
+
+
 def test_the_fingers_of_so_arm101_touch_where_they_are_drawn(write_urdf):
     simulation = Simulation(write_urdf("so_arm101_urdf"))
     model, data = simulation.model, simulation.data
     data.joint("Jaw").qpos[0] = np.radians(12)
+    data.joint(model.body("cube").jntadr[0]).qpos[0] = 1
     mujoco.mj_forward(model, data)
     gripper = data.body("gripper")
     axes = gripper.xmat.reshape(3, 3)
@@ -192,10 +213,10 @@ def test_the_jaw_of_so_arm101_turns_its_cube_and_drops_it(write_urdf):
     assert simulation.servo_loads(group)[jaw] == pytest.approx(-1, abs=0.01)
     lifted = place_in_the_gripper()
     move(Rotation=90)
-    simulation.advance_to(simulation.time_s + 20)
+    simulation.advance_to(simulation.time_s + 60)
     assert place_in_the_gripper() == pytest.approx(lifted, abs=0.002)
     move(Jaw=60)
-    assert cube.xpos[2] == pytest.approx(0.015, abs=0.001)
+    assert cube.xpos[2] == pytest.approx(0.02, abs=0.001)
 
 
 def test_the_jaw_of_so_arm101_grips_harder_as_its_goal_goes_past_the_contact(write_urdf):

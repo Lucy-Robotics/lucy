@@ -15,6 +15,9 @@ Covered files:
   `urdf/robot_description.urdf.xacro`, which come from the upstream
   `so101_new_calib.urdf`
 
+The cube to grab, `../objects/hollow_cube.stl`, is not theirs: the Lucy Robotics
+team made it, under the repository license.
+
 Everything else in the package (`launch/`, `config/`, `scripts/`,
 `CMakeLists.txt`, `package.xml` and the xacro structure) is GPL-3.0, see the
 `LICENSE` at the package root.

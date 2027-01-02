@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 
 from lucy_config_generator.actuators import actuator_spec
 from lucy_mujoco.objects import add_objects
+from lucy_mujoco.objects import COLLISION_GROUP
 from lucy_mujoco.robot_gaps import fill_gaps
 from lucy_mujoco.servo_group import ServoGroup
 import mujoco
@@ -27,8 +28,6 @@ LEAST_INERTIA_KG_M2 = 1e-9
 # MuJoCo's softer default lets a joint held by friction slide slowly under its load:
 # https://mujoco.readthedocs.io/en/stable/modeling.html#friction
 FRICTION_IMPEDANCE = 0.9999
-# The viewer of MuJoCo hides this group until its key, 3, is pressed.
-COLLISION_GROUP = 3
 # A joint turns by the gain of its servo's angle: the power of that gain which divides each
 # figure of the servo to give the one of the joint.
 DYNAMICS_GAIN_POWERS = {
