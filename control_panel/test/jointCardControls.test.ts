@@ -485,6 +485,23 @@ test('the bubble of the handle shows while an arrow key is held, and never stays
     }
 });
 
+test('the slider shows its bubble while its joint is moved from the 3D view', async () => {
+    const store = createJointMoveStore();
+    const view = await render(React.createElement(JointMoveContext.Provider, { value: store },
+        React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true })));
+    const bubble = () => view.container.querySelector('.slider-hover-value:not(.joint-rest-value > *)');
+    try {
+        await act(async () => store.move('neck', 1));
+        assert.equal(bubble(), null, 'another joint moves');
+        await act(async () => store.move('jaw', 2));
+        assert.equal(bubble()?.textContent, '114.6°');
+        await act(async () => store.release());
+        assert.equal(bubble(), null);
+    } finally {
+        await view.unmount();
+    }
+});
+
 test('the reset button says the default it goes back to, above the mark and to a screen reader', async () => {
     for (const [showDegrees, text] of [[true, '91.7°'], [false, '1.600 rad']] as const) {
         const view = await render(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, onReset: () => {}, showDegrees }));
