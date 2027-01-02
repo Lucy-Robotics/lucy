@@ -17,7 +17,6 @@ from lucy_teleop_gamepad.drive_session import DriveSession
 from lucy_teleop_gamepad.gamepad_mapping import drive_controls
 from lucy_teleop_gamepad.gamepad_mapping import DriveCommand
 from lucy_teleop_gamepad.gamepad_mapping import DriveLimits
-from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
 from lucy_teleop_gamepad.joy_sources import active_source
 from lucy_teleop_gamepad.joy_sources import CAR
 from lucy_teleop_gamepad.joy_sources import JoySample
@@ -54,12 +53,11 @@ class DriveTeleop(GamepadSettings):
         super().__init__(robot, described)
         limits = DriveLimits(**described.drive)
         limits = DriveLimits(
+            speed_scale=self._speed_scale,
             **{
-                field.name: self.declare_parameter(
-                    field.name, getattr(limits, field.name)
-                ).value
-                for field in fields(DriveLimits)
-            }
+                name: self.declare_parameter(name, getattr(limits, name)).value
+                for name in sorted(RUNTIME_LOCKED)
+            },
         )
         self._session = DriveSession(drive_controls(self._controls), limits)
         self._navigation_enabled = False
@@ -100,15 +98,15 @@ class DriveTeleop(GamepadSettings):
         locked = RUNTIME_LOCKED & set(values)
         if locked:
             return f"{min(locked)} is set at startup only"
-        scale = float(values.get("speed_scale", self._session.limits.speed_scale))
-        if not speed_scale_valid(scale):
-            return "speed_scale must be between 0 and 1"
         reason = super()._apply(parameters)
         if reason:
             return reason
         if "controller" in values or "controls" in values:
             self._send(self._session.set_controls(drive_controls(self._controls)))
-        self._session.limits = replace(self._session.limits, speed_scale=scale)
+        if "speed_scale" in values:
+            self._session.limits = replace(
+                self._session.limits, speed_scale=self._speed_scale
+            )
         return ""
 
     def _disable(self) -> None:

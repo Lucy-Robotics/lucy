@@ -73,3 +73,16 @@ The panel sends one released message when the tab is hidden, the window loses fo
 - Navigation on/off (unbound by default): switches the `navigation` addon's bridge on or off.
 
 Every action but the deadman and stop works only while Drive is on.
+
+## Moving an arm
+
+The control panel moves the joints, as its sliders do, from a gamepad plugged into the device showing it or into the robot.
+
+- Hold the deadman and push a stick: the joint turns at the speed set in GAMEPAD (60 degrees per second on the SO-ARM101, 90 at most, until Lucy restarts), slower near the center of the stick. The trigger of Slow divides it by up to five. Fine is a switch: a tenth of the speed until it is pressed again, or until control or the gamepad is lost.
+- The jaw goes straight where its trigger is, at the full speed of its motor: released is open, fully pressed is closed. Slow, Fine and Speed do not change it. Releasing the deadman keeps its grip, and pressing it again with the trigger released opens the jaw at once.
+- While the jaw presses on an object, a gamepad seen by the browser vibrates, in eight steps that follow the measured load of the jaw. On a robot that reports no load, they follow how far the trigger is pulled past the contact.
+- Except for the jaw, the target stays within 10 degrees of the measured joint and within its limits, so an arm against an obstacle does not build up a jump.
+- While an animation plays, the gamepad waits; while the gamepad moves the arm, no animation starts.
+- Only the gamepad chosen in GAMEPAD drives; Stop works from both. The one of the robot also drives while the page is hidden behind another window. The one of this device then stops the arm, because a browser does not read it in a hidden page.
+- Releasing the deadman, Stop, and a gamepad that is unplugged or silent for 0.2 s stop the arm where it is. After the last three, after taking control and after a change of the mapping, from any page, release the deadman before moving again.
+- The sliders are locked meanwhile, and the gamepad waits while the leader arm moves the robot.

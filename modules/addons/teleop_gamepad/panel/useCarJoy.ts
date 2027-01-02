@@ -9,7 +9,7 @@ import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC } from './gamepadNode.ts';
 
 const JOY_THROTTLE_MS = 50;
-const UNPLUGGED_WHEN_SILENT_MS = 1000;
+export const UNPLUGGED_WHEN_SILENT_MS = 1000;
 let last: JoyState | false | null = null;
 let readers = 0;
 

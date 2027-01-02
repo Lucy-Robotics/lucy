@@ -14,7 +14,7 @@ export interface BrowserGamepad {
     joy: JoyState;
 }
 
-const firstGamepad = () => [...navigator.getGamepads()].find((gamepad) => gamepad?.connected) ?? null;
+const firstGamepad = () => [...(navigator.getGamepads?.() ?? [])].find((gamepad) => gamepad?.connected) ?? null;
 
 const EFFECT_MS = 5000;
 const RENEW_MS = 4000;
@@ -33,7 +33,7 @@ const sameJoy = (a: JoyState, b: JoyState) =>
     a.axes.length === b.axes.length && a.buttons.length === b.buttons.length
     && a.axes.every((value, i) => value === b.axes[i]) && a.buttons.every((value, i) => value === b.buttons[i]);
 
-function readGamepad(): BrowserGamepad | null {
+export function readBrowserGamepad(): BrowserGamepad | null {
     const found = typeof navigator.getGamepads === 'function' ? firstGamepad() : null;
     return found && {
         id: found.id,
@@ -45,13 +45,13 @@ function readGamepad(): BrowserGamepad | null {
 
 /** Polls the first gamepad paired to this computer every frame; null while there is none. */
 export function useBrowserGamepad(): BrowserGamepad | null {
-    const [pad, setPad] = useState(readGamepad);
+    const [pad, setPad] = useState(readBrowserGamepad);
 
     useEffect(() => {
         if (typeof navigator.getGamepads !== 'function') return;
         let frame = 0;
         const poll = () => {
-            const next = readGamepad();
+            const next = readBrowserGamepad();
             setPad((current) => {
                 if (!next || !current) return next;
                 return current.id === next.id && sameJoy(current.joy, next.joy) ? current : next;

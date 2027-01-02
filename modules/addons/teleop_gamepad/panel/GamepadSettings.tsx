@@ -5,6 +5,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Alert, Button, Divider, Radio, Select, Space, Typography } from 'antd';
+import { ArmSpeed } from './ArmSpeed.tsx';
 import { axisOf, bindAxis, bindButton, type ActionInfo, type Controls } from './bindings.ts';
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
@@ -42,7 +43,7 @@ const Part = ({ title, width, children }: { title: string; width: string; childr
     </section>
 );
 
-export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
+export function GamepadSettings({ status, fine, isSending }: { status: GamepadStatus | null; fine: boolean; isSending: boolean }) {
     const carJoy = useCarJoy(true);
     const [draft, setDraft] = useState<Mapping | null>(null);
     const [layout, setLayout] = useState<string | null>(null);
@@ -99,6 +100,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
         capturing: capture.capturing?.action === info.action,
         onRebind: () => capture.start(info),
         onCancel: capture.cancel,
+        isOn: fine && info.action === 'fine',
         onClear: info.required ? undefined : () => edit({ ...mapping.controls, [info.action]: null }),
     });
     const vibration = showVibration && <VibrationTest ready={!!seen} />;
@@ -156,6 +158,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                 )}
                 {joy && (
                     <Part title="Controls" width="100%">
+                        {status && actions.some(({ joint }) => joint) && <ArmSpeed status={status} isSending={isSending} />}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 416px), 1fr))', columnGap: 16 }}>
                             {actions.filter(({ input }) => input === 'button').map((info) => {
                                 const button = mapping.controls[info.action] as number | null;

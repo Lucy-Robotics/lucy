@@ -19,6 +19,7 @@ export interface GamepadStatus {
     actions: ActionInfo[];
     controller: string;
     controls: Controls;
+    speed_scale: number;
     source?: 'car' | 'panel' | null;
 }
 
@@ -29,7 +30,6 @@ export interface DriveStatus extends GamepadStatus {
     max_reverse: number;
     boost_speed: number;
     max_steering: number;
-    speed_scale: number;
     deadman: boolean;
     boosting: boolean;
 }

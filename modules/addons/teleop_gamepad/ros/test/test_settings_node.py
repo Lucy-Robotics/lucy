@@ -20,6 +20,7 @@ ARM = RobotControls(
         {"action": "deadman", "input": "button", "required": True},
         {"action": "elbow", "input": "axis", "joint": "Elbow"},
     ],
+    speed_scale=0.75,
     defaults={"xbox": {"deadman": 9, "elbow": None}},
 )
 SAVED_BEFORE = {**CAR.defaults["xbox"], "deadman": 10}
@@ -98,5 +99,21 @@ def test_the_car_refuses_a_limit_at_runtime_and_a_wrong_mapping(state):
     node.start()
     for name, value in (("max_speed", 9.0), ("speed_scale", 2.0), ("controls", "{}")):
         assert not node.set_parameters([Parameter(name, value=value)])[0].successful
+    assert node.set_parameters([Parameter("speed_scale", value=0.5)])[0].successful
+    assert node._status_fields()["speed_scale"] == 0.5
+
+
+def test_a_speed_out_of_range_at_startup_is_refused(state):
+    rclpy.shutdown()
+    rclpy.init(args=["--ros-args", "-p", "speed_scale:=2.0"])
+    with pytest.raises(ValueError, match="speed_scale must be between 0 and 1"):
+        GamepadSettings("arm", ARM)
+
+
+def test_the_speed_of_an_arm_starts_as_described_and_can_be_set(state):
+    node = GamepadSettings("arm", ARM)
+    node.start()
+    assert node._status_fields()["speed_scale"] == 0.75
+    assert not node.set_parameters([Parameter("speed_scale", value=1.5)])[0].successful
     assert node.set_parameters([Parameter("speed_scale", value=0.5)])[0].successful
     assert node._status_fields()["speed_scale"] == 0.5

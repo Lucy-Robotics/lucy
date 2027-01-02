@@ -10,6 +10,7 @@ import { MovableModal } from '@panel/Components/MovableModal.tsx';
 import { useDualSenseDevice } from './dualsense/index.ts';
 import { GamepadSettings } from './GamepadSettings.tsx';
 import { usePauseDrive } from './settingsOpen.ts';
+import { DRIVING_REASON, useJointDrive } from './useJointDrive.ts';
 import { useGamepadStatus } from './useGamepadStatus.ts';
 import { WheelDrive } from './WheelDrive.tsx';
 
@@ -27,8 +28,10 @@ function useWindow(page: ControlPage) {
 
     usePauseDrive(open);
     const { device } = useDualSenseDevice();
+    const { driving, fine } = useJointDrive(page, status, open);
 
     return {
+        drivingReason: driving ? DRIVING_REASON : undefined,
         railItem: {
             key: 'gamepad',
             icon: <Icon component={GamepadSvg} />,
@@ -50,7 +53,7 @@ function useWindow(page: ControlPage) {
                     contentPadding={16}
                     centered
                 >
-                    {open && <GamepadSettings status={status} />}
+                    {open && <GamepadSettings status={status} fine={fine} isSending={page.isSending} />}
                 </MovableModal>
             </>
         ),

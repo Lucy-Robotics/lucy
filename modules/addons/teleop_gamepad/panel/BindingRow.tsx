@@ -12,6 +12,7 @@ const { Text } = Typography;
 interface BindingRowProps {
     info: ActionInfo;
     binding: string | null;
+    isOn?: boolean;
     isPressed: boolean;
     capturing: boolean;
     onRebind: () => void;
@@ -22,7 +23,7 @@ interface BindingRowProps {
     onAxisChange?: (axis: AxisBinding) => void;
 }
 
-export function BindingRow({ info, binding, isPressed, capturing, onRebind, onCancel, onClear, axis, onAxisChange }: BindingRowProps) {
+export function BindingRow({ info, binding, isOn, isPressed, capturing, onRebind, onCancel, onClear, axis, onAxisChange }: BindingRowProps) {
     return (
         <div
             data-action={info.action}
@@ -33,8 +34,8 @@ export function BindingRow({ info, binding, isPressed, capturing, onRebind, onCa
                     <Text strong tabIndex={0} style={{ cursor: 'help' }}>{info.label}</Text>
                 </Tooltip>
             </div>
-            <Tag color={capturing ? 'processing' : isPressed ? 'success' : binding ? 'default' : undefined} style={{ minWidth: 110 }}>
-                {capturing ? (info.input === 'axis' ? 'Move an axis...' : 'Press a button...') : binding ?? 'Unbound'}
+            <Tag color={capturing ? 'processing' : isOn || isPressed ? 'success' : binding ? 'default' : undefined} style={{ minWidth: 110 }}>
+                {capturing ? (info.input === 'axis' ? 'Move an axis...' : 'Press a button...') : binding ? `${binding}${isOn ? ' (on)' : ''}` : 'Unbound'}
             </Tag>
             <Space>
                 {capturing

@@ -10,6 +10,7 @@ from lucy_teleop_gamepad.controls import load_settings
 from lucy_teleop_gamepad.controls import parse_controls
 from lucy_teleop_gamepad.controls import save_settings
 from lucy_teleop_gamepad.controls import settings_files
+from lucy_teleop_gamepad.gamepad_mapping import speed_scale_valid
 from lucy_teleop_gamepad.robot_controls import RobotControls
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
@@ -19,6 +20,7 @@ from std_msgs.msg import String
 
 STATUS_TOPIC = "/lucy/teleop_gamepad/status"
 DEFAULT_CONTROLLER = "xbox"
+SPEED_SCALE_REFUSED = "speed_scale must be between 0 and 1"
 
 LATCHED = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
 
@@ -30,6 +32,11 @@ class GamepadSettings(Node):
         self._controller, self._controls = self._load_settings(robot)
         self.declare_parameter("controller", self._controller)
         self.declare_parameter("controls", json.dumps(self._controls))
+        self._speed_scale = self.declare_parameter(
+            "speed_scale", described.speed_scale
+        ).value
+        if not speed_scale_valid(self._speed_scale):
+            raise ValueError(SPEED_SCALE_REFUSED)
         self._status = self.create_publisher(String, STATUS_TOPIC, LATCHED)
 
     def start(self) -> None:
@@ -57,6 +64,7 @@ class GamepadSettings(Node):
             "actions": self._described.actions,
             "controller": self._controller,
             "controls": self._controls,
+            "speed_scale": self._speed_scale,
         }
 
     def _publish_status(self) -> None:
@@ -71,6 +79,9 @@ class GamepadSettings(Node):
 
     def _apply(self, parameters) -> str:
         values = {parameter.name: parameter.value for parameter in parameters}
+        scale = float(values.get("speed_scale", self._speed_scale))
+        if not speed_scale_valid(scale):
+            return SPEED_SCALE_REFUSED
         if "controller" in values or "controls" in values:
             controller = values.get("controller", self._controller)
             text = values.get("controls", json.dumps(self._controls))
@@ -82,4 +93,5 @@ class GamepadSettings(Node):
             except (ValueError, OSError) as error:
                 return str(error)
             self._controller, self._controls = controller, controls
+        self._speed_scale = scale
         return ""

@@ -136,6 +136,17 @@ actions:
 defaults: {deadman: 9, throttle: {axis: 1}, steering: {axis: 0}}
 ```
 
+An arm has no `drive`: an action names the joint it moves and its speed with the stick full up or left, times `speed_scale` (0 to 1, which the user changes in GAMEPAD). A trigger counts as down, and a button as full up. With `released_at: max` and no speed, the joint goes straight where the trigger is instead: its upper limit once released, its lower one fully pressed (`min` is the other way round). `stop`, `slow` (an axis) and `fine` (a button) work on any arm. As in [so_arm101_urdf](../modules/robots/so_arm101_urdf/config/gamepad.yaml):
+
+```yaml
+speed_scale: 0.667
+actions:
+  - {action: deadman, input: button, label: Deadman, hint: Hold to move the arm., required: true}
+  - {action: elbow, input: axis, label: Elbow, hint: Up and down., joint: Elbow, degrees_per_s: -90}
+  - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, released_at: max}
+defaults: {deadman: 9, elbow: {axis: 3, deadzone: 0.15}, jaw: {axis: 5}}
+```
+
 `label` and `hint` are shown in GAMEPAD, where the user rebinds each action. Buttons and axes are numbered as `game_controller_node` does, on every gamepad; `generic_defaults` may give other ones for a gamepad with an unknown layout.
 
 ### 3.6 Gazebo
