@@ -36,11 +36,9 @@ def start(tmp_path, monkeypatch):
         robot = tmp_path / "arm_urdf"
         (robot / "config").mkdir(parents=True)
         (robot / "config" / "control.launch.yaml").write_text(f"bridge: {bridge}\n")
-        source = tmp_path / "source.yaml"
-        source.write_text(SOURCE)
-        monkeypatch.setattr(bridge_exec, "hardware_yaml_of", lambda _root: source)
+        (tmp_path / "source.yaml").write_text(SOURCE)
         board = {"host": "linux_arm", "mcu_bridge": "rp2040_hand"}[bridge]
-        return bridge_exec.main([str(robot), board]), started
+        return bridge_exec.main([str(robot), board, str(tmp_path)]), started
 
     started = []
     monkeypatch.setenv("AMENT_PREFIX_PATH", str(tmp_path))

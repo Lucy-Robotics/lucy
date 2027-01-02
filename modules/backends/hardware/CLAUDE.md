@@ -19,6 +19,7 @@ pixi run -e full firmware-test
 
 ## Layout
 
+- `ros` (`lucy_hardware`): Python side of the `hardware.urdf@` and `hardware.calibrated@` units: ros2_control template, cache, limits check
 - `common/core`, `communication`, `host`, `security`, `telemetry`, `builder`: shared crates (`builder` does not compile yet and CI skips it)
 - `drivers/feetech`, `pwm`, `pwm-servo`, `serial`: servo and bus drivers
 - `firmwares/host`: Feetech bus over a USB serial adapter (package `lucy_host`)

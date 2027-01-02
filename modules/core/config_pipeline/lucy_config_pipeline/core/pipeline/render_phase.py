@@ -4,34 +4,28 @@ from collections.abc import Callable
 from pathlib import Path
 import tempfile
 
-from lucy_config_generator.ensure import ensure_generated_from
-from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
-from lucy_config_generator.limits import generated_limit_mismatches
-from lucy_config_generator.schema import resolve_generated_files
-
-from .generate_phase import generate_to_dir
+from .backend_stack import backends_to_run
+from .backend_stack import run_backend_stack
+from .generate_phase import generate_firmware
 from .generate_phase import install_firmware_outputs
 from .models import PipelinePaths
-from .request import PipelineAbort
 from .request import PipelineRequest
-from ..error_format import format_error_lines
 
 
 def render_outputs(
     request: PipelineRequest,
     paths: PipelinePaths,
     *,
+    active_backend: str | None,
     data: dict,
     config_yaml: str,
     boards_set: set[str] | None,
-    installs_firmware: bool,
+    builds_firmware: bool,
     progress: Callable[..., None],
+    cancelled: Callable[[], bool],
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="lucy_config_pipeline_") as tmp:
         out_dir = Path(tmp)
-
-        # ros2_control + controllers are always rendered here, regardless of
-        # simulation_only / build_only / dry_run
         progress(
             phase="generate",
             progress=0.3,
@@ -41,47 +35,25 @@ def render_outputs(
                 else "rendering ros2_control"
             ),
         )
-        generate_to_dir(
-            paths,
-            out_dir=out_dir,
-            config_yaml=config_yaml,
-            boards_filter=None if request.simulation_only else boards_set,
-            targets={"ros2_control", "controllers"},
-            simulation_only=request.simulation_only,
-        )
-        if (
-            (out_dir / JOINT_LIMITS_FILE).is_file()
-            and "calibration" in data
-            and not request.simulation_only
+        for backend in backends_to_run(
+            request, active_backend, builds_firmware=builds_firmware
         ):
-            names = resolve_generated_files(data)
-            problems = generated_limit_mismatches(
-                (out_dir / names["ros2_control_xacro"]).read_text(encoding="utf-8"),
-                data,
+            run_backend_stack(
+                backend,
+                paths,
+                config_yaml=config_yaml,
+                work_dir=out_dir / "backends" / backend,
+                updates_cache=request.reloads,
+                cancelled=cancelled,
             )
-            if problems:
-                raise PipelineAbort(
-                    "generated limits do not match the preset",
-                    format_error_lines(problems),
-                )
-
-        if request.reloads:
-            progress(
-                phase="generate",
-                progress=0.5,
-                detail="updating ~/.cache/lucy from active.yaml",
-            )
-            ensure_generated_from(config_yaml, paths.config_dir, paths.robot_root)
 
         if not request.simulation_only:
             progress(phase="generate", progress=0.7, detail="rendering firmware")
-            generate_to_dir(
+            generate_firmware(
                 paths,
                 out_dir=out_dir,
                 config_yaml=config_yaml,
                 boards_filter=boards_set,
-                targets={"firmware"},
-                simulation_only=False,
             )
-            if installs_firmware:
+            if builds_firmware:
                 install_firmware_outputs(paths, out_dir, data)

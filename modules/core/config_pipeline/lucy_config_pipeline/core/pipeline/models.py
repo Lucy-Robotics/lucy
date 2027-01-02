@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from lucy_config_generator.data_dir import firmware_dir_for
-from lucy_config_generator.data_dir import generated_dir_for
 
 
 @dataclass(frozen=True)
@@ -14,10 +13,6 @@ class PipelinePaths:
     base_path: Path
     robot_root: Path
     workspace_src: Path | None
-
-    @property
-    def generated_dir(self) -> Path:
-        return generated_dir_for(self.config_dir)
 
     @property
     def firmware_dir(self) -> Path:
