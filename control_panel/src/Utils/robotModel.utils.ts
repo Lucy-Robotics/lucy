@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import type { URDFLink, URDFVisual, URDFJoint } from 'urdf-loader';
+import type { URDFLink, URDFVisual, URDFJoint, URDFRobot } from 'urdf-loader';
 import { JointStateHandler } from '../Services/ros/handlers/JointState.handler.ts';
 import type { JointControlState } from '../Constants/robotTypes';
 
@@ -90,6 +90,16 @@ export function findJointForLink(
     }
 
     return null;
+}
+
+export function findTurningJoint(
+    partName: string | null,
+    robot: URDFRobot | null,
+    actuatedJointNames?: ActuatedJointNames,
+): URDFJoint | null {
+    const link = partName ? robot?.links[partName] : undefined;
+    const joint = link ? findJointForLink(link, robot, actuatedJointNames) : null;
+    return joint?.jointType === 'revolute' || joint?.jointType === 'continuous' ? joint : null;
 }
 
 export function findLinkWithJoint(

@@ -16,8 +16,13 @@ interface StreamSwitchProps {
     onChange: (value: boolean) => void;
 }
 
+const choiceColors = (isChosen: boolean): React.CSSProperties => ({
+    backgroundColor: isChosen ? 'var(--color-highlight-fill, var(--color-highlight))' : 'transparent',
+    color: isChosen ? 'var(--color-text-on-highlight)' : 'var(--color-text-secondary)',
+});
+
 /** Two-label toggle. Clicking either side always switches to the other state. */
-export const StreamSwitch: React.FC<StreamSwitchProps> = ({ labelA = 'OFF', labelB = 'ON', value, onChange }) => (
+export const StreamSwitch: React.FC<StreamSwitchProps> = ({ labelA, labelB = 'ON', value, onChange }) => (
     <div
         className="tui-toggle"
         style={{
@@ -26,20 +31,22 @@ export const StreamSwitch: React.FC<StreamSwitchProps> = ({ labelA = 'OFF', labe
         }}
     >
         <button
-            className={`tui-toggle-button${!value ? ' off' : ''}`}
+            className={`tui-toggle-button${value ? '' : labelA ? ' on' : ' off'}`}
             onClick={() => onChange(!value)}
             style={{
                 padding: '2px 8px',
                 fontSize: 10,
                 fontFamily: fonts.mono,
                 fontWeight: 'bold',
-                backgroundColor: !value ? 'var(--color-error-fill, var(--color-status-error))' : 'transparent',
-                color: !value ? 'var(--color-text-on-error, #ffffff)' : 'var(--color-text-secondary)',
+                ...(labelA ? choiceColors(!value) : {
+                    backgroundColor: !value ? 'var(--color-error-fill, var(--color-status-error))' : 'transparent',
+                    color: !value ? 'var(--color-text-on-error, #ffffff)' : 'var(--color-text-secondary)',
+                }),
                 border: 'none',
                 cursor: 'pointer',
             }}
         >
-            {labelA}
+            {labelA ?? 'OFF'}
         </button>
         <div style={{ width: 1, backgroundColor: 'var(--color-secondary)' }} />
         <button
@@ -50,8 +57,7 @@ export const StreamSwitch: React.FC<StreamSwitchProps> = ({ labelA = 'OFF', labe
                 fontSize: 10,
                 fontFamily: fonts.mono,
                 fontWeight: 'bold',
-                backgroundColor: value ? 'var(--color-highlight-fill, var(--color-highlight))' : 'transparent',
-                color: value ? 'var(--color-text-on-highlight)' : 'var(--color-text-secondary)',
+                ...choiceColors(value),
                 boxShadow: 'none',
                 border: 'none',
                 cursor: 'pointer',
