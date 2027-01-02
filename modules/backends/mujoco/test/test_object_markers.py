@@ -19,7 +19,7 @@ def test_an_object_is_told_to_the_panel_where_it_is_with_its_size_and_colour():
     assert [place.x, place.y, place.z] == pytest.approx([1, 0, 0.05], abs=0.001)
     assert marker.pose.orientation.w == pytest.approx(1)
     assert [size.x, size.y, size.z] == pytest.approx([0.2, 0.4, 0.1])
-    assert [color.r, color.g, color.b, color.a] == pytest.approx([0.8, 0.1, 0.1, 1])
+    assert [color.r, color.g, color.b, color.a] == pytest.approx([0.8, 0.05, 0.22, 1])
 
 
 def test_a_scene_without_objects_opens_no_ros_node():

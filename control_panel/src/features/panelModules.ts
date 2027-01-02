@@ -78,6 +78,7 @@ export interface PanelModule {
      */
     useWindow?: (page: ControlPage) => ModuleWindow;
     page?: ModulePage;
+    controlPath?: string;
     /** How an arm with this role looks: a copy of the robot model with its own parts. */
     armLooks?: Partial<Record<ArmLookRole, (robot: URDFRobot) => Promise<ArmLook | null>>>;
     /** Control components a robot lists under `panel_components`, by type. */
@@ -109,6 +110,8 @@ export function isAnotherPage(html: string): boolean {
 }
 
 const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
+
+export const CONTROL_PATHS = MODULES.flatMap(({ controlPath }) => controlPath ?? []);
 
 export const MODULE_PAGES = MODULES.flatMap(({ page }) => page ?? []);
 

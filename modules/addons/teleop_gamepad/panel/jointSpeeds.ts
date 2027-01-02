@@ -71,3 +71,18 @@ export function triggerAngles(joy: JoyState, controls: Controls, actions: Action
         return [[joint.name, released + pulled(joy, controls, info.action) * (pressed - released)]];
     }));
 }
+
+export interface JawGoal {
+    closed: number;
+    deadzone: number;
+}
+
+export function jawGoals(controls: Controls, actions: ActionInfo[], joints: JointControlState[]): Record<number, JawGoal> {
+    return Object.fromEntries(actions.flatMap((info) => {
+        const joint = joints.find(({ name }) => name === info.joint);
+        const binding = axisOf(controls, info.action);
+        if (!joint || !(joint.maxValue > joint.minValue) || !info.released_at || !binding) return [];
+        const raised = Math.min(1, Math.max(0, (joint.currentValue - joint.minValue) / (joint.maxValue - joint.minValue)));
+        return [[binding.axis, { closed: info.released_at === 'max' ? 1 - raised : raised, deadzone: binding.deadzone }]];
+    }));
+}

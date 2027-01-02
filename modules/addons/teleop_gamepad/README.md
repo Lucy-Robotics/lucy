@@ -51,10 +51,13 @@ A gamepad on a robot elsewhere gives only its buttons and axes: `game_controller
 
 ## On-screen gamepad
 
-On a robot that drives, GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, best on a phone, where it fills the screen.
-Open the panel on the phone at the address of the robot's computer, `http://<ip>:4004`, and take control first: without it, nothing is sent.
-A finger on a stick or a trigger holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
-A trigger starts at zero where the finger lands and is pulled by sliding up: half its height is a full pull.
+GAMEPAD, "On-screen gamepad" draws a gamepad to move with the fingers, with the names of a real one; its "i" shows the robot's action on each control. It sends what a real one sends, so the same mapping and safety rules apply.
+On a phone without a gamepad, GAMEPAD opens it at once on the whole screen, upright or in landscape as the phone is held. The button by its cross turns it and back, for a phone whose rotation is locked; turning the phone for real wins. Its cross goes back to the window.
+`http://<ip>:4004/controller`, with the address of the robot's computer, opens straight on it: a link to send. The link alone never takes control: TAKE CONTROL, then RELEASE CONTROL, is at the top of the gamepad.
+The first touch fills the screen, because a browser refuses it before one.
+A finger on a stick, a trigger or a button that moves a joint holds the deadman; lifting the last one releases it, as does a rotation, a hidden page or a lost focus.
+A trigger is not pulled where the finger lands, only by sliding up: half its height is a full pull, and it springs back when the finger lifts.
+The one of a jaw (`released_at`) shows the goal of the jaw, and a line shows the finger: its whole height is the whole travel, and it stays where the finger leaves it, so the grip holds. Slide down to open.
 The screen stays on by itself only on `https` or `localhost`.
 
 ## Driving from the control panel

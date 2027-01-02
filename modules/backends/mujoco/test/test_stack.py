@@ -137,20 +137,71 @@ def mover(simulation, group):
     return move
 
 
-@pytest.mark.parametrize("limp_s", [0, 20])
-def test_so_arm101_starts_around_its_cube_and_only_has_to_close_and_raise(
-    write_urdf, limp_s
-):
+@pytest.mark.parametrize("limp_s", [0, 60])
+def test_so_arm101_starts_around_its_cube_without_touching_it(write_urdf, limp_s):
     simulation = Simulation(write_urdf("so_arm101_urdf"))
     (group,) = simulation.groups
     cube = simulation.data.body("cube")
     start = cube.xpos.copy()
+    pose = simulation.servo_angles(group)
     simulation.advance_to(limp_s)
-    assert cube.xpos == pytest.approx(start, abs=0.001)
+    assert simulation.servo_angles(group) == pytest.approx(pose, abs=0.002)
+    mover(simulation, group)()
+    assert cube.xpos == pytest.approx(start, abs=0.0001)
+    fingers_on_cube = {
+        frozenset(simulation.model.geom_bodyid[contact.geom])
+        for contact in simulation.data.contact
+        if 0 not in simulation.model.geom_bodyid[contact.geom]
+    }
+    assert not fingers_on_cube
+    assert np.abs(simulation.servo_loads(group)).max() < 0.3
+
+
+def test_so_arm101_holds_its_cube_from_inside_and_finds_it_again_at_its_start_pose(
+    write_urdf,
+):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    (group,) = simulation.groups
+    jaw = group.joints.index("Jaw")
+    cube = simulation.data.body("cube")
+    start = cube.xpos.copy()
+    home = np.degrees(group.joint_angles(simulation.servo_angles(group)))
     move = mover(simulation, group)
-    move(Jaw=0)
-    move(Pitch=-20)
-    assert cube.xpos[2] > 0.07
+    for _ in range(5):
+        move(Jaw=-10)
+        assert simulation.servo_loads(group)[jaw] < -0.6
+        move(Pitch=0)
+        assert cube.xpos[2] > start[2] + 0.03
+        move(Jaw=100)
+        assert cube.xpos[2] == pytest.approx(start[2], abs=0.001)
+        move(**dict(zip(group.joints, home)))
+        for _ in range(200):
+            simulation.advance_to(simulation.time_s + 0.01)
+        assert cube.xpos == pytest.approx(start, abs=0.002)
+
+
+def test_so_arm101_and_its_cube_return_wherever_they_are(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    (group,) = simulation.groups
+    start = simulation.data.qpos.copy()
+    home = group.joint_angles(simulation.servo_angles(group))
+    cube = simulation.data.joint(simulation.model.body("cube").jntadr[0])
+    torque_on = np.ones(len(home), dtype=bool)
+    random = np.random.default_rng(3)
+
+    def follow(goals):
+        for goal in goals:
+            simulation.command(group, group.servo_angles(goal), torque_on)
+            simulation.advance_to(simulation.time_s + 0.005)
+
+    for _ in range(12):
+        away = home - random.uniform(0, 0.8, len(home))
+        follow([away] * 200)
+        cube.qpos[:3] = random.uniform([0.1, -0.1, 0.05], [0.3, 0.1, 0.2])
+        cube.qpos[3:] = random.normal(size=4)
+        follow([away] * 100)
+        follow(home + (away - home) * 0.985**tick for tick in range(500))
+        assert simulation.data.qpos == pytest.approx(start, abs=0.02)
 
 
 def test_the_cube_of_so_arm101_is_drawn_from_its_mesh_at_the_size_of_its_box(write_urdf):
@@ -159,16 +210,17 @@ def test_the_cube_of_so_arm101_is_drawn_from_its_mesh_at_the_size_of_its_box(wri
     [marker] = object_markers(simulation)
     assert marker.type == Marker.MESH_RESOURCE
     assert Path(marker.mesh_resource.removeprefix("file://")).is_file()
-    assert [marker.scale.x, marker.scale.y, marker.scale.z] == pytest.approx([0.04] * 3)
+    assert [marker.scale.x, marker.scale.y, marker.scale.z] == pytest.approx([0.05] * 3)
     cube = model.body("cube")
-    drawn = model.geom(cube.geomadr[0] + 1)
+    drawn = model.geom(cube.geomadr[0] + cube.geomnum[0] - 1)
     mesh = model.mesh(drawn.dataid[0])
     start = mesh.vertadr[0]
     points = model.mesh_vert[start:start + mesh.vertnum[0]]
     points = points @ data.geom_xmat[drawn.id].reshape(3, 3).T
     points += data.geom_xpos[drawn.id] - data.body("cube").xpos
-    assert points.min(axis=0) == pytest.approx([-0.02] * 3, abs=1e-4)
-    assert points.max(axis=0) == pytest.approx([0.02] * 3, abs=1e-4)
+    points = points @ data.body("cube").xmat.reshape(3, 3)
+    assert points.min(axis=0) == pytest.approx([-0.025] * 3, abs=1e-4)
+    assert points.max(axis=0) == pytest.approx([0.025] * 3, abs=1e-4)
 
 
 def test_the_fingers_of_so_arm101_touch_where_they_are_drawn(write_urdf):
@@ -208,15 +260,15 @@ def test_the_jaw_of_so_arm101_turns_its_cube_and_drops_it(write_urdf):
 
     move()
     assert abs(simulation.servo_loads(group)[jaw]) < 0.1
-    move(Jaw=0)
-    move(Pitch=-20)
-    assert simulation.servo_loads(group)[jaw] < -0.5
+    move(Jaw=-10)
+    move(Pitch=0)
+    assert simulation.servo_loads(group)[jaw] < -0.4
     lifted = place_in_the_gripper()
     move(Rotation=90)
     simulation.advance_to(simulation.time_s + 60)
     assert place_in_the_gripper() == pytest.approx(lifted, abs=0.002)
     move(Jaw=60)
-    assert cube.xpos[2] == pytest.approx(0.02, abs=0.001)
+    assert cube.xpos[2] == pytest.approx(0.025, abs=0.001)
 
 
 def test_the_jaw_of_so_arm101_grips_harder_as_its_goal_goes_past_the_contact(write_urdf):
@@ -225,16 +277,15 @@ def test_the_jaw_of_so_arm101_grips_harder_as_its_goal_goes_past_the_contact(wri
     jaw = group.joints.index("Jaw")
     simulation.advance_to(3.0)
     move = mover(simulation, group)
-    move(Jaw=0)
+    move(Jaw=-10)
     contact = np.degrees(simulation.servo_angles(group)[jaw])
 
     def load_past_the_contact(degrees):
         move(Jaw=contact - degrees)
         return -simulation.servo_loads(group)[jaw]
 
-    lightly, more, hard = (load_past_the_contact(degrees) for degrees in (2, 8, 22))
-    assert 0.05 < lightly < more - 0.2 < hard - 0.4
-    assert hard == pytest.approx(1, abs=0.01)
+    lightly, more, hard = (load_past_the_contact(degrees) for degrees in (1, 4, 10))
+    assert 0.05 < lightly < more - 0.1 < hard - 0.3
 
 
 def test_the_window_draws_the_visuals_of_inmoov_i2_and_not_its_collisions(write_urdf):

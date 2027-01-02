@@ -126,6 +126,10 @@ export function triggerGoals() {
             }));
         },
 
+        keep() {
+            readings = [];
+        },
+
         stop(joints: JointControlState[]): Angles {
             const [first] = readings;
             readings = [];

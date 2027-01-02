@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RobotDescriptionHandler } from '../Services/ros/handlers/RobotDescription.handler';
 import { isMockHardware, isSimulated } from '../Utils/jointSpace';
+import { declaresSimulated } from '../Utils/robotCapabilities.ts';
 
 export interface UrdfJointLimitRad {
   lowerRad: number;
@@ -56,8 +57,16 @@ function parseRunningOffsets(urdfXml: string): Map<string, number> {
   return out;
 }
 
+/** Where a simulator starts the joints, such as around the object to grab. The other backends ignore it. */
+export function parseStartPose(urdfXml: string): Map<string, number> {
+  const robot = new DOMParser().parseFromString(urdfXml, 'text/xml').documentElement;
+  const pose = declaresSimulated(robot) && robot.querySelector('lucy_start_pose');
+  return new Map(Array.from(pose ? pose.attributes : [], ({ name, value }) => [name, Number(value)]));
+}
+
 export interface RobotDescription {
   jointLimits: Map<string, UrdfJointLimitRad>;
+  startPose: Map<string, number>;
   runningOffsets: Map<string, number>;
   /** False until /robot_description arrives. */
   simulated: boolean;
@@ -81,6 +90,7 @@ export function useRobotDescription(isConnected: boolean): RobotDescription {
 
   return useMemo(() => ({
     jointLimits: parseUrdfJointLimits(urdf),
+    startPose: parseStartPose(urdf),
     runningOffsets: parseRunningOffsets(urdf),
     simulated: isSimulated(urdf),
     emulated: isMockHardware(urdf),

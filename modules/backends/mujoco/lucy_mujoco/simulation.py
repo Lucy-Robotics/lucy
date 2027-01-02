@@ -10,6 +10,7 @@ from lucy_mujoco.scene import build_model
 from lucy_mujoco.scene import firmware_figures
 from lucy_mujoco.scene import released_dynamics
 from lucy_mujoco.scene import stall_and_no_load_amps
+from lucy_mujoco.scene_restart import SceneRestart
 from lucy_mujoco.servo_group import servo_groups
 from lucy_mujoco.servo_group import ServoGroup
 import mujoco
@@ -53,6 +54,8 @@ class Simulation:
         self._ramp_speeds = np.zeros(self.model.nu)
         self._torques = np.zeros(self.model.nu)
         self._released = np.ones(self.model.nu, dtype=bool)
+        self._restart = None
+        self._is_parked = False
         self._servos = {}
         first = 0
         for group in self.groups:
@@ -66,6 +69,9 @@ class Simulation:
         for pose in ET.fromstring(urdf_xml).iterfind("lucy_start_pose"):
             for joint, angle in pose.attrib.items():
                 self.data.joint(joint).qpos = float(angle)
+            self._is_parked = True
+            if (self.model.jnt_type == mujoco.mjtJoint.mjJNT_FREE).any():
+                self._restart = SceneRestart(self.data, self._angle_index, self._dofs)
         mujoco.mj_forward(self.model, self.data)
 
     @property
@@ -97,11 +103,14 @@ class Simulation:
         self.model.actuator_biasprm[servos] = self._biases[servos] * torque_on[:, None]
         self._torques[servos] *= torque_on
         self._released[servos] = ~torque_on
+        self._is_parked &= not torque_on.any()
 
     def release(self, group: ServoGroup) -> None:
         self.command(group, group.default, np.zeros(len(group.joints), dtype=bool))
 
     def advance_to(self, time_s: float) -> None:
+        if self._restart:
+            self._restart.follow(self._ramped_goals, self._released)
         share = self.model.opt.timestep / TORQUE_AVERAGE_S
         while self.data.time < time_s:
             self._ease_released_gears()
@@ -112,6 +121,10 @@ class Simulation:
 
     def _ease_released_gears(self) -> None:
         """Gears resist more to start than to keep turning: a released arm holds, then drops."""
+        if self._is_parked:
+            stall_torques = self.model.actuator_forcerange[:, 1]
+            self.model.dof_frictionloss[self._dofs] = stall_torques
+            return
         is_moving = np.abs(self.data.qvel[self._dofs]) > self._moving_speed
         self.model.dof_frictionloss[self._dofs] = np.where(
             self._released & is_moving, self._moving_friction, self._friction

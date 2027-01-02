@@ -30,8 +30,9 @@ def read_mesh(path: Path) -> dict[str, Any]:
     }
 
 
-def mesh_points(path: Path) -> np.ndarray:
-    return _read_with_mujoco(path)[0]
+def read_triangles(path: Path) -> np.ndarray:
+    points, faces = _read_with_mujoco(path)
+    return points[faces]
 
 
 def _read_with_mujoco(path: Path) -> tuple[np.ndarray, np.ndarray]:
