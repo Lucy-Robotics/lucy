@@ -32,7 +32,7 @@ type = "rcl_interfaces/srv/SetParametersAtomically"
 type = "service"
 description = "Gamepad teleoperation node of one robot instance"
 exec = ["ros2", "run", "lucy_teleop_gamepad", "gamepad"]
-env = { LUCY_ROBOT_PACKAGE = "%1" }
+env = { LUCY_ROBOT_PACKAGE = "%1", LUCY_WORKSPACE = "%w" }
 requires = ["core.zenohd@%i"]
 after = ["core.zenohd@%i", "core.rsp@%i"]
 restart = "on-failure"
