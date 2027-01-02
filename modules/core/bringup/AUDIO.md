@@ -766,7 +766,7 @@ Currently, audio nodes don't expose ROS2 services. For on-demand control, consid
 
 This documentation is part of the Lucy Robot project and is licensed under **GPL-3.0**.
 
-**Copyright 2024 Lucy Robotics Team**
+**Copyright 2024-2027 Lucy Robotics Team**
 
 ---
 
