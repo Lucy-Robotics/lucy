@@ -128,7 +128,6 @@ class Robot:
 
 
 def carried(path: Path) -> str:
-    # The dates in meta can contain the digits of a limit, such as 14:13:42.875.
     text = strip_root_block(path.read_text(encoding="utf-8"), META_KEY)
     return "".join(name for name, limit in LIMIT.items() if limit in text)
 

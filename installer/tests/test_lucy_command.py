@@ -100,6 +100,12 @@ def test_ctrl_c_stops_what_would_come_after_the_command(monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_the_command_does_not_start_with_its_stop_signals_ignored():
+    command = "import signal, sys; sys.exit(signal.SIG_IGN in map(signal.getsignal, (signal.SIGINT, signal.SIGTERM)))"
+    assert lucy_cli.run([sys.executable, "-c", command]) == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
 def test_lucy_ends_after_the_command_that_lucyd_stops(tmp_path):
     """lucyd kills the rest of the group as soon as lucy ends."""
     ended = tmp_path / "ended"

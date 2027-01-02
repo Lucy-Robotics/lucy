@@ -34,7 +34,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 
 @pytest.fixture
 def expect_destroyed():
-    """Check, once rclpy is shut down, the nodes a test adds to this list."""
     nodes = []
     yield nodes
     assert nodes

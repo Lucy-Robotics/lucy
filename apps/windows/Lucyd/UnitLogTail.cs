@@ -7,7 +7,6 @@ public sealed class UnitLogTail
 {
     private const int FirstReadBytes = 64 * 1024;
     private const int ReadBytes = 1024 * 1024;
-    // What installer/progress.py reports to the control panel, next to the output.
     private const string ReportPrefix = "progress: ";
     private static readonly Regex Ansi = new(@"\x1B\[[0-?]*[ -/]*[@-~]", RegexOptions.Compiled);
 

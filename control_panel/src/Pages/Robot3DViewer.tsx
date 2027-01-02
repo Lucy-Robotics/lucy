@@ -367,7 +367,6 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
         const link = robot.links[selectedPartName];
         if (!link) return;
 
-        // The same robot on another backend is a new model: the user keeps the zoom they chose.
         const framed = framedPartRef.current;
         if (framed?.robotName === robot.robotName && framed.partName === selectedPartName) return;
         framedPartRef.current = { robotName: robot.robotName, partName: selectedPartName };

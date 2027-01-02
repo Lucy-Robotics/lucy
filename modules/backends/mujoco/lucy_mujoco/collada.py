@@ -19,17 +19,12 @@ EXPORT_AS = "export it as triangles placed by a <matrix>"
 
 
 def read_collada(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """
-    Return the points in meters and the triangles of a .dae file, which MuJoCo cannot read.
-
-    Raise a ValueError that names the file if it cannot be read.
-    """
+    """Return the points in meters and the triangles of a .dae file, which MuJoCo cannot read."""
     try:
         return _read(ET.parse(path).getroot())
     except (ET.ParseError, ValueError) as error:
         raise ValueError(f"{path}: {error}") from error
     except (AttributeError, LookupError, StopIteration, TypeError) as error:
-        # An element, an attribute or a reference is missing.
         raise ValueError(f"{path}: not valid COLLADA, {error!r}") from error
 
 

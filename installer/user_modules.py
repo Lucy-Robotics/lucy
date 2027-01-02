@@ -63,7 +63,7 @@ def readable_entries(of_lucy: set[str]) -> list[dict]:
             if missing:
                 raise ValueError(f"{folder}: this Lucy does not have {', '.join(missing)}, which it needs")
             entries[folder.name] = entry
-        except (ValueError, TypeError, AttributeError, SystemExit) as error:  # A value of the wrong type raises the middle two.
+        except (ValueError, TypeError, AttributeError, SystemExit) as error:
             unnamed = isinstance(error, (tomllib.TOMLDecodeError, TypeError, AttributeError))
             where = f"{folder / 'module.toml'}: " if unnamed else ""
             print(f"Skipped a module. {where}{error}", file=sys.stderr)
@@ -76,7 +76,6 @@ def loaded_folders() -> list[Path]:
 
 
 def modules_before_an_install() -> list[str]:
-    """Those the first install of a new clone picks, else every module."""
     catalog = module_selection.catalog(place.ROOT)
     if module_selection.is_new_clone(place.ROOT):
         return module_selection.resolve(module_selection.profile("default", catalog), catalog)

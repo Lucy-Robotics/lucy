@@ -9,11 +9,9 @@ import type { StackStatus } from '../Utils/stackStatus.ts';
 interface RobotWaitInput {
     isAskingLucyd: boolean;
     isConnected: boolean;
-    /** The bridge is down and nothing dials it: auto-connect is off. */
     needsConnect: boolean;
     noRobot: boolean;
     isSwitching: boolean;
-    /** The robot and backend being switched to: another choice leaves another stack. */
     picked: string;
     switchTimedOut: boolean;
     status: StackStatus | null;

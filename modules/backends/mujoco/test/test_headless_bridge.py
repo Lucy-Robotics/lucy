@@ -3,15 +3,21 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import math
+from pathlib import Path
+import re
 import threading
 import time
 
 from lucy_mujoco.bridge import run
+from lucy_mujoco.controller_link import CONTROLLER_TIMEOUT_S
 from lucy_mujoco.simulation import Simulation
 from one_joint_robot import URDF
 import pytest
 
 TIMEOUT_S = 10.0
+HARDWARE_BRIDGE = (
+    Path(__file__).resolve().parents[2] / "hardware/common/host/src/bridge_link.rs"
+)
 CLOSE_RAD = 0.01
 
 
@@ -126,3 +132,11 @@ def test_stopping_works_while_no_hardware_interface_answers(bridge, stop):
     stop.set()
     bridge.join(TIMEOUT_S)
     assert not bridge.is_alive()
+
+
+def test_a_controller_is_silent_after_the_same_delay_as_on_the_hardware():
+    (milliseconds,) = re.findall(
+        r"CONTROLLER_TIMEOUT: Duration = Duration::from_millis\((\d+)\)",
+        HARDWARE_BRIDGE.read_text(encoding="utf-8"),
+    )
+    assert CONTROLLER_TIMEOUT_S * 1000 == int(milliseconds)

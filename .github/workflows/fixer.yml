@@ -149,7 +149,8 @@ jobs:
           SUBJECT: ${{ needs.agent.outputs.subject }}
         run: |
           git fetch -q origin "$GITHUB_SHA"
-          for file in fixer_commit.py github_api.py; do git show "FETCH_HEAD:.github/scripts/$file" > "$RUNNER_TEMP/$file"; done
+          for file in fixer_commit.py added_comments.py github_api.py; do git show "FETCH_HEAD:.github/scripts/$file" > "$RUNNER_TEMP/$file"; done
+          python3 -I -m pip install -q --no-deps --only-binary :all: --target "$RUNNER_TEMP" pygments==2.21.1
           python3 "$RUNNER_TEMP/fixer_commit.py" "$RUNNER_TEMP/fix.patch" "$BRANCH" "$SUBJECT"
       - name: Close the threads of CodeRabbit that are fixed or wrong
         env:

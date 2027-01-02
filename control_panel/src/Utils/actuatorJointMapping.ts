@@ -27,7 +27,6 @@ export function clampRad(value: number, minRad: number, maxRad: number): number 
   return Math.min(Math.max(value, minRad), maxRad);
 }
 
-/** The value that Reset sends to a joint: its default, or 0, kept within its limits. */
 export function restValueOf({ restValue, minValue, maxValue }: Pick<JointControlState, 'restValue' | 'minValue' | 'maxValue'>): number {
   return clampRad(restValue ?? 0, minValue, maxValue);
 }

@@ -27,7 +27,6 @@ SO_ARM101 = ROBOTS / "so_arm101_urdf"
 
 @pytest.fixture(scope="module")
 def write_urdf(tmp_path_factory):
-    """Run the unit of module.toml that writes the URDF, as lucyd does."""
     cache = tmp_path_factory.mktemp("cache")
 
     def write(robot: str) -> str:
@@ -39,7 +38,6 @@ def write_urdf(tmp_path_factory):
             )
             for argument in units["units"]["urdf@"]["exec"]
         )
-        # Not the calibration of whoever runs the tests.
         env = {
             **os.environ,
             "LUCY_CACHE_DIR": str(cache),
@@ -164,7 +162,6 @@ def test_the_shoulders_of_inmoov_i2_reach_their_limits(write_urdf):
 def test_the_lower_arm_of_so_arm101_crosses_its_shoulder_as_in_gazebo(write_urdf):
     simulation = Simulation(write_urdf("so_arm101_urdf"))
     (group,) = simulation.groups
-    # The wrist folds so that the gripper stays clear of the floor.
     pose = {"Pitch": 23, "Elbow": 90, "Wrist_Pitch": -90}
     goal = np.radians([pose.get(name, 0) for name in group.joints])
     torque_on = np.ones(len(group.joints), dtype=bool)
@@ -178,7 +175,7 @@ def test_the_window_draws_the_visuals_of_inmoov_i2_and_not_its_collisions(write_
     urdf = write_urdf("inmoov_i2_urdf")
     model = Simulation(urdf).model
     drawn_by_default = model.geom_group < 3
-    of_the_robot = model.geom_bodyid > 0  # Leaves the floor out.
+    of_the_robot = model.geom_bodyid > 0
     drawn = np.flatnonzero(drawn_by_default & of_the_robot)
     assert not model.geom_contype[drawn].any()
     links = [model.body(model.geom_bodyid[geom]).name for geom in drawn]

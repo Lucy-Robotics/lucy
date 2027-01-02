@@ -28,7 +28,6 @@ interface ManageModulesModalProps extends ManagedModules {
 }
 
 export function ManageModulesModal({ kind, modules, label = (id) => id, descriptions = {}, locked = {}, createCommand, updater, blockedReason, onClose }: ManageModulesModalProps) {
-    /** Only the boxes the user touched: the others follow what is installed, which changes while the window is open. */
     const [touched, setTouched] = useState<Record<string, boolean>>({});
     const wanted = new Set(modules.supported.filter((id) => touched[id] ?? modules.available.includes(id)));
     const changes = moduleChanges(modules, wanted);

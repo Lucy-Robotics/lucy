@@ -16,11 +16,7 @@ from lucy_mujoco.mesh_files import read_mesh
 def fill_gaps(
     urdf_xml: str, driven_joints: Container[str]
 ) -> tuple[str, list[str], dict[str, dict[str, Any]]]:
-    """
-    Return a URDF that MuJoCo loads, what the robot does not declare, and its meshes.
-
-    The URDF names each mesh by its key in the last value, which read_mesh() gives.
-    """
+    """Return a URDF that MuJoCo loads, what the robot does not declare, and its meshes."""
     # MuJoCo opens mesh paths, not URIs.
     robot = ET.fromstring(urdf_xml.replace("file://", ""))
     meshes, lost_meshes, refused_meshes = _name_meshes(robot)
@@ -66,7 +62,6 @@ def _name_meshes(
         if path.suffix.lower() not in MESH_FORMATS or not path.is_file():
             lost.append(filename)
             continue
-        # MuJoCo takes two files of the same name, in two folders, for one mesh.
         name = f"{number}_{path.name}"
         try:
             meshes[name] = read_mesh(path)

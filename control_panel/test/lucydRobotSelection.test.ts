@@ -16,7 +16,6 @@ test('a backend left just as the old robot goes down is not started', async () =
         const { modules } = useRobotInstancesContext();
         selection = useLucydRobotSelection(false);
         const isOldRobotDown = modules.some(({ units }) => units.some(({ name, state }) => name === 'lucy.emulator@inmoov_urdf' && state === 'inactive'));
-        // A layout effect runs where the click fell: after the commit, before the effect that starts the robot.
         React.useLayoutEffect(() => {
             if (!isOldRobotDown || hasPickedAgain) return;
             hasPickedAgain = true;

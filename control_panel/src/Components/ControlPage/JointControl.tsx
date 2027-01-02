@@ -64,7 +64,6 @@ const TrackMarker = React.memo(({ percent, top, color, label, valueText, descrip
       aria-label={`${label}: ${valueText}. ${description}`}
       style={{
         position: 'absolute',
-        // Above the zone of the handle, which covers it when the joint is where it was sent.
         zIndex: 2,
         left: 0,
         top,
@@ -148,7 +147,6 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     return showDegrees ? degreeToRadian(displayValue) : displayValue;
   }, [showDegrees, actuatorValue]);
 
-  /** Where the slider puts a joint value on its rail, from 0 to 1. */
   const toFraction = (jointValue: number) => clampRad((toDisplayValue(jointValue) - minDisplay) / (maxDisplay - minDisplay), 0, 1);
 
   const restValue = restValueOf(joint);
@@ -203,7 +201,6 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
 
   useEffect(() => {
     if (!disabled) return;
-    // The slider is mounted again: it never ends the press that set this.
     restSnapDistance.current = 0;
     forgetHeldArrow();
     if (isSliderHeld) cancelHold();

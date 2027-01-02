@@ -9,7 +9,6 @@ import { openState } from './states.ts';
 
 test.skip(({ viewport }) => (viewport?.width ?? 0) < 1000, 'the mouse check runs on the desktop viewport');
 
-/** The usual robot with the lower limit whose text is the longest. */
 const ROBOT = { urdf: ROBOT_URDF.replace('lower="-1"', 'lower="-1.8132"'), topics: ROS_TOPICS };
 
 /** Takes control of the robot, so that the slider of its first joint can be moved. */

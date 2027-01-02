@@ -74,7 +74,6 @@ def broken_robots(units: list[str]) -> list[str]:
 
 
 def stop(robot: str) -> None:
-    """Also waits for its programs: lucyd starts one that is still stopping with its old manifest."""
     lucyctl("stop", robot, "--wait")
     while b" deactivating" in lucyctl("tree", robot, capture_output=True).stdout:
         time.sleep(0.05)

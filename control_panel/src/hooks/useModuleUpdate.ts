@@ -52,7 +52,6 @@ export function useModuleUpdate(client: LucydClient | null, modules: ModuleInfo[
     const unit = runningUpdate(modules);
     const followed = useRef<string>(undefined);
     useEffect(() => {
-        // `modules` may still hold the followed change just after its end.
         if (isUpdating || unit === followed.current) return;
         followed.current = unit;
         if (unit) void follow((lucyd) => followUpdate(lucyd, unit, setRunning).catch(() => followState(unit, () => latestModules.current)));

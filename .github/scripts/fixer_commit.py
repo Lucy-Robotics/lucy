@@ -13,6 +13,7 @@ import subprocess
 import sys
 from urllib.parse import quote
 
+from added_comments import added_comments
 from github_api import api
 
 FIXER = "lucy-fixer[bot]"
@@ -46,6 +47,8 @@ def commit(branch: str, subject: str, new: bool) -> None:
     entries = staged()
     if not entries or any(entry["path"].startswith(".github/") for entry in entries):
         sys.exit("::error::the fix is empty or edits .github, refused")
+    if comments := added_comments():
+        sys.exit("::error::the fix adds comments, refused%0A" + "%0A".join(comments))
     for entry in filter(lambda entry: entry["sha"], entries):
         content = base64.b64encode(git("cat-file", "blob", entry["sha"])).decode()
         send("git/blobs", {"content": content, "encoding": "base64"})

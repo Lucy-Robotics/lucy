@@ -135,8 +135,6 @@ def _run(
 
     start("generate")
     note = ""
-    # A flashed Mega is kept off its port until the run ends: hold the sources as long,
-    # or another flash of that board could start and lose its port marker to this run.
     flashes_mega = not request.build_only and any(
         is_mega_board(data["boards"][b]) for b in boards_with_serial(data, boards)
     )

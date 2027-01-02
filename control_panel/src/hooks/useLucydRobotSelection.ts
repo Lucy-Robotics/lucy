@@ -161,7 +161,6 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     }, [section, modules, instances, follow]);
 
     useEffect(() => {
-        // Another choice made since this render has replaced it.
         if (launchRef.current !== launch) return;
         if (launch?.phase === 'stopping' && !launch.error && launch.waitsFor && allStopped(modules, launch.waitsFor)) start(launch);
     }, [launch, modules, start]);
@@ -209,7 +208,6 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
             if (isCurrent) setFailedStart((first) => ({ plan: launch.plan, robot: launch.robot, lines: first?.lines ?? lines }));
         };
         if (launch.error !== null) report([launch.error]);
-        // A public page may not read the logs, and a unit that could not run printed nothing.
         else printedByFailed(client, failed).then((lines) => report(lines.length > 0 ? lines : [failure]), () => report([failure]));
         return () => {
             isCurrent = false;

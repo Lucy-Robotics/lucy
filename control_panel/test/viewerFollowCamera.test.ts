@@ -16,13 +16,11 @@ import { describeRobot } from './describeRobot.ts';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { ROBOT_URDF } from './fixtures/backendReplies.ts';
 
-// The canvas needs a size to draw its scene, and the WebGL context the scene renderer installs.
 await (await renderScene(React.createElement('group'))).unmount();
 Object.assign(window, { WebGLRenderingContext: class {} });
 const SIZE = { x: 0, y: 0, left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
 window.HTMLElement.prototype.getBoundingClientRect = () => SIZE as DOMRect;
 
-/** Longer than the move that frames a part. */
 const FRAMING_MS = 800;
 
 test('the zoom on the part followed is kept when the same robot comes back on another backend', async (t) => {

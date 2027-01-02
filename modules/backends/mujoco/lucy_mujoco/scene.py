@@ -26,10 +26,7 @@ LEAST_INERTIA_KG_M2 = 1e-9
 # MuJoCo's softer default lets a joint held by friction slide slowly under its load:
 # https://mujoco.readthedocs.io/en/stable/modeling.html#friction
 FRICTION_IMPEDANCE = 0.9999
-# The viewer of MuJoCo hides this group until its key, 3, is pressed.
 COLLISION_GROUP = 3
-# A joint turns by the gain of its servo's angle: the power of that gain which divides each
-# figure of the servo to give the one of the joint.
 DYNAMICS_GAIN_POWERS = {
     "damping": 2,
     "released_damping": 2,
@@ -51,7 +48,6 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     for mesh in spec.meshes:
         for field, value in meshes[mesh.file].items():
             setattr(mesh, field, value)
-        # MuJoCo refuses a mesh without volume, as a flat cover, unless it is a shell.
         mesh.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
     _weigh_links_without_inertia(spec)
     # A moving link without a mass nor a shape, such as a steering pivot.
@@ -107,11 +103,9 @@ def _ignore_contacts_across_joints(spec: mujoco.MjSpec) -> None:
 
 
 def _apply_self_collide(spec: mujoco.MjSpec, urdf_xml: str) -> None:
-    """As in SDF, two links collide unless both declare ``self_collide`` false."""
     links = {
         tag.get("reference")
         for tag in ET.fromstring(urdf_xml).iterfind("gazebo[self_collide]")
-        # A boolean that goes through a xacro macro comes out as "False".
         if tag.findtext("self_collide").strip().lower() == "false"
     }
     for body in spec.bodies:
@@ -123,7 +117,6 @@ def _apply_self_collide(spec: mujoco.MjSpec, urdf_xml: str) -> None:
 def _ignore_contacts_at_default_pose(
     spec: mujoco.MjSpec, groups: Sequence[ServoGroup]
 ) -> None:
-    """Links that overlap at rest, as a jaw inside its head, would push their servos away."""
     model = spec.compile()
     data = mujoco.MjData(model)
     for group in groups:
@@ -167,11 +160,7 @@ def _joint_dynamics(actuator_model: str | None, gain: float) -> dict[str, float]
 def released_dynamics(
     actuator_model: str | None, gain: float
 ) -> tuple[float, float, float]:
-    """
-    Return the damping without power, the friction once moving and the speed it starts at.
-
-    The damping is NaN when the servo has no figure of its own without power.
-    """
+    """Return the damping without power, the friction once moving and the speed it starts at."""
     dynamics = _joint_dynamics(actuator_model, gain)
     return (
         dynamics.get("released_damping", math.nan),
