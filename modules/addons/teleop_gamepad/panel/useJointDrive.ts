@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { useTopic } from '@panel/hooks/useTopic.ts';
+import { subscribeToJointLoads } from '@panel/Services/ros/handlers/DynamicJointState.handler.ts';
 import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { drivingSource } from './gamepadSource.ts';
@@ -46,6 +47,16 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         name.forEach((joint, i) => measured.current.set(joint, position[i]));
         onMeasured.current?.();
     }, { throttleMs: JOINT_STATES_MS });
+
+    const loads = useRef<ReadonlyMap<string, number>>(new Map());
+    useEffect(() => {
+        if (!live) return;
+        const unsubscribe = subscribeToJointLoads((byJoint) => { loads.current = byJoint; });
+        return () => {
+            unsubscribe();
+            loads.current = new Map();
+        };
+    }, [live]);
 
     useEffect(() => {
         if (!live) return;
@@ -96,7 +107,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             const moved = target.advance(speeds, joints, seconds);
             const goals = triggerAngles(joy, controls, actions, joints);
             const isFollowing = triggers.follow(goals, joints);
-            feel(isHeld(joys.browser, controls, 'deadman') ? triggers.pressure(actions) : 0);
+            feel(isHeld(joys.browser, controls, 'deadman') ? triggers.pressure(actions, loads.current) : 0);
             if (!moved && !isFollowing) return;
             const pose = { ...moved, ...goals };
             if (isFollowing || Object.keys(speeds).length === 0) settle(pose);

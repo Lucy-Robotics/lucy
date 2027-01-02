@@ -438,6 +438,27 @@ test('the gamepad vibrates on an object, up to full strength with the trigger, f
 });
 
 type Gripping = Awaited<ReturnType<typeof gripping>>;
+
+test('the vibration has eight steps that follow the measured load of the jaw', async (t) => {
+    const robot = await gripping(t);
+    const feltAt = async (load: number) => {
+        await robot.ros.receiveMessage('/dynamic_joint_states', { joint_names: ['Jaw'], interface_values: [{ interface_names: ['load'], values: [load] }] });
+        await robot.ticks(1);
+        return robot.motor.felt();
+    };
+    assert.equal(await feltAt(0.1), 0);
+    const felt: number[] = [];
+    for (let load = 0.18; load <= 1; load += 0.02) felt.push(await feltAt(load));
+    const steps = [...new Set(felt)];
+    assert.deepEqual(steps, [...steps].sort((a, b) => a - b));
+    assert.equal(steps.length, 8);
+    assert.equal(steps[7], 1);
+    steps.slice(1).forEach((step, i) => assert.ok(step / steps[i] > 1.3, `${steps}`));
+    const held = await feltAt(0.68);
+    for (const load of [0.67, 0.69, 0.68, 0.7]) assert.equal(await feltAt(load), held);
+    await robot.done();
+});
+
 const ENDS: Record<string, (robot: Gripping) => Promise<void>> = {
     'the deadman is released': async (robot) => { robot.buttons[4].pressed = false; },
     'stop is pressed': async (robot) => { robot.buttons[0].pressed = true; },
