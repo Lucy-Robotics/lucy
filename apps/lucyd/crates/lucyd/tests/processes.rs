@@ -157,3 +157,28 @@ async fn a_stop_after_its_terminal_closed_still_stops_the_units() {
     assert!(daemon.terminate().await.success());
     assert!(!is_alive(worker));
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn closing_the_terminal_stops_the_units() {
+    let workspace = Workspace::with_module(&format!(
+        "[units.robot]\ntype = \"service\"\nexec = {}\n",
+        exec(&["sleep"])
+    ));
+    let mut daemon = Daemon::start(&workspace).await;
+    daemon.send(start("demo.robot")).await.unwrap();
+    daemon.wait_for("demo.robot", ActiveState::Active).await;
+    daemon.wait_for_log("demo.robot", "ready").await;
+    let Reply::Unit { unit } = daemon
+        .client
+        .request(Command::Get {
+            unit: "demo.robot".into(),
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("expected a unit");
+    };
+    unsafe { libc::kill(daemon.pid() as libc::pid_t, libc::SIGHUP) };
+    wait_gone(unit.pid.unwrap()).await;
+}

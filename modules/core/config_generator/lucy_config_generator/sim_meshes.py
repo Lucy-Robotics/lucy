@@ -25,13 +25,15 @@ import urllib.request
 import yaml
 
 from .data_dir import lucy_cache_dir
+from .data_dir import SIM_MESHES_DIR_ENV
 
 MANIFEST = Path("config") / "sim_meshes.yaml"
 DOWNLOAD_TIMEOUT_S = 60
 
 
 def sim_meshes_root() -> Path:
-    return lucy_cache_dir() / "meshes"
+    chosen = os.environ.get(SIM_MESHES_DIR_ENV, "").strip()
+    return Path(chosen).expanduser() if chosen else lucy_cache_dir() / "meshes"
 
 
 def load_manifest(package_root: Path) -> dict | None:

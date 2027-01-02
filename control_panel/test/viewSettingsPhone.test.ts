@@ -21,8 +21,9 @@ const phoneMatchMedia = window.matchMedia;
 const desktopMatchMedia = ((query: string) => ({ ...phoneMatchMedia(query), matches: /min-width/.test(query) })) as typeof window.matchMedia;
 
 let unmount = async () => {};
-async function openViewer(matchMedia: typeof window.matchMedia) {
+async function openViewer(matchMedia: typeof window.matchMedia, stored: Record<string, string> = {}) {
     localStorage.clear();
+    Object.entries(stored).forEach(([key, value]) => localStorage.setItem(key, value));
     window.matchMedia = matchMedia;
     const view = await render(React.createElement(Robot3DViewer));
     unmount = view.unmount;
@@ -38,10 +39,11 @@ afterEach(async () => {
 const settingsButton = () => document.querySelector<HTMLButtonElement>('button[aria-label="View settings"]');
 const settings = () => document.querySelector<HTMLElement>('[role="group"][aria-label="View settings"]');
 const isOpen = () => settingsButton()?.getAttribute('aria-expanded') === 'true';
-const orthoSwitch = () => {
-    const label = [...settings()!.querySelectorAll('span')].find((span) => span.textContent === 'ORTHO')!;
-    return [...label.parentElement!.querySelectorAll('button')].find((button) => button.textContent === 'ON')!;
+const choice = (row: string, name: string) => {
+    const label = [...settings()!.querySelectorAll('span')].find((span) => span.textContent === row)!;
+    return [...label.parentElement!.querySelectorAll('button')].find((button) => button.textContent === name)!;
 };
+const orthoSwitch = () => choice('ORTHO', 'ON');
 async function openSettings() {
     await act(async () => settingsButton()!.click());
     assert.ok(await waitFor(() => isOpen() && settings() !== null));
@@ -61,6 +63,20 @@ test('on a phone a setting changed from the settings button is applied', async (
     assert.match(orthoSwitch().className, /\bon\b/);
     assert.equal(localStorage.getItem('lucy_3d_orthographic'), 'true');
     assert.equal(isOpen(), true);
+});
+
+test('the joints move with Grab, or with the Gizmo once it is chosen, and the choice is remembered', async () => {
+    const isChosen = (name: string) => /\bon\b/.test(choice('MOVE', name).className);
+    await openViewer(phoneMatchMedia);
+    await openSettings();
+    assert.deepEqual([isChosen('GRAB'), isChosen('GIZMO')], [true, false]);
+    await act(async () => choice('MOVE', 'GIZMO').click());
+    assert.deepEqual([isChosen('GRAB'), isChosen('GIZMO')], [false, true]);
+    const stored = { ...localStorage };
+    await unmount();
+    await openViewer(phoneMatchMedia, stored);
+    await openSettings();
+    assert.ok(isChosen('GIZMO'));
 });
 
 test('on a phone the settings close with a press outside', async () => {

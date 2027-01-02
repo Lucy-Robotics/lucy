@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Controls } from '../bindings.ts';
-import { rampDrive, REST, type DriveKey } from '../driveKeys.ts';
+import { isShortcut, rampDrive, REST, type DriveKey } from '../driveKeys.ts';
 import { padFractions } from '../drivePad.ts';
 import { joyFromGamepad, type GamepadSnapshot } from '../joyFromGamepad.ts';
 import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy } from '../panelJoy.ts';
@@ -141,4 +141,10 @@ test('the knob follows the triggers and the stick, deadman held or not', () => {
     const joy = joyFromFractions(ROCKET, { throttle: 0.5, steering: -1 });
     joy.buttons[ROCKET.deadman] = 0;
     assert.deepEqual(fractionsFromJoy(joy, ROCKET), { throttle: 0.5, steering: -1 });
+});
+
+test('a key held with Cmd, Ctrl or Alt does not drive, as a Mac never tells that it was released', () => {
+    const plain = { metaKey: false, ctrlKey: false, altKey: false };
+    assert.equal(isShortcut(plain), false);
+    for (const key of ['metaKey', 'ctrlKey', 'altKey']) assert.equal(isShortcut({ ...plain, [key]: true }), true);
 });

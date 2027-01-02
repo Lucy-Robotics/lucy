@@ -98,6 +98,10 @@ async fn connect(url: &str) -> Socket {
 
 async fn acquire(socket: &mut Socket) -> Value {
     socket.send(Message::Text("acquire".into())).await.unwrap();
+    control_reply(socket).await
+}
+
+async fn control_reply(socket: &mut Socket) -> Value {
     loop {
         if let Some(Ok(Message::Text(text))) = socket.next().await {
             return serde_json::from_str(&text).unwrap();
@@ -164,6 +168,32 @@ async fn control_holds_the_arm_then_only_the_active_client_moves_it() {
             .await
             .is_err()
     );
+
+    let (mut previous, mut new_owner) = (owner, other);
+    let mid_move = (target(0.25, 0.5), vec![f64::from(-1.8f32), 1.5]);
+    let sagging = (
+        target(1.47, -1.79),
+        vec![f64::from(-1.79f32), f64::from(1.47f32)],
+    );
+    for (last_target, held) in [mid_move, sagging] {
+        previous.send(last_target).await.unwrap();
+        timeout(Duration::from_secs(2), trajectories.next())
+            .await
+            .expect("no trajectory from the active client");
+        new_owner
+            .send(Message::Text("acquire".into()))
+            .await
+            .unwrap();
+        let mut rounds = 0;
+        while let Ok(Some(sent)) = timeout(Duration::from_millis(300), trajectories.next()).await {
+            assert_eq!(sent.points[0].positions, held);
+            rounds += 1;
+            previous.send(target(9.0, 9.0)).await.unwrap();
+        }
+        assert!(rounds > 0, "control changed hands without holding the arm");
+        assert_eq!(control_reply(&mut new_owner).await["refused"], "");
+        std::mem::swap(&mut previous, &mut new_owner);
+    }
     api.stop().await;
     robot.stop().await;
 }

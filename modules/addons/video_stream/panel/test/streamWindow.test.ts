@@ -78,7 +78,7 @@ test('an image stream missing from the hardware config is offered, and opened on
     assert.equal(button('Hide stream window')!.disabled, false);
 
     await act(async () => {
-        menu().querySelector('.ant-select-selector')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        menu().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         await waitFor(() => !!document.querySelector('.ant-select-item-option[title="Device camera"]'));
         assert.equal(document.querySelector('.ant-select-item-option[title="Idle"]'), null);
         document.querySelector<HTMLElement>('.ant-select-item-option[title="Device camera"]')!.click();
@@ -87,7 +87,7 @@ test('an image stream missing from the hardware config is offered, and opened on
     assert.ok(!noCamera());
 
     const pick = (title: string) => act(async () => {
-        menu().querySelector('.ant-select-selector')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        menu().dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
         await waitFor(() => !!document.querySelector(`.ant-select-item-option[title="${title}"]`));
         document.querySelector<HTMLElement>(`.ant-select-item-option[title="${title}"]`)!.click();
     });

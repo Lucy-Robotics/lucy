@@ -13,7 +13,7 @@ pixi run -e full doctor
 python3 install.py --skip-build
 ```
 
-`workspace-test` runs the pytest suites of `installer`, `launcher`, `.github/scripts` and `modules/backends/hardware/scripts`, and needs no build. `installer/pytest.ini` sets the plugin options.
+`workspace-test` runs the pytest suites of `installer`, `launcher`, `.github/scripts`, `modules/backends/hardware/scripts` and `modules/drivers/control_chain/scripts`, and needs no build. `installer/pytest.ini` sets the plugin options.
 
 ## Layout
 

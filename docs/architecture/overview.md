@@ -57,8 +57,10 @@ flowchart TB
 |------|---------|
 | `control_panel` | External UI: React app in the browser (lucy_api client) |
 | `installer`, `launcher` | Pixi env, `install.py`, Control Center / launch |
-| `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
-| `modules/backends/hardware` | Firmwares and host bridges of the hardware backend |
+| `core` | Bringup, config pipeline and generator, calibration, supervisor, msgs |
+| `modules/backends/hardware` | Firmwares, host bridges and generated files of the hardware backend |
+| `modules/drivers/control_chain` | ros2_control plugin, torque gate and servo figures of the hardware and MuJoCo backends |
+| `modules/backends/emulator` | Emulator units, ros2_control plugin and generated files |
 | `modules/backends/gazebo` | Gazebo units, worlds and plugins, shared by the robot packages |
 | `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
 | `MCU` | Microcontrollers |
