@@ -13,7 +13,7 @@ import { TriggerTest } from './TriggerTest.tsx';
 
 const { Text } = Typography;
 const PLAYERS = [0, 0b00100, 0b01010, 0b10101, 0b11011, 0b11111].map((value, player) => ({ value, label: player ? `${player}` : 'Off' }));
-const START: Required<Omit<Effects, 'colour'>> = { playerLights: 0, l2: 'free', r2: 'free' };
+const START: Omit<Effects, 'colour'> = { l2: 'free', r2: 'free' };
 
 const toHex = (colour: Rgb) => `#${colour.map((part) => part.toString(16).padStart(2, '0')).join('')}`;
 const toRgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as unknown as Rgb;
@@ -36,19 +36,20 @@ export function DualSenseEffects({ device, onMarks, children }: DualSenseEffects
     const [effects, setEffects] = useState(START);
     const change = (next: Partial<Effects>) => setEffects((current) => ({ ...current, ...next }));
     const touched = effects !== START;
+    const isLit = !!effects.playerLights;
 
     useEffect(() => {
         if (touched) sendEffects(device, effects);
     }, [device, effects, touched]);
     useEffect(() => {
         if (!touched) return;
-        const free = () => sendEffects(device, START);
+        const free = () => sendEffects(device, isLit ? { ...START, playerLights: 0 } : START);
         window.addEventListener('pagehide', free);
         return () => {
             window.removeEventListener('pagehide', free);
             free();
         };
-    }, [device, touched]);
+    }, [device, touched, isLit]);
     useEffect(() => () => pickLight(null), []);
 
     return (
@@ -64,7 +65,7 @@ export function DualSenseEffects({ device, onMarks, children }: DualSenseEffects
                     />
                 </Setting>
                 <Setting label="Player">
-                    <Segmented size="small" aria-label="Player lights" options={PLAYERS} value={effects.playerLights} onChange={(playerLights) => change({ playerLights })} />
+                    <Segmented size="small" aria-label="Player lights" options={PLAYERS} value={effects.playerLights ?? -1} onChange={(playerLights) => change({ playerLights })} />
                 </Setting>
                 <div style={{ flex: '1 1 100%' }}>{children}</div>
             </div>

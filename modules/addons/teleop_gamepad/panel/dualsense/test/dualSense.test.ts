@@ -469,3 +469,35 @@ test('opening GAMEPAD during a boost frees R2, and closing it makes R2 resist ag
     await settings.unmount();
     assert.deepEqual(r2(), [0x01]);
 });
+
+test('leaving the page or the robot during a boost frees R2', async (t) => {
+    const { sent, device } = plugDualSense(t);
+    const view = await render(React.createElement(StiffR2, { device: device as unknown as HidDevice, stiff: true }));
+    assert.equal(sent.at(-1)![10], 0x01);
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.equal(sent.at(-1)![10], 0);
+    sent.length = 0;
+    await view.unmount();
+    assert.equal(sent.at(-1)?.[10], 0);
+});
+
+test('a trigger effect leaves the player lights alone, and no option looks chosen', async (t) => {
+    const view = await openPage(t);
+    assert.equal(view.container.querySelectorAll('[aria-label="Player lights"] input:checked').length, 0);
+    await choose(view, 'R2', 'Stiff');
+    const lights = () => view.sent.splice(0).filter((data) => data[1] & 0x10).map((data) => data[43]);
+    assert.deepEqual(lights(), []);
+    await choose(view, 'Player lights', 'Off');
+    assert.deepEqual(lights(), [0]);
+    await view.toggle();
+    assert.deepEqual(lights(), []);
+});
+
+test('the DualSense is still followed once GAMEPAD is closed', async (t) => {
+    const view = await openPage(t);
+    await view.toggle();
+    await view.plug(false);
+    view.lights();
+    await view.plug(true);
+    assert.deepEqual(view.lights(), [BLUE]);
+});

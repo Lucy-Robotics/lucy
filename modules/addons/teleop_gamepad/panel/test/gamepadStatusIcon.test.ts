@@ -22,6 +22,9 @@ test('no gamepad: a dim icon that says how to wake one', async () => {
     await view.rerender(React.createElement(GamepadStatusIcon, { gamepad: 'Xbox Controller', boostHeld: false }));
     assert.equal(icon(view).getAttribute('aria-label'), 'Xbox Controller connected');
     assert.notEqual(colour(view), dim);
+    await view.rerender(React.createElement(GamepadStatusIcon, { gamepad: 'Xbox Controller', unused: true, boostHeld: false }));
+    assert.equal(icon(view).getAttribute('aria-label'), 'Xbox Controller connected, not used: GAMEPAD is on Robot (host)');
+    assert.equal(colour(view), dim);
     await view.unmount();
 });
 
