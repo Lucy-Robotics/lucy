@@ -30,6 +30,7 @@ jobs:
       modules: ${{ steps.plan.outputs.modules }}
       robots: ${{ steps.plan.outputs.robots }}
       platforms: ${{ steps.plan.outputs.platforms }}
+      two_clients: ${{ steps.plan.outputs.two_clients }}
       module_e2e: ${{ steps.plan.outputs.module_e2e }}
     steps:
       - uses: actions/checkout@v5
@@ -72,6 +73,7 @@ jobs:
       PIXI_ENV: minimal-e2e
       MODULES: ${{ needs.plan.outputs.modules }}
       ROBOTS: ${{ needs.plan.outputs.robots }}
+      LUCY_E2E_TWO_CLIENTS: ${{ needs.plan.outputs.two_clients }}
     steps:
       - uses: actions/checkout@v5
 

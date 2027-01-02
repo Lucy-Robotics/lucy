@@ -29,10 +29,12 @@ def tries_in_a_row(authors: list[str]) -> int:
 
 def is_candidate(pull: dict, allowed: set[str]) -> bool:
     labels = {label["name"] for label in pull["labels"]}
+    release = pull["base"]["ref"] == "master" or pull["head"]["ref"].startswith("release/")
     return (
         pull["state"] == "open"
         and (not pull["draft"] or CI_LABEL in labels)
         and OPT_OUT_LABEL not in labels
+        and not release
         and pull["user"]["login"] in {*allowed, FIXER}
     )
 

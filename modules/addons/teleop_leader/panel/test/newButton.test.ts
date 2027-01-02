@@ -1,0 +1,40 @@
+import '@panel-test/withoutMessageChannel.ts';
+import { act, render, waitFor } from '@panel-test/react-harness.ts';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { fakeLucyd } from '@panel-test/fakeLucyd.ts';
+import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
+import { RobotControlPanel } from '@panel/Pages/RobotControlPanel.tsx';
+import { ActiveHardwareRosProvider } from '@panel/contexts/ActiveHardwareRosContext.tsx';
+import { PaginatedCategoriesProvider } from '@panel/contexts/PaginatedCategoriesContext.tsx';
+import { RobotInstancesProvider } from '@panel/contexts/RobotInstancesContext.tsx';
+
+test('a leader window that opens by itself takes the dot away, closed or not', async () => {
+    localStorage.setItem('lucy_seen_modules', JSON.stringify(['lucy']));
+    const ros = fakeRosConnection();
+    ros.bridge.connect = (async () => undefined) as typeof ros.bridge.connect;
+    ros.bridge.disconnect = () => undefined;
+    const lucyd = fakeLucyd(['emulator']);
+    lucyd.install('teleop_leader');
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    const page = await render(React.createElement(MemoryRouter, null, React.createElement(PaginatedCategoriesProvider, null,
+        React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null, React.createElement(RobotControlPanel))))));
+    const button = () => page.container.querySelector<HTMLButtonElement>('.rail-btn[aria-label^="Leader arm"]');
+    const look = () => [button()!.getAttribute('aria-pressed'), button()!.parentElement!.querySelector('.new-dot') !== null];
+    const status = { enabled: true, device: '/dev/x', calibrated: true, reading: false, problem: false, message: 'reading' };
+    await ros.setConnection('connected');
+    await ros.receive('/lucy/teleop_leader/status', status);
+    await waitFor(() => !!button() && look()[1] === true);
+    const before = look();
+    await ros.receive('/lucy/teleop_leader/status', { ...status, available: true });
+    const opened = look();
+    await act(async () => button()!.click());
+    const closed = look();
+    await page.unmount();
+    await ros.setConnection('disconnected');
+    lucyd.restore();
+    localStorage.removeItem('lucy_seen_modules');
+    assert.deepEqual([before, opened, closed], [['false', true], ['true', false], ['false', false]]);
+});

@@ -15,7 +15,8 @@ COPY = {"kind": "duplication", "path": "b.py", "line": 3, "text": "Twice."}
 
 
 def pull(**changes):
-    ready = {"state": "open", "draft": False, "labels": [], "head": {"sha": "abc"}, "user": {"login": "Arcod7"}}
+    head = {"sha": "abc", "ref": "aes/#1/fix"}
+    ready = {"state": "open", "draft": False, "labels": [], "head": head, "base": {"ref": "dev"}, "user": {"login": "Arcod7"}}
     return ready | changes
 
 
@@ -37,6 +38,12 @@ def test_the_labels_decide_for_the_fixer():
     assert is_candidate(pull(draft=True, labels=labels("ci")), {"Arcod7"})
     assert not is_candidate(pull(labels=labels("no-autofix")), {"Arcod7"})
     assert not is_candidate(pull(draft=True, labels=labels("ci", "no-autofix")), {"Arcod7"})
+
+
+@pytest.mark.parametrize("changes", [{"base": {"ref": "master"}}, {"head": {"sha": "abc", "ref": "release/v1.0.0"}}])
+def test_the_fixer_leaves_release_branches_and_master_alone(changes):
+    assert not is_candidate(pull(**changes), {"Arcod7"})
+    assert not is_candidate(pull(labels=labels("ci"), **changes), {"Arcod7"})
 
 
 def test_a_commit_from_a_person_gives_the_fixer_new_tries():
@@ -74,7 +81,7 @@ def test_the_open_threads_of_one_coderabbit_review_become_remarks():
 
 @pytest.mark.parametrize("review, runs", [("", False), ("7", True)])
 def test_a_newer_commit_stops_the_fix_of_a_ci_run_but_not_of_a_coderabbit_review(tmp_path, monkeypatch, review, runs):
-    monkeypatch.setattr(fixer_gate, "api", lambda path: pull(head={"sha": "newer"}))
+    monkeypatch.setattr(fixer_gate, "api", lambda path: pull(head={"sha": "newer", "ref": "aes/#1/fix"}))
     monkeypatch.setattr(fixer_gate, "pages", lambda path: [])
     monkeypatch.setattr(fixer_gate, "find_remarks", lambda number: [BUG])
     output = tmp_path / "output"

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 ARM_NOT_ANSWERING = "the arm is not answering, check its USB cable"
-SIMULATION_STARTING = "the simulation is still starting"
+SIMULATION_NOT_ANSWERING = "the simulation is not answering"
 NO_SERVO_POWER = "servos are not powered, connect the power supply"
 
 
@@ -11,7 +11,7 @@ def blocked_reason(
     *, arm_answering: bool, servo_powered: bool, simulated: bool = False
 ) -> str:
     if not arm_answering:
-        return SIMULATION_STARTING if simulated else ARM_NOT_ANSWERING
+        return SIMULATION_NOT_ANSWERING if simulated else ARM_NOT_ANSWERING
     if not servo_powered:
         return NO_SERVO_POWER
     return ""
