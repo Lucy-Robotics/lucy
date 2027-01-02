@@ -72,7 +72,7 @@ export function launchSections(modules: ModuleInfo[]): LaunchSection[] {
         .map(([tag, units]) => ({
             tag,
             units,
-            takesRobot: units.some((unit) => unit.template && robotPosition(unit) >= 0),
+            takesRobot: tag === 'robot' && units.some((unit) => unit.template && robotPosition(unit) >= 0),
         }))
         .sort((a, b) => Number(b.takesRobot) - Number(a.takesRobot));
 }

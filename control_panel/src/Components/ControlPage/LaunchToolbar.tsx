@@ -6,7 +6,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { RobotList } from '../../Utils/robotPackages.ts';
 import { RobotMenuButton } from './RobotMenuButton.tsx';
-import type { RefusedBackends } from '../../Utils/backendSwitchMenu.ts';
+import type { InstallableBackend, RefusedBackends } from '../../Utils/backendSwitchMenu.ts';
 import { BackendMenuButton } from './BackendMenuButton.tsx';
 
 /** Long enough to see the menus start loading in the middle: they are the ones the toolbar shows next. */
@@ -25,7 +25,7 @@ interface LaunchToolbarProps {
         robots: RobotList | null;
         switchingTo: string | null;
         select: (robotPackage: string) => void;
-        manage: () => void;
+        manage?: () => void;
         newModules?: string[];
         onSeen?: (id: string) => void;
     } | null;
@@ -38,6 +38,7 @@ interface LaunchToolbarProps {
         refused?: RefusedBackends;
         newModules?: string[];
         onSeen?: (id: string) => void;
+        installable?: InstallableBackend[];
     } | null;
     children?: ReactNode;
 }
@@ -77,6 +78,7 @@ export function LaunchToolbar({ robotSwitchBlocked, alerts, isWaiting, isLoading
                         refused={backend.refused}
                         newBackends={backend.newModules}
                         onSeen={backend.onSeen}
+                        installable={backend.installable}
                     />
                 ) : menuPlaceholder}
             </div>

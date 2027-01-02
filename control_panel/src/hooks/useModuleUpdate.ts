@@ -18,6 +18,7 @@ export interface ModuleUpdate {
     /** The last update made every change. */
     isDone: boolean;
     update: (changes: ModuleChanges) => Promise<void>;
+    stop?: () => void;
 }
 
 export function useModuleUpdate(client: LucydClient | null, modules: ModuleInfo[]): ModuleUpdate {
@@ -59,5 +60,8 @@ export function useModuleUpdate(client: LucydClient | null, modules: ModuleInfo[
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [unit, isUpdating]);
 
-    return { isUpdating, running, problem, isDone, update: (changes) => follow((lucyd) => updateModules(lucyd, changes, setRunning)) };
+    const canStop = client && unit && running?.progress?.steps[0]?.status === 'run';
+    const stop = canStop ? () => { client.request({ cmd: 'stop', unit }).catch(() => undefined); } : undefined;
+
+    return { isUpdating, running, problem, isDone, stop, update: (changes) => follow((lucyd) => updateModules(lucyd, changes, setRunning)) };
 }

@@ -91,6 +91,16 @@ def test_without_internet_lucy_stays_as_it_was(lucy):
     assert (lucy.packages / "pixi.toml").read_text() == WORKSPACE and lucy.installed()["modules"] == ["core", "random"]
 
 
+def test_a_module_that_did_not_compile_is_compiled_when_it_is_added_again(lucy):
+    colcon = lucy.bin / "colcon"
+    works = colcon.read_text()
+    colcon.write_text("#!/bin/sh\nexit 1\n")
+    assert lucy("add", "gazebo").returncode == 1
+    colcon.write_text(works)
+    assert lucy("add", "gazebo").returncode == 0 and lucy.built() == ["lucy_gazebo"]
+    assert "nothing to do" in lucy("add", "gazebo").stdout and lucy.built() == []
+
+
 def test_a_stopped_change_leaves_lucy_as_it_was(lucy):
     assert lucy("add", "camera").returncode == 0
     before = (lucy.packages / "pixi.toml").read_text()

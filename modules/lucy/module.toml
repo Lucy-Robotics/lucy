@@ -7,7 +7,7 @@ exclusive = true
 
 [units."emulator@"]
 type = "target"
-tags = ["robot"]
+tags = ["robot", "simulation", "no-physics"]
 description = "Robot on the emulator backend, with the control panel"
 requires = ["emulator.robot@%i"]
 wants = ["?control_panel.dev", "core.addons@%i", "?%1.emulator@%i"]

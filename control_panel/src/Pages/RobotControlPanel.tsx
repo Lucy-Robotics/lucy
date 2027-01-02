@@ -81,10 +81,14 @@ import { FailedStartNotice } from '../Components/ControlPage/FailedStartNotice.t
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
 import { robotLabel } from '../Utils/robotPackages.ts';
-import { ChangeBackendModal } from '../Components/ControlPage/ChangeBackendModal.tsx';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
-import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
-import { backendLabel } from '../Utils/backendSwitchMenu.ts';
+import { ManageRobotsModal } from '../Components/ControlPage/ManageRobotsModal.tsx';
+import { addonModules, supportedBackends } from '../Utils/manageModules.ts';
+import { backendLabel, notRunningOn } from '../Utils/backendSwitchMenu.ts';
+import { canAddModules } from '../Utils/canAddModules.ts';
+import { moduleSizeLabel } from '../Utils/moduleSizes.ts';
+import { missingModules, type RobotAndBackend } from '../Utils/robotBackends.ts';
+import { useModuleSizes } from '../hooks/useModuleSizes.ts';
 import { JointPanelSkeleton } from '../Components/ControlPage/JointPanelSkeleton.tsx';
 import { RobotWaitNotice } from '../Components/ControlPage/RobotWaitNotice.tsx';
 import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
@@ -185,9 +189,11 @@ export const RobotControlPanel: React.FC = () => {
     const { isAsking: isAskingLucyd, status: lucydStatus, modules, isAnotherLucy, moduleUpdate } = useRobotInstancesContext();
     const stackStatus = lucyd ? lucyd.stackStatus : launcherStatus;
     const noRobot = lucyd?.noRobot ?? false;
-    const { robots, switchingTo, switchingBackend, switchTimedOut, selectRobot, selectBackend, dismissSwitch } = lucyd ?? launcher;
+    const { robots, switchingTo, switchingBackend, switchTimedOut, selectBackend, dismissSwitch } = lucyd ?? launcher;
     const launcherModules = useLucyModules(isConnected);
-    const [managing, setManaging] = useState<'robot' | 'addon' | 'backend' | null>(null);
+    const [managing, setManaging] = useState<'robot' | 'addon' | null>(null);
+    const [asked, setAsked] = useState<RobotAndBackend | null>(null);
+    const [notice, noticeHolder] = message.useMessage();
     const isPageOutdated = useIsPageOutdated();
     useEffect(() => {
         if (moduleUpdate.isDone && isPageOutdated) window.location.reload();
@@ -654,7 +660,7 @@ export const RobotControlPanel: React.FC = () => {
     const installed = isLucydListing ? modules.map(({ id }) => id) : launcherModules?.installed ?? [];
     const { newModules, markSeen } = useNewModules(
         installed,
-        [liveMenus.robotPackage, lucyd?.backendChange?.robot, backendModule(liveMenus.backend ?? ''), ...openWindows].filter((id) => !!id) as string[],
+        [liveMenus.robotPackage, backendModule(liveMenus.backend ?? ''), ...openWindows].filter((id) => !!id) as string[],
     );
     const windows = moduleWindows.filter(({ group }) => group !== 'pose');
     const drivingReason = moduleWindows.find((m) => m.drivingReason)?.drivingReason;
@@ -688,10 +694,40 @@ export const RobotControlPanel: React.FC = () => {
         ? (isHeld ? switchReason : wait.reason)
         : switchBlockedReason(activeControllerId === '' || !isConnected || isAnotherLucy ? 'none' : isSending ? 'self' : 'other');
 
+    const closeManaging = () => {
+        setManaging(null);
+        if (!moduleUpdate.isUpdating) setAsked(null);
+    };
     const managingProps = {
         updater: lucyd || moduleUpdate.isUpdating ? moduleUpdate : undefined,
         blockedReason: robotSwitchBlocked,
-        onClose: () => setManaging(null),
+        onClose: closeManaging,
+    };
+
+    const canManage = canAddModules();
+    const shownRobot = menus.robotPackage || (robots?.available.length === 1 ? robots.available[0] : '');
+    const installedPairs = {
+        robots: robots?.available ?? [],
+        backends: (stackStatus?.backends ?? []).map(backendModule),
+        sizes: useModuleSizes(installed, moduleUpdate.isUpdating),
+        tags: lucyd?.backendTags,
+    };
+    const install = (pair: RobotAndBackend, missing: string[]) => {
+        setAsked(pair);
+        setManaging('robot');
+        void moduleUpdate.update({ add: missing, remove: [] });
+    };
+    const installable = !lucyd || !canManage || !shownRobot ? [] : supportedBackends(installedPairs.backends).flatMap((backend) => {
+        const pair = { robot: shownRobot, backend };
+        const missing = installedPairs.backends.includes(backend) ? [] : missingModules(pair, installedPairs) ?? [];
+        const size = installedPairs.sizes[backend]?.robots?.[shownRobot];
+        return missing.length > 0 ? [{ backend, size: size ? moduleSizeLabel(size) : '', onInstall: () => install(pair, missing) }] : [];
+    });
+    const pickRobot = (robotPackage: string) => {
+        if (robotSwitchBlocked) return;
+        if (!lucyd) launcher.selectRobot(robotPackage);
+        const change = lucyd?.selectRobot(robotPackage);
+        if (change) void notice.info(`${notRunningOn(robotLabel(change.robot, robots?.names), change.from)}: now on ${backendLabel(change.to)}`);
     };
 
     const isControlUnavailable = isHeld || noRobot || (!isSending && (isWaiting || unavailableReason !== ''));
@@ -762,9 +798,9 @@ export const RobotControlPanel: React.FC = () => {
             isWaiting={isWaiting}
             isLoading={isHeld || (wait.problem === null && (isSwitching || stackStatus?.status === 'loading'))}
             isCentered={noRobot}
-            robotSwitchBlocked={robotSwitchBlocked}
+            robotSwitchBlocked={robotSwitchBlocked ?? (managing ? '' : null)}
             legacy={menus.robotPackage !== null
-                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: wait.problem ? null : pickedRobot, select: (robotPackage) => { if (!robotSwitchBlocked) selectRobot(robotPackage); }, manage: () => setManaging('robot'), newModules, onSeen: markSeen }
+                ? { robotPackage: menus.robotPackage, robots: menus.robots, switchingTo: wait.problem ? null : pickedRobot, select: pickRobot, manage: canManage ? () => setManaging('robot') : undefined, newModules, onSeen: markSeen }
                 : null}
             backend={menus.backend !== undefined && menus.backends
                 ? {
@@ -772,7 +808,8 @@ export const RobotControlPanel: React.FC = () => {
                     available: menus.backends,
                     switchingTo: wait.problem ? null : pickedBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
-                    manage: lucyModules ? () => setManaging('backend') : undefined,
+                    manage: lucyModules && canManage ? () => setManaging('robot') : undefined,
+                    installable,
                     refused: lucyd ? { robotName: robotLabel(lucyd.robotPackage, robots?.names), backends: lucyd.refusedBackends } : undefined,
                     newModules: menus.backends.filter((id) => newModules.includes(backendModule(id))),
                     onSeen: (id) => markSeen(backendModule(id)),
@@ -806,7 +843,7 @@ export const RobotControlPanel: React.FC = () => {
     const canAskForControl = !isWaiting && isAnotherLucy === false;
     const isRetakeOffered = showControlTakenModal && canAskForControl;
     const isTakeoverAsked = showConfirmTakeControlModal && canAskForControl;
-    const isAskingUser = isRetakeOffered || isTakeoverAsked || managing !== null || !!lucyd?.backendChange || !!lucyd?.failedStart;
+    const isAskingUser = isRetakeOffered || isTakeoverAsked || managing !== null || !!lucyd?.failedStart;
     const cannotDrive = !noRobot && (isControlUnavailable || controlProblem !== '' || !!drivingReason);
 
     const railItemOf = ({ id, railItem }: (typeof moduleWindows)[number]) => (newModules.includes(id)
@@ -830,7 +867,7 @@ export const RobotControlPanel: React.FC = () => {
             key: 'addons',
             label: 'Addons',
             pinEnd: true,
-            items: lucyModules || isWaiting
+            items: canManage && (lucyModules || isWaiting)
                 ? [{ key: 'addons', icon: <ExtensionsIcon />, label: 'Manage addons', onClick: () => setManaging('addon') }]
                 : [],
         },
@@ -843,6 +880,7 @@ export const RobotControlPanel: React.FC = () => {
         <MotorOverheatContext.Provider value={motorOverheat}>
         <JointMoveContext.Provider value={jointMoveStore}>
             <MotorOverheatAlert />
+            {noticeHolder}
             {isHeld && <span className="visually-hidden" role="status">{switchReason}</span>}
             {!isWaiting && moduleWindows.map(({ railItem, window }) => (
                 <React.Fragment key={railItem.key}>{window}</React.Fragment>
@@ -958,20 +996,19 @@ export const RobotControlPanel: React.FC = () => {
             />
 
 
-            {managing === 'robot' && robots && <ManageModulesModal {...robotModules(robots)} {...managingProps} />}
-            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} {...managingProps} />}
-            {managing === 'backend' && lucyModules && stackStatus?.backends && (
-                <ManageModulesModal {...backendModules(lucyModules, noRobot || !stackStatus.backend ? '' : backendModule(stackStatus.backend), stackStatus.backends.map(backendModule))} {...managingProps} />
-            )}
-
-            {lucyd?.backendChange && (
-                <ChangeBackendModal
-                    robotName={robotLabel(lucyd.backendChange.robot, robots?.names)}
-                    from={lucyd.backendChange.from}
-                    to={lucyd.backendChange.to}
-                    onAnswer={lucyd.answerBackendChange}
+            {managing === 'robot' && robots && (
+                <ManageRobotsModal
+                    robots={robots}
+                    installed={installedPairs}
+                    running={{ robot: robots.active, backend: noRobot || !stackStatus?.backend ? '' : backendModule(stackStatus.backend) }}
+                    shown={shownRobot}
+                    asked={asked}
+                    onInstall={install}
+                    onStart={lucyd ? ({ robot, backend }) => { closeManaging(); lucyd.start(robot, backend); } : undefined}
+                    {...managingProps}
                 />
             )}
+            {managing === 'addon' && lucyModules && <ManageModulesModal {...addonModules(lucyModules)} {...managingProps} />}
 
             <MovableModal
                 modalName="TAKE CONTROL FROM ANOTHER CLIENT?"

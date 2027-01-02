@@ -198,24 +198,13 @@ test('switching robot stops the running one, and starts the new one once it is d
     await close();
 });
 
-test('a robot the backend does not run asks before it changes the backend too', async () => {
+test('a robot the backend does not run starts on the default backend, and the page says so', async () => {
     const { ros, lucyd, button, pick, close } = await renderPage(undefined, undefined, {}, (fake) => fake.refuseRobot('lucy.simulation@', 'marty_urdf'));
     await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'active');
     await ros.setConnection('connected');
     assert.ok(await waitFor(() => button('Backend')?.textContent === 'Simulation'));
-    const answer = async (label: string) => {
-        const choice = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === label);
-        assert.ok(await waitFor(() => !!choice()), `${label} is offered`);
-        await act(async () => choice()!.click());
-    };
-
     await pick('Robot', 'Marty');
-    assert.ok(await waitFor(() => /Marty does not run on Simulation/.test(document.body.textContent!)));
-    await answer('Cancel');
-    assert.deepEqual(lucyd.commands(), []);
-
-    await pick('Robot', 'Marty');
-    await answer('Switch to Emulator');
+    assert.ok(await waitFor(() => /Marty does not run on Simulation: now on Emulator/.test(document.body.textContent!)));
     assert.deepEqual(lucyd.commands(), ['stop lucy.simulation@inmoov_urdf']);
     await lucyd.setUnit('lucy.simulation@inmoov_urdf', 'inactive');
     assert.ok(await waitFor(() => lucyd.commands().at(-1) === 'start lucy.emulator@marty_urdf'));
@@ -845,26 +834,69 @@ test('a robot picked while the API of a failed one is still up is the one that s
     await close();
 });
 
-const box = (label: string) => [...document.querySelectorAll<HTMLLabelElement>('label')]
-    .find((entry) => entry.textContent === label)?.querySelector('input');
+const row = (backend: string) => document.querySelector(`[data-backend="${backend}"]`);
 
 test('with no robot running, the installed backends and addons can be managed', async () => {
     const { pick, close } = await renderPage(['emulator', 'simulation']);
     await pick('Backend', 'Manage backends…');
-    assert.ok(await waitFor(() => box('Gazebo')?.checked === true));
-    assert.equal(box('Emulator')!.checked, true);
-    assert.equal(box('Hardware')!.checked, false);
-    assert.equal(box('Simulation'), undefined);
+    assert.ok(await waitFor(() => row('gazebo')?.textContent === 'GazeboReady'));
+    assert.equal(row('emulator')!.textContent, 'EmulatorReady');
+    assert.equal(row('hardware')!.textContent, 'HardwareInstall');
+    assert.equal(row('simulation'), null);
     assert.ok(document.querySelector('[aria-label="Manage addons"]'));
     await close();
 });
 
-test('the backend Lucy runs on cannot be removed', async () => {
-    const { pick, close } = await renderRunningInMoov();
-    await pick('Backend', 'Manage backends…');
-    assert.ok(await waitFor(() => box('Emulator')?.disabled === true));
-    assert.equal(box('Gazebo')!.disabled, false);
+test('neither the backend Lucy runs on nor the one without physics can be removed', async () => {
+    const { ros, button, pick, close } = await renderPage(undefined, ['lucy.simulation@inmoov_urdf', 'active'], {}, (fake) => fake.tag('lucy.emulator@', ['robot', 'simulation', 'no-physics']));
+    await ros.setConnection('connected');
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov'));
+    await pick('Robot', 'Manage robots…');
+    assert.ok(await waitFor(() => row('gazebo')?.textContent === 'GazeboRunning'));
+    assert.equal(row('emulator')!.textContent, 'Emulator (no physics)Ready');
+    assert.deepEqual([...document.querySelectorAll('[data-backend] [aria-label^="Remove "]')].map((bin) => bin.getAttribute('aria-label')), ['Remove Hardware']);
     await close();
+});
+
+test('only the Install button of the backend menu installs, then the window offers to start the backend', async (t) => {
+    const size = { download: 0, disk: 77_000_000, tools: 0, shared: 0, shared_with: [] };
+    let missing = ['gazebo'];
+    t.mock.method(globalThis, 'fetch', async () => Response.json({ gazebo: { ...size, robots: { inmoov_urdf: { ...size, missing } } } }));
+    const { ros, lucyd, button, close } = await renderPage(['emulator', 'simulation']);
+    await lucyd.setAvailable('lucy.simulation@', false);
+    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    await ros.setConnection('connected');
+    const install = () => document.querySelector<HTMLElement>('.install-label');
+    assert.ok(await waitFor(() => button('Robot')?.textContent === 'InMoov' && !button('Backend')!.disabled));
+    await act(async () => button('Backend')!.click());
+    assert.ok(await waitFor(() => install()?.textContent === 'Gazebo77 MBInstall'));
+    await act(async () => install()!.click());
+    assert.deepEqual(lucyd.commands(), []);
+
+    missing = [];
+    await act(async () => install()!.querySelector('button')!.click());
+    assert.deepEqual(lucyd.commands(), ['start lucy.change@gazebo']);
+    const start = () => [...document.querySelectorAll('button')].find((entry) => entry.textContent === 'Start Gazebo');
+    await lucyd.setAvailable('lucy.simulation@', true);
+    assert.ok(await waitFor(() => !!start()));
+    assert.deepEqual(lucyd.commands(), ['start lucy.change@gazebo']);
+    await act(async () => start()!.click());
+    assert.equal(lucyd.commands().at(-1), 'stop lucy.emulator@inmoov_urdf');
+    assert.equal(row('gazebo'), null);
+    await close();
+});
+
+test('the Android app, where modules cannot be added, offers none', async () => {
+    const userAgent = navigator.userAgent;
+    Object.defineProperty(navigator, 'userAgent', { value: `${userAgent} LucyAndroid`, configurable: true });
+    const { button, close } = await renderPage(['emulator', 'simulation']);
+    assert.ok(await waitFor(() => !!button('Backend') && !button('Backend')!.disabled));
+    for (const menu of ['Robot', 'Backend']) await act(async () => button(menu)!.click());
+    assert.ok(await waitFor(() => document.querySelectorAll('.ant-dropdown-menu-item').length >= 4));
+    assert.doesNotMatch(document.body.textContent!, /Manage|Install/);
+    assert.equal(document.querySelector('[aria-label="Manage addons"]'), null);
+    await close();
+    Object.defineProperty(navigator, 'userAgent', { value: userAgent, configurable: true });
 });
 
 test('Stop Lucy stops lucyd itself, so that nothing of Lucy is left open', async () => {

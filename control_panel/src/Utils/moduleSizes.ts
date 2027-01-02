@@ -9,6 +9,7 @@ export interface ModuleSize {
     tools: number;
     shared: number;
     shared_with: string[];
+    robots?: Record<string, (ModuleSize & { missing: string[] }) | null>;
 }
 
 export type ModuleSizes = Record<string, ModuleSize>;
