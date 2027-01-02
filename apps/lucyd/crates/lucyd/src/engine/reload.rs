@@ -18,8 +18,6 @@ fn stays_up(scheduler: &Scheduler, key: &str, unit: &UnitRuntime) -> bool {
     !unit.state.is_down() && !stopping
 }
 
-/// Modules that left the catalog or that lucyd can no longer read. Not the robots: a typo in
-/// the manifest of a real one must not cut its firmware bridges.
 fn lost_modules(before: &Registry, now: &Registry) -> BTreeSet<String> {
     before
         .modules

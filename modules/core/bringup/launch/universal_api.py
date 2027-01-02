@@ -51,7 +51,6 @@ def start_lucy_api(_context):
     if executable is None:
         return [LogInfo(msg="lucy_api: not installed, rebuild with pixi run ros-build")]
     port = lucy_api_port(os.environ)
-    # The panel's port may belong to another Lucy: its page would then drive that one's robot.
     serves_panel = "LUCY_PANEL_DIR" in os.environ
     return [
         LogInfo(msg=f"lucy_api: listening on 127.0.0.1:{port}"),

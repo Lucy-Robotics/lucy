@@ -186,7 +186,6 @@ test('the over-current warning still shows after a backend switch', async (t) =>
     await act(async () => page.container.querySelector<HTMLButtonElement>('[aria-label="Backend: Emulator"]')!.click());
     await clickMenuItem('Hardware');
     await ros.setConnection('disconnected');
-    // Reconnecting makes a new connection object: what stays subscribed to the old one hears nothing.
     const newBridge = fakeRosConnection({ services });
     await newBridge.setConnection('connected');
     await newBridge.receive('/lucy/stack_status', { ...so101, backend: 'hardware' });

@@ -47,7 +47,7 @@ def url(port: int = PORT, host: str = "localhost") -> str:
 
 
 def panel_port() -> int:
-    return int(PANEL_PORT.read_text() or PORT) if PANEL_PORT.is_file() else PORT  # empty while it is written
+    return int(PANEL_PORT.read_text() or PORT) if PANEL_PORT.is_file() else PORT
 
 
 def panel_answers(port: int = PORT, host: str = "127.0.0.1") -> bool:

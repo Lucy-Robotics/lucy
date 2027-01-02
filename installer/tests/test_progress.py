@@ -393,7 +393,7 @@ def test_a_reported_failure_leaves_each_line_once_in_plain_text(tmp_path):
 def test_what_lucyd_reads_is_utf8_whatever_the_encoding_of_the_pipe():
     code = ("import sys; from progress import display_class; from lanes import Lanes; ui = Lanes(display_class()());"
             "ui.run_command([sys.executable, '-c', 'print(chr(0x27a4), \"Done with warnings\")']); ui.display.close()")
-    env = {**os.environ, "LUCY_PROGRESS": "json", "PYTHONIOENCODING": "cp1252"}  # as on Windows
+    env = {**os.environ, "LUCY_PROGRESS": "json", "PYTHONIOENCODING": "cp1252"}
     done = subprocess.run(py(code), cwd=ROOT, env=env, capture_output=True)
     assert done.returncode == 0, done.stderr.decode()
     assert "\u27a4 Done with warnings" in done.stdout.decode("utf-8")
@@ -421,7 +421,7 @@ def test_the_last_report_is_near_the_end_however_many_warnings_there_are():
         ui.run_command(py("print('\\n'.join(f'warning {i}' for i in range(300))); print('error: boom'); raise SystemExit(1)"))
     ui.display.close()
     assert "\nwarning 0\n" in screen.getvalue()
-    end = "\n".join(screen.getvalue().splitlines()[-200:])  # what lucyd returns of a log
+    end = "\n".join(screen.getvalue().splitlines()[-200:])
     assert [(step["label"], step["status"]) for step in reports(end)[-1]["steps"]] == [("Building", "fail")]
 
 

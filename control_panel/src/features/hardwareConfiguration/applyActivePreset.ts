@@ -17,7 +17,6 @@ export async function activateAndApplyPreset(
     await applyActivePreset(robotPackage, configName, onProgress);
 }
 
-/** Regenerates, flashes and reloads every board from the active preset. */
 export async function applyActivePreset(
     robotPackage: string,
     configName: string,

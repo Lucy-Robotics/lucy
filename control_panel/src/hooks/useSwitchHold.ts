@@ -11,7 +11,6 @@ const SETTLE_TIMEOUT_MS = 10_000;
 interface SwitchHoldInput {
     isSwitching: boolean;
     hasProblem: boolean;
-    /** The robot cannot be driven yet: the page says what it waits for. */
     isWaiting: boolean;
     /** What the page needs to draw the new robot is there. */
     isSettled: boolean;

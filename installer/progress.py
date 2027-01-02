@@ -54,9 +54,8 @@ REPORT_PREFIX = "progress: "
 FRACTION_RE = re.compile(r"^\s*\[(\d+)/(\d+)\]")  # ninja "[42/87] ...", yarn "[1/4] ..."
 PACKAGES_RE = re.compile(r"^Packages to compile: (\d+)")  # colcon_prune_stale.py and packages.py, before colcon
 PACKAGE_DONE_RE = re.compile(r"^Finished\s+<<<\s+(\S+)")  # colcon, one per package
-# "RequestError" counts as an error; the crate "thiserror" and the flag "-Werror" do not.
 NOTICE_RE = re.compile(r"\b(warning|error|(?-i:[A-Z]\w*Error))s?\b", re.IGNORECASE)
-STACK_FRAME_RE = re.compile(r"\s+at ")  # of Node
+STACK_FRAME_RE = re.compile(r"\s+at ")
 
 UTF8_GLYPHS = {"wait": "○", "ok": "✔", "fail": "✘", "cancel": "–", "full": "█", "empty": "░", "bar": "│", "spin": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", "cut": "…"}
 ASCII_GLYPHS = {"wait": "o", "ok": "v", "fail": "x", "cancel": "-", "full": "#", "empty": "-", "bar": "|", "spin": "|/-\\", "cut": "~"}
@@ -82,7 +81,7 @@ class Step:
         self.recent: deque[str] = deque(maxlen=LOG_LINES)
         self.tail: deque[str] = deque(maxlen=TAIL_LINES)
         self.errors: dict[str, None] = {}
-        self.is_in_error = False  # the indented lines after an error tell its cause
+        self.is_in_error = False
 
     def fraction(self) -> Optional[float]:
         """Known progress in 0..1, or None when the command does not report any."""
@@ -191,7 +190,6 @@ class Progress:
             self.stream.flush()
 
     def _reprint(self) -> None:
-        """The output the frame did not leave on the screen: the warnings, and the end of the failed step."""
         if self._notices:
             self._write("\nWarnings and errors:\n")
             for line in self._notices:
@@ -249,7 +247,7 @@ class Progress:
             if notice:
                 self._notices[line.strip()] = None
             step.is_in_error = (
-                bool(notice) and notice[0].lower().endswith("error")  # "errors" only counts them: "Failed with errors"
+                bool(notice) and notice[0].lower().endswith("error")
                 or step.is_in_error and line[0].isspace() and not STACK_FRAME_RE.match(line))
             if step.is_in_error:
                 step.errors[line.strip()] = None
@@ -402,7 +400,7 @@ class ReportedProgress(Progress):
         pass
 
     def _reprint(self) -> None:
-        pass  # the log already has every line
+        pass
 
     def ingest(self, line: str, step: Step) -> None:
         text = ANSI_RE.sub("", line).rstrip()
@@ -437,6 +435,6 @@ def display_class() -> Optional[type[Progress]]:
     if os.environ.get("LUCY_PROGRESS") == "json":
         # lucyd stops an update with SIGTERM: as Ctrl-C, it also ends the commands, each in its own session.
         signal.signal(signal.SIGTERM, interrupt_once)
-        sys.stdout.reconfigure(encoding="utf-8")  # what lucyd reads; a pipe on Windows is cp1252
+        sys.stdout.reconfigure(encoding="utf-8")
         return ReportedProgress
     return Progress if Progress.usable() else None

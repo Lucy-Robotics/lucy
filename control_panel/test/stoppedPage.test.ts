@@ -13,9 +13,7 @@ import { fakeLucyd } from './fakeLucyd.ts';
 import App from '../src/App.tsx';
 import { ThemeProvider } from '../src/contexts/ThemeContext.tsx';
 
-// jsdom refuses the Event of Node, which the settings window dispatches.
 Object.assign(globalThis, { Event: (window as unknown as { Event: typeof Event }).Event });
-// jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
 Object.assign(window, { WebGLRenderingContext: class {} });
 Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 localStorage.setItem('gettingStartedCompleted', 'true');
@@ -52,7 +50,7 @@ test('the page stays while its robot is connected, even once lucyd closes', asyn
     const lucyd = fakeLucyd(['emulator']);
     const rig = await renderApp('/');
     assert.ok(await waitFor(() => !!rig.find('[aria-label="Control Robot"]')));
-    lucyd.restore(); // lucyd does not come back
+    lucyd.restore();
     await lucyd.shutDown();
     assert.equal(rig.isStopped(), false);
     assert.ok(rig.find('[aria-label="Control Robot"]'), 'control can still be released');

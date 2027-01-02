@@ -26,7 +26,6 @@ export interface RobotInstancesValue extends RobotInstances {
     isAsking: boolean;
     /** Lucy was told to stop or said that it closes, and neither lucyd nor a robot answers any more. */
     isClosed: boolean;
-    /** Lucy was told to stop: once nothing answers, it is closed rather than unreachable. */
     expectClose: () => void;
     modules: ModuleInfo[];
     running: RunningRobot | null;

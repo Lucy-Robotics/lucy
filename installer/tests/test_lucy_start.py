@@ -271,7 +271,6 @@ def test_lucy_dev_stops_the_lucy_it_started_and_leaves_one_that_ran(lucy):
 
 
 def test_ctrl_c_in_lucy_dev_stops_the_lucy_it_started(lucy):
-    """A terminal sends Ctrl-C to lucy and to all it runs."""
     folder = lucy.calls.parents[1]
     pixi = folder / "bin" / "pixi"
     pixi.write_text(f"#!{sys.executable}\nimport os, sys\nos.execv(sys.executable, sys.argv[sys.argv.index('python'):])\n")

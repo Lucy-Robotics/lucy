@@ -25,7 +25,6 @@ from .generated import MUJOCO_XACRO
 
 
 def self_collide_tags(robot_root: Path) -> list[ET.Element]:
-    # Only these tags: the file also fixes the base to a world link, which the real robot lacks.
     physics = robot_root / "gazebo/physics.xacro"
     if not physics.is_file():
         return []
@@ -36,7 +35,6 @@ def self_collide_tags(robot_root: Path) -> list[ET.Element]:
 
 
 def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
-    """Add what sets this URDF apart from the real robot's, whose plugin it shares."""
     robot = ET.parse(urdf)
     capabilities = robot.find("lucy_capabilities")
     if capabilities is None:
@@ -45,7 +43,6 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
     capabilities.set("simulated", "true")
     # The extension MuJoCo defines for URDF.
     extension = ET.SubElement(robot.getroot(), "mujoco")
-    # MuJoCo keeps only the collision shapes of a URDF by default.
     ET.SubElement(extension, "compiler", discardvisual="false")
     robot.getroot().extend(self_collide_tags(robot_root))
     robot.write(urdf, encoding="utf-8", xml_declaration=True)

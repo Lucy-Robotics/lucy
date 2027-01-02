@@ -38,7 +38,6 @@ COMPILED = ROOT / ".lucy" / "compiled.json"
 # Every other package is compiled against these.
 SHARED = ("pixi.toml", "modules/core/msgs/")
 LUCYD = "apps/lucyd/"
-# What is built, in this order, and the step that shows it.
 PARTS = {"ros": "Building ROS packages", "lucyd": "Building lucyd", "panel": "Building the control panel"}
 # install.sh writes it too.
 PUBLISHED = "refs/remotes/release/packages"
@@ -190,7 +189,6 @@ def needs_build(part: str, wanted: dict) -> bool:
 
 
 def build_part(part: str, wanted: dict) -> bool:
-    """Build it, or remove what was built of it when the packages have it as it is."""
     if part == "panel":
         return panel_build.build(wanted["panel"])
     try:

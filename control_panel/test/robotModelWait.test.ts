@@ -9,7 +9,6 @@ import { forgetRobotModel, useRobotModel } from '../src/hooks/useRobotModel.ts';
 import { describeRobot } from './describeRobot.ts';
 import { ROBOT_URDF } from './fixtures/backendReplies.ts';
 
-// jsdom has no WebGL, and three-stdlib asks once whether a context exists: answer before the first test.
 Object.assign(window, { WebGLRenderingContext: class {} });
 Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ getExtension: () => null }) });
 

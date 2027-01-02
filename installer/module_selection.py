@@ -142,7 +142,6 @@ def load(root: Path = ROOT) -> Optional[List[str]]:
 
 
 def is_new_clone(root: Path) -> bool:
-    """Never installed. A clone built before Lucy had modules saved no selection either."""
     return load(root) is None and not (Path(root) / "install").is_dir()
 
 

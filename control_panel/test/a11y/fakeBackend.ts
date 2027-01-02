@@ -43,7 +43,6 @@ function lucydReply(request: ClientRequest, connection: Connection): Reply {
     return { kind: 'done' };
 }
 
-/** What the robot says of itself: its description and its latched topics. */
 export interface FakeRobot { urdf: string; topics: Record<string, unknown> }
 
 type Answer = (text: string) => unknown[];

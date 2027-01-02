@@ -44,7 +44,6 @@ if scripts_path.exists() and str(scripts_path) not in sys.path:
 
 @pytest.fixture
 def rclpy_init_shutdown(monkeypatch):
-    """Run rclpy for one test; a node left to the garbage collector can hang a later one."""
     import camera_publisher
 
     nodes = []

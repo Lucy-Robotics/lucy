@@ -112,7 +112,6 @@ export function instanceStack(modules: ModuleInfo[], instance: string): Instance
     const suffix = `@${instance}`;
     const unitsOf = (from: ModuleInfo[]) => from.flatMap((module) => module.units).filter((unit) => !unit.template && unit.name.endsWith(suffix));
     const units = unitsOf(modules);
-    // Only the backend: an addon or the bridge of an unplugged board restarts for ever beside a robot that runs.
     const isBackendRestarting = unitsOf(modules.filter((module) => module.module_type === 'backend')).some((unit) => unit.state === 'activating');
     const template = robotTemplateOf(modules, instance);
     const root = template === undefined ? undefined : units.find((unit) => unit.name === `${template}${instance}`);

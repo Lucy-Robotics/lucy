@@ -94,7 +94,7 @@ def test_without_internet_lucy_stays_as_it_was(lucy):
 def test_a_stopped_change_leaves_lucy_as_it_was(lucy):
     assert lucy("add", "camera").returncode == 0
     before = (lucy.packages / "pixi.toml").read_text()
-    lucy.env["LUCY_PROGRESS"] = "json"  # as lucyd, which stops it with SIGTERM
+    lucy.env["LUCY_PROGRESS"] = "json"
     (lucy.packages / "stopped").touch()
     stopped = lucy("remove", "camera")
     assert stopped.returncode != 0 and steps_of(stopped.stdout) == [("Installing packages", "cancel")]
@@ -161,7 +161,7 @@ def test_the_panel_is_told_the_steps_of_a_change(lucy):
 @pytest.mark.parametrize("changed, step", [("apps/lucyd/main.rs", "Building lucyd"),
                                            ("control_panel/src/main.tsx", "Building the control panel")])
 def test_the_count_of_the_ros_packages_does_not_fill_the_bar_of_the_next_build(lucy, changed, step):
-    (lucy.bin / "cargo").write_text("#!/bin/sh\nexit 1\n")  # The stand-in for yarn fails too: the last report is in that build.
+    (lucy.bin / "cargo").write_text("#!/bin/sh\nexit 1\n")
     (lucy.bin / "cargo").chmod(0o755)
     for name in (CAMERA, changed):
         (lucy.root / name).parent.mkdir(parents=True, exist_ok=True)

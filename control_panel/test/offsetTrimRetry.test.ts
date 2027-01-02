@@ -43,7 +43,6 @@ function Probe() {
 }
 
 const savedOffset = () => (parseHardwareConfigYaml(robot.yaml).actuators as { offset: number }[])[0].offset;
-/** The controllers run with this offset until they reload. */
 const runOffset = (offset: number) => describeRobot(
     `<robot><ros2_control><joint name="pan_joint"><param name="offset">${offset}</param></joint></ros2_control></robot>`,
 );

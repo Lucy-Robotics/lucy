@@ -198,8 +198,7 @@ def test_an_addon_left_out_of_a_build_is_built_once_lucy_can_read_it(lucy, node)
 
 @pytest.fixture
 def lucyctl(lucy, tmp_path, monkeypatch):
-    """Stands for lucyctl: the commands it got, except get, which answers with the state of the unit,
-    and tree, which shows once a program that is still stopping."""
+    """Stands for lucyctl: the commands it got, except get, which answers with the state of the unit."""
     if os.name == "nt":
         pytest.skip("a POSIX stand-in for lucyctl")
 
@@ -245,7 +244,6 @@ def test_a_saved_file_never_restarts_a_real_robot(lucy, lucyctl, backend, comman
 
 
 def test_a_robot_starts_again_only_once_its_programs_stopped(lucy, lucyctl):
-    """lucyd would keep the old manifest of a program that is still stopping."""
     lucy.run("lucy.emulator@my_arm")
     lucyctl.stopping.touch()
     lucy.running_lucy.restart_simulated_robot()
@@ -284,7 +282,6 @@ def test_lucy_dev_does_not_restart_the_robot_for_a_file_its_program_writes(lucy)
     folder = lucy.new("program", "my_wave")
     unit = tomllib.loads((folder / "module.toml").read_text())["units"]["program@"]
     run = lucy.lucy / ".lucy" / "run"
-    # As lucyd does: the folder of the module, unless the unit names another.
     cwd = unit.get("cwd", "%m").replace("%m", str(folder)).replace("%t", str(run)).replace("%i", "my_arm")
     Path(cwd).mkdir(parents=True, exist_ok=True)
     before = lucy.lucy_dev.robot_files()
@@ -302,7 +299,6 @@ def test_a_hidden_file_in_a_subfolder_changes_nothing_for_the_robot(lucy):
 
 @pytest.fixture
 def dev(lucy, monkeypatch):
-    """Runs lucy dev with one step between two looks at the files, and a Vite that only runs."""
     class Vite:
         def __init__(self, *_, **__):
             pass

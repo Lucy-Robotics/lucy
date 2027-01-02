@@ -67,14 +67,12 @@ def test_the_package_depends_on_what_its_modules_need():
 
 
 def run_recipe_ros_checks(tmp_path, broken=None):
-    """Run the recipe's own checks of the ROS packages on the sources, with one package that cannot be imported."""
     core = ROOT / "modules" / "core"
     share = tmp_path / "prefix" / "share"
     index = share / "ament_index" / "resource_index" / "packages"
     index.mkdir(parents=True)
     (index / "lucy_config_pipeline").touch()
     shutil.copytree(core / "config_pipeline" / "launch", share / "lucy_config_pipeline" / "launch")
-    # Colcon generates lucy_msgs: any message name exists in this one.
     messages = tmp_path / "messages" / "lucy_msgs"
     messages.mkdir(parents=True)
     (messages / "__init__.py").touch()
@@ -206,7 +204,6 @@ def test_the_packages_are_locked_from_this_computer_then_named_at_their_publishe
             return run(command, **options)
         manifest = (tmp_path / "pixi.toml").read_text(encoding="utf-8")
         assert URL not in manifest and all(package.as_uri() in manifest for package in packages)
-        # Pixi writes the address of a local package in its lock as a plain path.
         (tmp_path / "pixi.lock").write_text("".join(f"- conda: {package.as_posix()}\n" for package in packages), encoding="utf-8")
 
     monkeypatch.setattr(write_workspace, "PACKAGES", tmp_path)

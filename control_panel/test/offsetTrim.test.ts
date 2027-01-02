@@ -28,7 +28,6 @@ const actuator = (id: string, extra: Record<string, unknown> = {}) => ({
     ...extra,
 });
 
-/** The controllers run with the offsets of these actuators. */
 const running = (...acts: ReturnType<typeof actuator>[]) => new Map(acts.map((a) => [a.urdf_joint, a.offset]));
 
 const rows = (doc: Record<string, unknown>) => doc.actuators as Act[];

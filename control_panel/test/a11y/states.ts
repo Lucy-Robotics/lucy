@@ -14,7 +14,6 @@ export interface State {
     id: string;
     route: string;
     connection: Connection;
-    /** Another robot than the usual emulated one. */
     robot?: FakeRobot;
     theme: string;
     /** Leaves the control tour open, as on a first visit. */

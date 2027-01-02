@@ -68,7 +68,6 @@ def test_links_that_overlap_at_the_default_pose_do_not_push_their_servo_away():
 
 
 def swinging_into_a_wall(*self_collide_false: str) -> Simulation:
-    """Swing the arm into a wall that it does not touch at rest."""
     tags = "".join(
         f'<gazebo reference="{link}"><self_collide>false</self_collide></gazebo>'
         for link in self_collide_false

@@ -186,7 +186,6 @@ async fn a_module_of_the_user_that_lucyd_cannot_read_is_left_out() {
     daemon.shutdown().await;
 }
 
-/// Reloads with what the user left of `pad`: nothing, or a manifest lucyd cannot read.
 async fn lose_the_module_of_the_user(workspace: &Workspace, daemon: &Daemon, deleted: bool) {
     if !deleted {
         add_a_module_of_the_user(workspace, daemon, Some("[units.")).await;

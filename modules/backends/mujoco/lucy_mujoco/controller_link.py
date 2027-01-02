@@ -9,19 +9,10 @@ import time
 
 from lucy_mujoco.shared_table import SharedTable
 
-# As CONTROLLER_TIMEOUT in modules/backends/hardware/common/host/src/bridge_link.rs.
 CONTROLLER_TIMEOUT_S = 1.0
 
 
 class ControllerLink:
-    """
-    Follow the controller of a node from one shared memory segment to the next.
-
-    A heartbeat on the leftover of a dead controller would make it look alive, and the
-    next controller refuses to replace a live segment. So a segment stays untouched until
-    its controller writes, and is left once the controller is silent.
-    """
-
     def __init__(
         self, node: str, actuators: int, clock: Callable[[], float] = time.monotonic
     ) -> None:
@@ -34,7 +25,6 @@ class ControllerLink:
         self._controller_writes = False
 
     def follow(self) -> SharedTable | None:
-        """Return the table while its controller writes; to call at each tick."""
         now = self._clock()
         if self._table is None:
             self._table = SharedTable.attach(self._node, self._actuators)

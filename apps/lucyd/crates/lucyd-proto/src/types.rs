@@ -154,11 +154,9 @@ pub struct UnitDetail {
     pub logs: Vec<String>,
 }
 
-/// installer/progress.py writes it before what it reports to the control panel.
 const REPORT_PREFIX: &str = "progress: ";
 
 impl UnitDetail {
-    /// The log for a person: without the reports for the control panel.
     pub fn printed(&self) -> Vec<&str> {
         self.logs
             .iter()

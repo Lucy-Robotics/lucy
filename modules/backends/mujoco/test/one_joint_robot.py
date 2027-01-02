@@ -81,7 +81,7 @@ class HardwareInterface:
         while True:
             try:
                 return self._create()
-            except FileExistsError:  # Windows keeps the segment until the bridge leaves it.
+            except FileExistsError:
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.1)

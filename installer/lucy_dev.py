@@ -61,7 +61,6 @@ def robot_files() -> dict[Path, float]:
     for folder in user_modules.folders():
         for path in folder.rglob("*"):
             parts = path.relative_to(folder).parts
-            # A folder changes with each hidden file written in it.
             if path.is_dir() or parts[0] == "panel" or any(part.startswith((".", "__pycache__")) for part in parts):
                 continue
             with contextlib.suppress(FileNotFoundError):  # An editor replaces a file while it saves it.
@@ -70,7 +69,6 @@ def robot_files() -> dict[Path, float]:
 
 
 def saved_libraries() -> dict[Path, float]:
-    """When each interface last saved the list of its libraries, 0 without one."""
     saved = dict.fromkeys(interfaces_to_compile(), 0.0)
     for panel in saved:
         with contextlib.suppress(FileNotFoundError):

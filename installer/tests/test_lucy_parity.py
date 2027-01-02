@@ -160,7 +160,6 @@ def test_a_module_that_was_left_out_is_removed_by_its_name(lucy, shared):
 
 @pytest.mark.parametrize("is_built", [False, True])
 def test_a_module_written_before_the_first_install_keeps_its_default_modules(lucy, is_built):
-    """A clone built before Lucy had modules has every one of them."""
     (lucy.root / ".lucy" / "installed.json").unlink()
     if is_built:
         (lucy.root / "install").mkdir()
@@ -188,7 +187,6 @@ def test_a_module_git_cannot_update_stays_as_it_was(lucy, shared):
 
 @pytest.mark.parametrize("lucy", ["compiled"], indirect=True)
 def test_a_clone_with_its_own_environment_updates_its_shared_modules(tmp_path, shared, lucy):
-    """The pull puts back the pixi.toml of Lucy, without the `local` environment."""
     manifest = lucy.root / "pixi.toml"
     tracked = '[environments]\nminimal = { features = ["core"], solve-group = "lucy" }\n# <<< generated\n'
     manifest.write_text(tracked)

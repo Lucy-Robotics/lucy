@@ -89,7 +89,6 @@ function sameCalibration(row: Row, runningOffset: number): boolean {
     return Math.abs(Number(row.offset) - runningOffset) <= largestTrim + ROUNDING_RAD;
 }
 
-/** A correction is relative to the offset the joint runs with, which the preset may no longer hold. */
 export function trimJointOffsets(
     doc: Row,
     corrections: Corrections,

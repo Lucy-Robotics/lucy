@@ -44,7 +44,6 @@ def run(command: list[str], extra_env: dict | None = None) -> int:
     path = os.pathsep.join([str(Path.home() / ".pixi" / "bin"), os.environ.get("PATH", "")])
     received = []
     # Ctrl-C, and the SIGTERM of lucyd, reach the command too, which ends by itself: `lucy dev` first stops Lucy.
-    # Not SIG_IGN: the command would inherit it.
     before = {number: signal.signal(number, lambda caught, _: received.append(caught)) for number in (signal.SIGINT, signal.SIGTERM)}
     try:
         rc = subprocess.call(command, cwd=ROOT, env={**os.environ, "PATH": path, **(extra_env or {})})
@@ -57,13 +56,13 @@ def run(command: list[str], extra_env: dict | None = None) -> int:
     if signal.SIGTERM in received:
         sys.exit(128 + signal.SIGTERM)
     if received and rc:
-        raise KeyboardInterrupt  # What would come next does not run.
+        raise KeyboardInterrupt
     return rc
 
 
 def in_lucy(script: str, *args: str) -> int:
     """Run a script of Lucy with the Python and the ROS of Lucy."""
-    load_dotenv(ROOT)  # Before Pixi, whose activation reads the DDS settings.
+    load_dotenv(ROOT)
     pixi = pixi_run() if uses_packages() else ["pixi", "run", "-e", module_selection.current_environment(ROOT)]
     return run([*pixi, "python", script, *args])
 
@@ -165,7 +164,6 @@ def add(words: list[str], plain: bool = False) -> int:
 
 def remove(names: list[str], plain: bool = False, add: list[str] | None = None) -> int:
     cat = module_selection.catalog(ROOT)
-    # A module that was left out is only a folder.
     written = {manifest.parent.name for manifest in MODULES.glob("*/*/module.toml")}
     of_user = {*module_selection.user_ids(cat), *written - set(module_selection.module_ids(cat))}
     return (change_user_modules("remove", [n for n in names if n in of_user], plain)

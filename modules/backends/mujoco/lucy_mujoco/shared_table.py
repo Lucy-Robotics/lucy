@@ -87,7 +87,6 @@ class SharedTable:
 
     @property
     def command_seq(self) -> int:
-        """Return the counter each cycle of the controller moves, odd while it writes."""
         return int(self._table["command_seq"])
 
     @property

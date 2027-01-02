@@ -11,7 +11,6 @@ test.skip(({ viewport }) => (viewport?.width ?? 0) < 1000, 'the mouse check runs
 
 const PORT = '/dev/cu.usbmodem5A7A0163721';
 const ARM = { serial: '5A7A016372', port: PORT, open: true, role: 'follower', preset: 'active', state: 'match' };
-/** The usual robot with a small servo board, narrower than its tag, for a head. */
 const ROBOT = {
     urdf: ROBOT_URDF.replace('<box size="0.2 0.2 0.2"/></geometry>', '<box size="0.08 0.08 0.08"/></geometry><material name="board"><color rgba="0 0.5 0 1"/></material>'),
     topics: { ...ROS_TOPICS, '/lucy/calibration/status': { data: JSON.stringify({ phase: 'idle', arms: [ARM] }) } },
@@ -19,7 +18,6 @@ const ROBOT = {
 
 const tagOf = (page: Page) => page.locator('.board-port-tag');
 
-/** Moves the mouse over the 3D view until it meets the board, and returns where it is. */
 async function hoverBoard(page: Page) {
     const view = (await page.locator('canvas').first().boundingBox())!;
     for (let y = view.y + 10; y < view.y + view.height; y += 12) {
@@ -37,7 +35,6 @@ test('the mouse reaches the Copy button of the board port', async ({ page, conte
     const mouse = await hoverBoard(page);
     const label = (await tagOf(page).locator('.copy-label').boundingBox())!;
     const row = label.y + label.height / 2;
-    // Over the board to the row of the tag, then along it.
     await page.mouse.move(mouse.x, row, { steps: 10 });
     await page.mouse.move(label.x + label.width / 2, row, { steps: 15 });
     await expect(tagOf(page)).toBeVisible();

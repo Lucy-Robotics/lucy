@@ -1,5 +1,3 @@
-"""The .env of a clone, which sets the ports, the DDS scope and the browser of Lucy."""
-
 from __future__ import annotations
 
 import os
@@ -8,7 +6,6 @@ from typing import Optional
 
 
 def load_dotenv(root: Path, env: Optional[dict] = None) -> dict:
-    """Load <root>/.env without overriding real environment variables."""
     target = os.environ if env is None else env
     path = Path(root) / ".env"
     if not path.is_file():

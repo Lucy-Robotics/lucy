@@ -44,8 +44,7 @@ export function parseUrdfJointLimits(urdfXml: string): Map<string, UrdfJointLimi
   return out;
 }
 
-/** The servo offset (radians) each joint runs with, from the ros2_control block. */
-function parseRunningOffsets(urdfXml: string): Map<string, number> {
+function parseRunningOffsetsRad(urdfXml: string): Map<string, number> {
   const out = new Map<string, number>();
   if (!urdfXml.trim()) return out;
   const doc = new DOMParser().parseFromString(urdfXml, 'text/xml');
@@ -82,7 +81,7 @@ export function useRobotDescription(isConnected: boolean): RobotDescription {
 
   return useMemo(() => ({
     jointLimits: parseUrdfJointLimits(urdf),
-    runningOffsets: parseRunningOffsets(urdf),
+    runningOffsets: parseRunningOffsetsRad(urdf),
     described: urdf !== '',
     simulated: isSimulated(urdf),
     emulated: isMockHardware(urdf),

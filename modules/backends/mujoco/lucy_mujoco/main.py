@@ -28,7 +28,6 @@ def main() -> None:
 def _has_screen() -> bool:
     if not sys.platform.startswith("linux"):
         return True
-    # Imported here: only a window needs it.
     import glfw
 
     # A set DISPLAY can outlive its session or lack OpenGL, and MuJoCo exits without a window.
