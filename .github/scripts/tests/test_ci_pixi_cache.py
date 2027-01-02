@@ -17,6 +17,8 @@ def test_only_dev_writes_the_pixi_caches():
     steps = list(pixi_steps())
     assert steps
     for workflow, options in steps:
+        if options.get("cache") is False:
+            continue
         assert options.get("cache-write") == "${{ github.ref == 'refs/heads/dev' }}", workflow
 
 

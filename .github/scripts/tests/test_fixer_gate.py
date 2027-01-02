@@ -73,3 +73,18 @@ def test_a_newer_commit_stops_the_fix_of_a_ci_run_but_not_of_a_coderabbit_review
     fixer_gate.main()
     assert ("run=true" in output.read_text()) == runs
     assert ("sha=newer" in output.read_text()) == runs
+
+
+def test_merging_the_base_does_not_use_up_the_tries_of_the_fixer(tmp_path, monkeypatch):
+    def commit(parents):
+        return {"commit": {"author": {"name": FIXER}}, "parents": [{}] * parents}
+
+    commits = [commit(1), commit(2), commit(2)]
+    monkeypatch.setattr(fixer_gate, "api", lambda path: pull())
+    monkeypatch.setattr(fixer_gate, "pages", lambda path: commits)
+    monkeypatch.setattr(fixer_gate, "find_remarks", lambda number: [BUG])
+    output = tmp_path / "output"
+    for name, value in {"PR_NUMBER": "1", "HEAD_SHA": "abc", "AUTHORS": "Arcod7", "REVIEW_ID": "", "GITHUB_OUTPUT": str(output)}.items():
+        monkeypatch.setenv(name, value)
+    fixer_gate.main()
+    assert "run=true" in output.read_text()

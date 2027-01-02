@@ -1,0 +1,57 @@
+name: Conflicts
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conflicts
+
+jobs:
+  find:
+    name: Find the pull requests in conflict
+    if: vars.CONFLICT_AUTHORS
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pulls: ${{ steps.gate.outputs.pulls }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/create-github-app-token@v3
+        id: fixer
+        with:
+          client-id: ${{ vars.LUCY_FIXER_CLIENT_ID }}
+          private-key: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - id: gate
+        run: python3 .github/scripts/conflict_gate.py
+        env:
+          AUTHORS: ${{ vars.CONFLICT_AUTHORS }}
+          GH_TOKEN: ${{ steps.fixer.outputs.token }}
+
+  solve:
+    name: "#${{ matrix.pull.number }}"
+    needs: find
+    if: needs.find.outputs.pulls != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        pull: ${{ fromJSON(needs.find.outputs.pulls) }}
+    uses: ./.github/workflows/conflict-solver.yml
+    with:
+      number: ${{ matrix.pull.number }}
+      branch: ${{ matrix.pull.branch }}
+      base_ref: ${{ matrix.pull.base_ref }}
+      head: ${{ matrix.pull.head }}
+      base: ${{ matrix.pull.base }}
+      claude: ${{ matrix.pull.claude }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      LUCY_FIXER_PRIVATE_KEY: ${{ secrets.LUCY_FIXER_PRIVATE_KEY }}
