@@ -2,7 +2,6 @@ mod detail;
 mod footer;
 mod glyph;
 mod launch;
-mod status;
 mod tree;
 
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -12,8 +11,6 @@ use ratatui::widgets::{Block, Clear, Paragraph, Tabs};
 use ratatui::Frame;
 
 use crate::app::{App, Panel, Picker, Tab};
-
-const TABS_WIDTH: u16 = 16;
 
 pub fn launch_height(height: u16) -> u16 {
     height.saturating_sub(1)
@@ -94,10 +91,7 @@ fn draw_tabs(frame: &mut Frame, area: Rect, app: &App) {
                 .add_modifier(Modifier::BOLD | Modifier::REVERSED),
         )
         .divider("│");
-    let [left, right] =
-        Layout::horizontal([Constraint::Length(TABS_WIDTH), Constraint::Min(0)]).areas(area);
-    frame.render_widget(tabs, left);
-    status::draw(frame, right, app);
+    frame.render_widget(tabs, area);
 }
 
 fn fit(text: &str, room: usize) -> String {
@@ -115,7 +109,10 @@ fn fit(text: &str, room: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use lucyd_proto::{ActiveState, ArgInfo, InstanceInfo, ModuleInfo, UnitKind, UnitSummary};
+    use lucyd_proto::{
+        ActiveState, ArgInfo, Dependencies, InstanceInfo, ModuleInfo, UnitDetail, UnitKind,
+        UnitSummary,
+    };
     use ratatui::backend::TestBackend;
     use ratatui::Terminal;
 
@@ -218,6 +215,29 @@ mod tests {
     }
 
     #[test]
+    fn the_log_of_a_unit_leaves_out_the_reports_for_the_panel() {
+        let mut app = with_unit("oak_camera.camera");
+        app.tab = Tab::Units;
+        app.detail = Some(UnitDetail {
+            summary: app.modules[0].units[1].clone(),
+            exec: vec![],
+            cwd: None,
+            pid: None,
+            since_unix_ms: None,
+            exit_code: None,
+            reason: None,
+            timer: None,
+            dependencies: Dependencies::default(),
+            logs: vec!["Compiling".into(), r#"progress: {"total": 1}"#.into()],
+        });
+        let text = screen(&app);
+        assert!(
+            text.contains("Compiling") && !text.contains("progress: "),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn the_tools_section_shows_only_when_a_tool_is_installed() {
         assert!(!screen(&app()).contains("  Tools"));
         let text = screen(&with_unit("oak_camera.camera"));
@@ -249,6 +269,25 @@ mod tests {
         let text = screen(&app);
         assert!(text.contains("> Backend  Emulator"), "{text}");
         assert!(!text.contains("[x] Emulator"), "{text}");
+    }
+
+    #[test]
+    fn a_folded_backend_leaves_the_headless_choice_out() {
+        let mut app = with_unit("gazebo.window@");
+        let mut modules = app.modules.clone();
+        let simulation = UnitSummary {
+            name: "lucy.simulation@".into(),
+            ..modules[0].units[0].clone()
+        };
+        modules[0].units.push(simulation);
+        app.update(Input::Modules(modules));
+        app.launch.headless = true;
+        let text = screen(&app);
+        assert!(text.contains("[x] Headless"), "{text}");
+        app.update(Input::Key(Key::Left));
+        let text = screen(&app);
+        assert!(text.contains("> Backend  Emulator"), "{text}");
+        assert!(!text.contains("Headless"), "{text}");
     }
 
     #[test]

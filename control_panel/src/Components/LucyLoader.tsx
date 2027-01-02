@@ -28,7 +28,6 @@ export interface LucyLoaderProps {
     compact?: boolean;
     /** Show the spinner animation. */
     showSpinner?: boolean;
-    children?: React.ReactNode;
 }
 
 /**
@@ -42,7 +41,6 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
     detail,
     compact = false,
     showSpinner = true,
-    children,
 }) => {
     const { connect, connectionStatus } = useRosConnection();
 
@@ -78,7 +76,7 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
                 {detail ? (
                     <Text
                         style={{
-                            color: 'var(--color-text-secondary)',
+                            color: 'var(--color-text-primary)',
                             fontFamily: fonts.mono,
                             fontSize: 12,
                             marginTop: 8,
@@ -109,7 +107,6 @@ export const LucyLoader: React.FC<LucyLoaderProps> = ({
                         CONNECT
                     </Button>
                 )}
-                {children}
             </div>
         </div>
     );

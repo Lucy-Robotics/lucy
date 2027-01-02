@@ -285,8 +285,9 @@ fn the_api_starts_once_the_robot_config_answers() {
     assert!(sim.defs["core.config@arm"].ready.is_some());
 }
 
-const HARDWARE_STACK: [&str; 10] = [
+const HARDWARE_STACK: [&str; 11] = [
     "hardware.stack@arm",
+    "hardware.usb_access@arm",
     "hardware.urdf@arm",
     "core.rsp@arm",
     "hardware.calibrated@arm",

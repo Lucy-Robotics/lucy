@@ -3,50 +3,30 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { Dropdown, Tooltip } from 'antd';
-import { DownOutlined, LoadingOutlined } from '@ant-design/icons';
 import { robotLabel } from '../../Utils/robotPackages';
 import type { RobotList } from '../../Utils/robotPackages';
-import { HUD_TOOLTIP_DELAY_S } from './ControlToggleButton';
+import { LaunchMenuButton } from './LaunchMenuButton.tsx';
 import { robotSwitchMenu } from '../../Utils/robotSwitchMenu.ts';
 
 interface RobotMenuButtonProps {
+    /** Empty while no robot is chosen. */
     robotPackage: string;
     robots: RobotList | null;
     switchingTo: string | null;
+    isLoading?: boolean;
     blockedReason: string | null;
     onSelect: (robotPackage: string) => void;
     onManage: () => void;
 }
 
-export const RobotMenuButton = ({ robotPackage, robots, switchingTo, blockedReason, onSelect, onManage }: RobotMenuButtonProps) => {
-    const name = robotLabel(switchingTo ?? robotPackage, robots?.names);
-    const reason = blockedReason ?? (robots ? null : 'Waiting for the robot list');
-    const button = (
-        <button
-            type="button"
-            className="chamfer-box robot-menu-btn"
-            disabled={reason !== null}
-            aria-label={`Robot: ${name}`}
-            aria-haspopup={reason === null ? 'menu' : undefined}
-        >
-            {switchingTo && <LoadingOutlined className="robot-menu-icon" />}
-            <span className="robot-menu-name">{name}</span>
-            <DownOutlined className="robot-menu-caret" />
-        </button>
-    );
-    return (
-        <Tooltip placement="bottomLeft" title={reason ?? 'Switch or manage robots'} mouseEnterDelay={HUD_TOOLTIP_DELAY_S}>
-            {/* A disabled button fires no pointer events, so the wrapper carries the tooltip. */}
-            <span className="robot-menu-slot">
-                {reason === null && robots ? (
-                    <Dropdown menu={robotSwitchMenu(robots, onSelect, onManage)} trigger={['click']} placement="bottomLeft">
-                        {button}
-                    </Dropdown>
-                ) : button}
-            </span>
-        </Tooltip>
-    );
-};
+export const RobotMenuButton = ({ robotPackage, robots, switchingTo, isLoading, blockedReason, onSelect, onManage }: RobotMenuButtonProps) => (
+    <LaunchMenuButton
+        kind="Robot"
+        name={robotLabel(switchingTo ?? robotPackage, robots?.names)}
+        menu={robots ? robotSwitchMenu({ ...robots, active: switchingTo ?? robots.active }, onSelect, onManage) : {}}
+        isLoading={isLoading}
+        blockedReason={blockedReason ?? (robots ? null : 'Waiting for the robot list')}
+    />
+);
 
 export default RobotMenuButton;

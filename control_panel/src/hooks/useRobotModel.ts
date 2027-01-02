@@ -94,10 +94,16 @@ export interface UseRobotModelReturn {
     /** Mesh-load progress in [0, 1]; 0 until the first mesh is queued. */
     progress: number;
     error: string | null;
+    /** The robot publishes its description now: a model kept from before may be another robot's. */
+    isDescribed: boolean;
     reload: () => void;
 }
 
-export function useRobotModel(): UseRobotModelReturn {
+/**
+ * `isExpected` is false while no robot is there to describe itself, so its silence is no error.
+ * While `isHeld`, the next model loads out of sight and `robot` stays the one on screen.
+ */
+export function useRobotModel(isExpected = true, isHeld = false): UseRobotModelReturn {
     const [robot, setRobot] = useState<URDFRobot | null>(
         globalCache.ready ? globalCache.robot : null,
     );
@@ -105,6 +111,7 @@ export function useRobotModel(): UseRobotModelReturn {
     const [loadingStatus, setLoadingStatus] = useState('');
     const [progress, setProgress] = useState(0);
     const [error, setError] = useState<string | null>(null);
+    const [isDescribed, setIsDescribed] = useState(() => RobotDescriptionHandler.getInstance().urdf !== null);
 
     // The URDF string most recently parsed — guards against re-parsing the same
     // model when it is delivered again (e.g. after a reconnect).
@@ -115,6 +122,15 @@ export function useRobotModel(): UseRobotModelReturn {
     const runRef = useRef(0);
     const streamsRef = useRef<AbortController | null>(null);
     const robotRef = useRef<URDFRobot | null>(robot);
+    const isParsingRef = useRef(false);
+
+    const shownRef = useRef<URDFRobot | null>(robot);
+    const shownRobot = isHeld ? shownRef.current : robot;
+    useEffect(() => {
+        const previous = shownRef.current;
+        shownRef.current = shownRobot;
+        if (previous && previous !== shownRobot && previous !== robotRef.current) disposeRobot(previous);
+    }, [shownRobot]);
 
     const showRobot = useCallback((next: URDFRobot | null) => {
         const previous = robotRef.current;
@@ -122,7 +138,8 @@ export function useRobotModel(): UseRobotModelReturn {
         setRobot(next);
         if (previous && previous !== next) {
             if (globalCache.ready && globalCache.robot === previous) globalCache = { ready: false };
-            disposeRobot(previous);
+            // The one on screen is freed once it left it.
+            if (previous !== shownRef.current) disposeRobot(previous);
         }
     }, []);
 
@@ -139,6 +156,7 @@ export function useRobotModel(): UseRobotModelReturn {
         }
 
         try {
+            isParsingRef.current = true;
             setLoading(true);
             setProgress(0);
             setError(null);
@@ -172,7 +190,11 @@ export function useRobotModel(): UseRobotModelReturn {
             const baseFirst = [...depthOf].sort(([, a], [, b]) => a - b).map(([path]) => path);
             const meshOf = openMeshSource(baseFirst, quality, streams.signal);
             const loader = new URDFLoader();
-            loader.loadMeshCb = (path, _manager, done) => {
+            loader.loadMeshCb = (path, _manager, material, onLoad) => {
+                const done: typeof onLoad = (mesh, error) => {
+                    if (mesh instanceof THREE.Mesh) mesh.material = material;
+                    onLoad(mesh, error);
+                };
                 taskPaths.push(path);
                 tasks.push(async () => {
                     if (stale()) return;
@@ -277,14 +299,17 @@ export function useRobotModel(): UseRobotModelReturn {
                 `[useRobotModel] Done — ${linkCount} links, ${jointCount} joints ` +
                 `(${actuated} actuated), ${total - failed}/${total} meshes`,
             );
+            isParsingRef.current = false;
             setLoadingStatus('Done');
             setProgress(1);
             setLoading(false);
 
         } catch (err) {
             if (stale()) return;
+            isParsingRef.current = false;
             // Clear the in-flight guard so a retry (or topic re-delivery) re-parses.
             loadedUrdfRef.current = null;
+            showRobot(null);
             setError(err instanceof Error ? err.message : 'Failed to load robot model');
             setLoading(false);
         }
@@ -295,8 +320,8 @@ export function useRobotModel(): UseRobotModelReturn {
 
         // If nothing arrives in time, the robot description topic is probably
         // not being published — surface an actionable hint instead of spinning.
-        const timeout = window.setTimeout(() => {
-            if (cancelled || globalCache.ready) return;
+        const timeout = !isExpected ? undefined : window.setTimeout(() => {
+            if (cancelled) return;
             setError(
                 'No URDF received on /robot_description.\n' +
                 'Connect to the ROS bridge and make sure robot_state_publisher is running\n' +
@@ -307,18 +332,25 @@ export function useRobotModel(): UseRobotModelReturn {
 
         const unsubscribe = RobotDescriptionHandler.getInstance().subscribe((urdf) => {
             if (cancelled) return;
+            setIsDescribed(urdf !== null);
             if (!urdf) {
+                setError(null);
                 // Disconnected / not published yet. Keep any cached model on
                 // screen; otherwise show the waiting state.
                 if (!globalCache.ready) {
+                    loadedUrdfRef.current = null;
                     setLoading(true);
                     setLoadingStatus('Waiting for robot description from ROS…');
                 }
                 return;
             }
             window.clearTimeout(timeout);
+            setError(null);
             const modelKey = `${quality}\n${urdf}`;
-            if (modelKey === loadedUrdfRef.current) return; // already parsed this model
+            if (modelKey === loadedUrdfRef.current) { // already parsed this model
+                if (!isParsingRef.current) setLoading(false);
+                return;
+            }
             void parseAndLoad(urdf, modelKey);
         });
 
@@ -327,7 +359,7 @@ export function useRobotModel(): UseRobotModelReturn {
             window.clearTimeout(timeout);
             unsubscribe();
         };
-    }, [parseAndLoad, reloadToken, quality]);
+    }, [parseAndLoad, reloadToken, quality, isExpected]);
 
     const reload = useCallback(() => {
         // Re-running the hook alone would not touch the bridge subscription.
@@ -344,5 +376,5 @@ export function useRobotModel(): UseRobotModelReturn {
         setReloadToken(t => t + 1);
     }, [showRobot]);
 
-    return { robot, loading, loadingStatus, progress, error, reload };
+    return { robot: shownRobot, loading, loadingStatus, progress, error, isDescribed, reload };
 }

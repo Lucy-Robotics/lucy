@@ -6,31 +6,47 @@
 import { act, render, wait, waitFor } from './react-harness.ts';
 import assert from 'node:assert/strict';
 import React from 'react';
-import ROSLIB from 'roslib';
+import { fakeRosConnection } from './fakeRosConnection.ts';
+import { HARDWARE_CONFIG } from './fixtures/backendReplies.ts';
 
-const { RosService } = await import('../src/Services/ros/ros.service.ts');
+const { ActiveHardwareRosProvider } = await import('../src/contexts/ActiveHardwareRosContext.tsx');
 const { JointEffortDebug } = await import('../src/Components/JointEffortDebug.tsx');
 const { MotorOverheatContext } = await import('../src/contexts/MotorOverheatContext.ts');
 const { overheatMock } = await import('../src/Services/overheatMock.ts');
 
-const fakeRos = new ROSLIB.Ros({});
-fakeRos.callOnConnection = () => {};
-RosService.getInstance().ros = fakeRos;
+const ACTUATORS_YAML = `
+actuators:
+  - { id: pitch, urdf_joint: Pitch, model: sts3215/12v_345 }
+  - { id: elbow, urdf_joint: Elbow, model: sts3215/7v4_345 }
+  - { id: jaw, urdf_joint: Jaw }
+`;
+const ACTUATOR_MODELS_YAML = `
+sts3215/12v_345: { stall_torque_nm: 2.94, stall_current_a: 2.7 }
+sts3215/7v4_345: { stall_torque_nm: 1.91, stall_current_a: 2.5 }
+`;
+const connection = fakeRosConnection({
+    services: { '/config/get': { ...HARDWARE_CONFIG(ACTUATORS_YAML), actuator_models_yaml: ACTUATOR_MODELS_YAML } },
+});
 
 const overheat = { temperatures: new Map([['Pitch', 44], ['Elbow', 31]]), trippedJoints: new Set<string>(), canContinue: false, continueWithOverheat: () => {} };
-const panel = await render(React.createElement(MotorOverheatContext.Provider, { value: overheat }, React.createElement(JointEffortDebug, { isConnected: true })));
+const panel = await render(React.createElement(ActiveHardwareRosProvider, null,
+    React.createElement(MotorOverheatContext.Provider, { value: overheat }, React.createElement(JointEffortDebug, { isConnected: true }))));
+await connection.setConnection('connected');
 assert.equal(panel.container.querySelector('table'), null, 'no table before the first reading');
 
-fakeRos.emit('/dynamic_joint_states', {
-    joint_names: ['Pitch', 'Elbow'],
+await connection.receiveMessage('/dynamic_joint_states', {
+    joint_names: ['Pitch', 'Elbow', 'Jaw'],
     interface_values: [
         { interface_names: ['load', 'current', 'effort', 'temperature', 'voltage'], values: [0.25, 2.7, 1.5, 45, 12.2] },
-        { interface_names: ['load', 'current', 'effort', 'temperature', 'voltage'], values: [-0.05, 0, 0, 30, 0] },
+        { interface_names: ['load', 'current', 'effort', 'temperature', 'voltage'], values: [-0.05, 2.5, 0, 30, 0] },
+        { interface_names: ['load', 'current'], values: [0, 1] },
     ],
 });
-assert.ok(await waitFor(() => panel.container.querySelectorAll('tbody tr').length === 2), 'one row per joint once readings arrive');
-const pitch = [...panel.container.querySelectorAll('tbody tr')[0].querySelectorAll('td')].map((cell) => cell.textContent);
-assert.deepEqual(pitch, ['Pitch', '0.250', '2.700', '1.500', '2.940', '45', '44', '12.2'], 'a row shows load, current, effort, I×Kt, raw and median temperature, and supply voltage');
+assert.ok(await waitFor(() => panel.container.querySelectorAll('tbody tr').length === 3), 'one row per joint once readings arrive');
+const cells = (row: number) => [...panel.container.querySelectorAll('tbody tr')[row].querySelectorAll('td')].map((cell) => cell.textContent);
+assert.deepEqual(cells(0), ['Pitch', '0.250', '2.700', '1.500', '2.940', '45', '44', '12.2'], 'a row shows load, current, effort, I×Kt, raw and median temperature, and supply voltage');
+assert.equal(cells(1)[4], '1.910', 'I×Kt uses the servo fitted on the joint');
+assert.equal(cells(2)[4], '-', 'no I×Kt for a joint whose actuator has no known model');
 
 const button = (label: string) => [...panel.container.querySelectorAll('button')].find((b) => b.textContent === label) as HTMLButtonElement;
 assert.ok(button('CLEAR').disabled, 'nothing to clear before a mock');

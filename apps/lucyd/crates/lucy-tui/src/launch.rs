@@ -8,10 +8,10 @@ use std::time::{Duration, Instant};
 
 use lucyd_proto::{ActiveState, Command, JobKind, UnitSummary};
 
-use crate::app::{App, Key, Link as Daemon};
+use crate::app::{App, Key};
 use crate::catalog::{
     stage, unit_rank, Link, Section, ADD_INTERFACE, ADD_ROBOT, DEFAULT_ROBOT, HARDWARE_UNIT,
-    PANEL_SESSION, PANEL_UNIT, PANEL_URL,
+    PANEL_SESSION, PANEL_UNIT, PANEL_URL, SIMULATION_UNIT, WINDOW_UNIT,
 };
 use crate::last_robot::LastRobot;
 
@@ -23,6 +23,8 @@ pub enum Row<'a> {
     Section(Section),
     Unit(&'a UnitSummary),
     Robot(&'a str),
+    /// Under Gazebo: whether it runs without its window.
+    Headless,
     Link(Link),
 }
 
@@ -76,6 +78,7 @@ pub struct Launch {
     height: Option<u16>,
     pub last: Option<LastRobot>,
     pub last_changed: bool,
+    pub headless: bool,
     autostarted: bool,
     /// Units, or keys of starts lucyd has not answered yet, that should end up on or off.
     expects: BTreeMap<String, bool>,
@@ -213,7 +216,15 @@ impl App {
                 .chain([Row::Link(ADD_ROBOT)])
                 .collect(),
             Section::Interfaces => units().chain([Row::Link(ADD_INTERFACE)]).collect(),
-            Section::Backend | Section::Tools => units().collect(),
+            Section::Backend => units()
+                .flat_map(|row| {
+                    let has_window = matches!(row, Row::Unit(unit) if unit.name == SIMULATION_UNIT)
+                        && self.unit(WINDOW_UNIT).is_some();
+                    [Some(row), has_window.then_some(Row::Headless)]
+                })
+                .flatten()
+                .collect(),
+            Section::Tools => units().collect(),
         }
     }
 
@@ -304,12 +315,15 @@ impl App {
                 .map(|(_, name)| name)
                 .filter(|name| self.robot_of(name) == *robot)
                 .collect(),
-            Row::Section(_) | Row::Link(_) => vec![],
+            Row::Section(_) | Row::Link(_) | Row::Headless => vec![],
         }
     }
 
     pub fn is_checked(&self, row: &Row) -> bool {
-        !self.units_behind(row).is_empty()
+        match row {
+            Row::Headless => self.launch.headless,
+            _ => !self.units_behind(row).is_empty(),
+        }
     }
 
     pub fn is_dimmed(&self, row: &Row) -> bool {
@@ -333,7 +347,7 @@ impl App {
                         && (backends.iter())
                             .any(|unit| known.instance_of.as_deref() == Some(&unit.name))
                 }
-                Row::Section(_) | Row::Link(_) => false,
+                Row::Section(_) | Row::Link(_) | Row::Headless => false,
             })
             .find_map(status_of)
     }
@@ -406,6 +420,7 @@ impl App {
                 }
                 _ if matches!(key, Key::Left | Key::Right) => {}
                 Row::Link(link) => self.launch.open = Some(Page::Link(link)),
+                Row::Headless => return self.toggle_headless(),
                 Row::Unit(_) | Row::Robot(_) => return self.toggle(),
             },
             Key::Char('o' | 'O') if self.panel_runs() => self.launch.open = Some(Page::Panel),
@@ -415,10 +430,33 @@ impl App {
         vec![]
     }
 
-    fn toggle(&mut self) -> Vec<Command> {
-        if !matches!(self.link, Daemon::Connected { .. }) {
-            return vec![];
+    /// Remembered for the next simulations, and applied to the ones that run.
+    fn toggle_headless(&mut self) -> Vec<Command> {
+        self.launch.headless = !self.launch.headless;
+        let of_template = |template: &str| -> Vec<&str> {
+            self.units()
+                .filter(|unit| unit.instance_of.as_deref() == Some(template) && live(unit))
+                .filter_map(|unit| instance(&unit.name))
+                .collect()
+        };
+        if self.launch.headless {
+            let windows = of_template(WINDOW_UNIT).into_iter();
+            return windows
+                .map(|instance| Command::Stop {
+                    unit: format!("{WINDOW_UNIT}{instance}"),
+                })
+                .collect();
         }
+        let simulations = of_template(SIMULATION_UNIT).into_iter();
+        simulations
+            .map(|instance| Command::Start {
+                unit: format!("{WINDOW_UNIT}{instance}"),
+                args: vec![],
+            })
+            .collect()
+    }
+
+    fn toggle(&mut self) -> Vec<Command> {
         let rows = self.launch_rows();
         let row = rows[self.launch.cursor.min(rows.len() - 1)];
         let planned = if self.is_checked(&row) {

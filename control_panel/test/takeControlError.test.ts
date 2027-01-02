@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
+import { HARDWARE_CONFIG } from './fixtures/backendReplies.ts';
 import { RobotControlPanel } from '../src/Pages/RobotControlPanel.tsx';
 import { ActiveHardwareRosProvider } from '../src/contexts/ActiveHardwareRosContext.tsx';
 import { PaginatedCategoriesProvider } from '../src/contexts/PaginatedCategoriesContext.tsx';
@@ -53,5 +54,21 @@ test('take control is greyed out with the reason while the stack is not ready', 
     const { toggle, error, done } = await renderControlPage({}, { ...RUNNING, ready: false, index: 7, label: 'Activating controllers' });
     assert.equal(toggle()!.disabled, true);
     assert.equal(error()!.textContent, 'Lucy is not ready (Activating controllers)');
+    await done();
+});
+
+test('a configuration that does not load is said in the toolbar, with Retry, and keeps take control away', async () => {
+    let isBroken = true;
+    const { toggle, done } = await renderControlPage({
+        '/config/get': () => (isBroken ? { success: false, message: 'active.yaml is not valid' } : HARDWARE_CONFIG()),
+    });
+    const notice = () => document.querySelector('.viewer-toolbar-alerts .wait-problem');
+    assert.ok(await waitFor(() => !!notice()));
+    assert.match(notice()!.textContent!, /Robot configuration not loaded/);
+    assert.equal(toggle()!.disabled, true);
+    isBroken = false;
+    await act(async () => notice()!.querySelector('button')!.click());
+    assert.ok(await waitFor(() => !toggle()!.disabled));
+    assert.equal(notice(), null);
     await done();
 });

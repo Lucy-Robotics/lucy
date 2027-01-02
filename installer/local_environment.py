@@ -39,23 +39,27 @@ def ensure(root: Path, features: List[str]) -> bool:
     return True
 
 
+def is_only_edit(root: Path) -> bool:
+    """Whether the `local` line is all that changed in the pixi.toml of this clone."""
+    text = (Path(root) / MANIFEST).read_text(encoding="utf-8")
+    tracked = LOCAL_LINE.sub("", text)
+    return tracked != text and tracked == committed(root, MANIFEST)
+
+
 def restore(root: Path, run: Callable = subprocess.call) -> bool:
     """Put back the tracked pixi.toml and pixi.lock of a git clone whose only manifest edit is the `local` line.
 
     Fetches first: offline, the clone keeps its `local` environment and still starts."""
     root = Path(root)
-    manifest = root / MANIFEST
-    if not (root / ".git").exists() or not manifest.is_file():
+    if not (root / ".git").exists() or not (root / MANIFEST).is_file():
         return False
-    text = manifest.read_text(encoding="utf-8")
-    tracked = LOCAL_LINE.sub("", text)
-    if tracked == text or tracked != _committed_manifest(root) or run(["git", "fetch"], cwd=str(root)) != 0:
+    if not is_only_edit(root) or run(["git", "fetch"], cwd=str(root)) != 0:
         return False
     return run(["git", "checkout", "--", MANIFEST, "pixi.lock"], cwd=str(root)) == 0
 
 
-def _committed_manifest(root: Path) -> str:
-    return subprocess.run(["git", "show", f"HEAD:{MANIFEST}"], cwd=str(root), capture_output=True,
+def committed(root: Path, name: str) -> str:
+    return subprocess.run(["git", "show", f"HEAD:{name}"], cwd=str(root), capture_output=True,
                           encoding="utf-8").stdout
 
 

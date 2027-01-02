@@ -84,10 +84,28 @@ export interface PanelModule {
 }
 
 // A missing module folder is simply not in the build. Core never imports a module any other way.
-const MODULES = Object.values(import.meta.glob<PanelModule>(
+const BUILT = import.meta.glob<PanelModule>(
     '../../../modules/addons/*/panel/index.tsx',
     { eager: true, import: 'default' },
-));
+);
+
+/** The panel of the packages holds every module and its page lists the installed ones. Vite builds only those. */
+export function installedModules<T>(built: Record<string, T>, installed?: string[]): T[] {
+    return Object.entries(built)
+        .filter(([path]) => !installed || installed.includes(path.split('/').at(-3) ?? ''))
+        .map(([, module]) => module);
+}
+
+const MODULES = installedModules(BUILT, (globalThis as { LUCY_MODULES?: string[] }).LUCY_MODULES);
+
+/** Whether `html`, the page Lucy serves now, shows other addons than this one, or was built since. */
+export function isAnotherPage(html: string): boolean {
+    const installed = /LUCY_MODULES=(\[[^\]]*\])/.exec(html)?.[1];
+    const served = installed ? installedModules(BUILT, JSON.parse(installed) as string[]) : MODULES;
+    if (served.length !== MODULES.length || served.some((module, i) => module !== MODULES[i])) return true;
+    const script = document.querySelector('script[src*="/assets/"]')?.getAttribute('src');
+    return !!script && html.includes('/assets/') && !html.includes(script);
+}
 
 const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
 

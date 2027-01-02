@@ -20,13 +20,17 @@ function roslibGlobalThis(): Plugin {
 const SRC = fileURLToPath(new URL("./src", import.meta.url));
 const ADDONS = fileURLToPath(new URL("../modules/addons/", import.meta.url)).replaceAll("\\", "/");
 
+// In an installed Lucy, the addons of the user are links to their folder, and Vite names files by their real path.
+const ADDON_FOLDERS = [ADDONS, ...fs.readdirSync(ADDONS).map((name) => `${fs.realpathSync(ADDONS + name).replaceAll("\\", "/")}/`)];
+
 // Addons (../modules/addons/*/panel) have no node_modules: resolve their packages from here.
 function addonPackages(): Plugin {
   return {
     name: "addon-packages",
     enforce: "pre",
     resolveId(source, importer, options) {
-      if (!importer?.replaceAll("\\", "/").startsWith(ADDONS) || /^[./\0]|^\w:/.test(source)) return;
+      const file = importer?.replaceAll("\\", "/");
+      if (!ADDON_FOLDERS.some((folder) => file?.startsWith(folder)) || /^[./\0]|^\w:/.test(source)) return;
       return this.resolve(source, `${SRC}/main.tsx`, { ...options, skipSelf: true });
     },
   };
@@ -37,9 +41,11 @@ const CATALOG_ID = "virtual:lucy-catalog";
 
 type CatalogModule = { id: string; name: string; module_type: string; description: string };
 
-export function catalogModules(text: string): CatalogModule[] {
-  const { modules } = JSON.parse(text) as { modules: CatalogModule[] };
-  return modules.map(({ id, name, module_type, description }) => ({ id, name, module_type, description }));
+/** The modules of Lucy (installer/modules.json), then those of the user (.lucy/installed.json). */
+export function catalogModules(catalog: string, installed = "{}"): CatalogModule[] {
+  const { modules } = JSON.parse(catalog) as { modules: CatalogModule[] };
+  const { user = [] } = JSON.parse(installed) as { user?: CatalogModule[] };
+  return [...modules, ...user].map(({ id, name, module_type, description }) => ({ id, name, module_type, description }));
 }
 
 function moduleCatalog(): Plugin {
@@ -48,8 +54,9 @@ function moduleCatalog(): Plugin {
     resolveId: (source) => (source === CATALOG_ID ? `\0${CATALOG_ID}` : undefined),
     load(id) {
       if (id !== `\0${CATALOG_ID}`) return;
-      this.addWatchFile(CATALOG);
-      const modules = fs.existsSync(CATALOG) ? catalogModules(fs.readFileSync(CATALOG, "utf8")) : [];
+      [CATALOG, SELECTION].forEach((file) => this.addWatchFile(file));
+      const installed = fs.existsSync(SELECTION) ? fs.readFileSync(SELECTION, "utf8") : undefined;
+      const modules = fs.existsSync(CATALOG) ? catalogModules(fs.readFileSync(CATALOG, "utf8"), installed) : [];
       return `export default ${JSON.stringify(modules)};`;
     },
   };

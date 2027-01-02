@@ -41,6 +41,16 @@ name = "robot"
 kind = "module"
 module_type = "robot"
 
+[units."physics@"]
+type = "service"
+exec = {one}
+
+[[units."physics@".args]]
+name = "robot"
+kind = "module"
+module_type = "robot"
+module_files = ["gazebo.yaml"]
+
 [units."pair@"]
 type = "service"
 exec = {show}
@@ -418,6 +428,24 @@ async fn the_listing_tells_what_each_template_takes() {
     assert_eq!(args[1].name, "world");
     assert_eq!(args[1].choices, ["cube", "default"]);
     assert_eq!(args[1].default.as_deref(), Some("default"));
+    daemon.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_module_without_the_files_a_template_needs_is_refused() {
+    let workspace = workspace();
+    std::fs::write(workspace.file("robots/so_arm101_urdf/gazebo.yaml"), "").unwrap();
+    let daemon = Daemon::start(&workspace).await;
+    let args = daemon.detail("demo.physics@").await.summary.args;
+    assert_eq!(args[0].refused, ["inmoov_urdf"]);
+    let tool = daemon.detail("demo.tool@").await.summary.args;
+    assert!(tool[0].refused.is_empty());
+    let error = start(&daemon, "demo.physics@", &["inmoov_urdf"])
+        .await
+        .unwrap_err();
+    assert!(error.contains("has no `gazebo.yaml`"), "{error}");
+    let unit = start(&daemon, "demo.physics@", &["so_arm101_urdf"]).await;
+    assert_eq!(unit.unwrap(), "demo.physics@so_arm101_urdf");
     daemon.shutdown().await;
 }
 

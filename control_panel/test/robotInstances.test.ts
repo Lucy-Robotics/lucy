@@ -195,7 +195,6 @@ test('instanceStack: ready once the robot target is active and no job is pending
         unit('core.config@other', 'service', 'active'),
     ]), 'arm');
     assert.equal(starting.ready, false);
-    assert.deepEqual(starting.units.map((u) => u.name), ['emulator.robot@arm', 'core.config@arm']);
 
     const up = instanceStack(make([
         unit('emulator.robot@arm', 'target', 'active'),

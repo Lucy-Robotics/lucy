@@ -166,14 +166,23 @@ impl Registry {
                         "argument `{value}` is module `{}` of type `{}`, expected type `{expected}`",
                         found.id, found.module_type
                     )),
-                    _ => Ok(()),
+                    _ => match missing_file(found, decl) {
+                        Some(file) => Err(format!(
+                            "argument `{value}` is module `{}`, which has no `{file}`",
+                            found.id
+                        )),
+                        None => Ok(()),
+                    },
                 }
             }
             ArgKind::CatalogModule => {
-                if self.module(value).is_some() || self.absent.contains_key(value) {
-                    Ok(())
-                } else {
-                    Err(format!("argument `{value}` is not a module of the catalog"))
+                let unknown = value
+                    .split('+')
+                    .map(|id| id.strip_prefix('-').unwrap_or(id))
+                    .find(|id| self.module(id).is_none() && !self.absent.contains_key(*id));
+                match unknown {
+                    Some(id) => Err(format!("argument `{id}` is not a module of the catalog")),
+                    None => Ok(()),
                 }
             }
             ArgKind::File => {
@@ -200,9 +209,19 @@ impl Registry {
                     ArgKind::Module => decl.module_type.clone(),
                     ArgKind::CatalogModule | ArgKind::File => None,
                 },
+                refused: self.refused(decl),
                 choices: self.choices(module, decl),
                 default: decl.default.clone(),
             })
+            .collect()
+    }
+
+    fn refused(&self, decl: &ArgSpec) -> Vec<String> {
+        self.modules
+            .iter()
+            .filter(|module| decl.module_type.as_ref() == Some(&module.module_type))
+            .filter(|module| missing_file(module, decl).is_some())
+            .map(|module| module.id.clone())
             .collect()
     }
 
@@ -316,6 +335,11 @@ impl Registry {
         };
         (!not_installed).then(|| format!("default of `{}`: {error}", decl.name))
     }
+}
+
+fn missing_file<'a>(module: &ModuleManifest, decl: &'a ArgSpec) -> Option<&'a String> {
+    let mut files = decl.module_files.iter();
+    files.find(|file| !module.dir.join(file).is_file())
 }
 
 fn instance_problem(name: &UnitName, spec: &UnitSpec) -> Option<String> {

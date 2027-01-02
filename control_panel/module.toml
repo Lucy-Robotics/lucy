@@ -4,14 +4,14 @@ requires = ["core"]
 
 [units.dev]
 type = "service"
-description = "Vite dev server of the control panel"
+description = "The control panel: built, or served by Vite in a compiled clone"
 tags = ["tools"]
-exec = ["yarn", "dev"]
+exec = ["python", "serve.py"]
 restart_on = ["addon"]
 restart = "on-failure"
 restart_sec = 2
 
-# What ./lucy starts: holds the panel up while backends start and stop from its
+# What lucy starts: holds the panel up while backends start and stop from its
 # robot menu (stopping lucy.emulator@ otherwise takes the panel it wants down).
 [units.session]
 type = "target"

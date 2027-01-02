@@ -36,6 +36,16 @@ class ConfigStorePathsMixin:
     def lerobot_json_path(self, config_name: str) -> Path:
         return self._named_path(config_name).with_suffix(".lerobot.json")
 
+    def files_revision(self) -> tuple:
+        return tuple(
+            sorted(
+                (str(path), path.stat().st_mtime_ns)
+                for folder in (self.config_dir, self.named_dir)
+                for path in folder.iterdir()
+                if path.is_file()
+            )
+        )
+
     def ensure_layout(self) -> None:
         self.config_dir.mkdir(parents=True, exist_ok=True)
         self.named_dir.mkdir(parents=True, exist_ok=True)

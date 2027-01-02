@@ -74,5 +74,5 @@ def test_shell_repo_roots_hold_pixi_toml(script, var):
 
 
 def test_the_root_lucy_wrapper_runs_an_existing_script():
-    script = re.search(r'"\$\(dirname "\$0"\)/([^"]+)"', (REPO / "lucy").read_text()).group(1)
+    script = re.search(r'^exec .*"\$\(dirname "\$0"\)/([^"]+)"', (REPO / "lucy").read_text(), re.M).group(1)
     assert (REPO / script).is_file(), script

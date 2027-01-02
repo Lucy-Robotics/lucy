@@ -29,10 +29,11 @@ def make_reload(
     cancelled: Callable[[], bool],
 ) -> Callable[[], tuple[bool, str]]:
     def reload() -> tuple[bool, str]:
+        progress(phase="reload", progress=0.0, detail="restarting control stack")
         if not client.wait_for_service(timeout_sec=timeout_seconds):
             return False, f"service {service} not available"
-
-        progress(phase="reload", progress=0.0, detail="restarting control stack")
+        if cancelled():
+            return False, "reload cancelled"
         future = client.call_async(Trigger.Request())
 
         # The reload client lives in its own ReentrantCallbackGroup, so the
@@ -139,9 +140,9 @@ def make_lucyd_reload(
         return detail is not None and not _dependency_failure(detail.get("reason"))
 
     def reload() -> tuple[bool, str]:
+        progress(phase="reload", progress=0.0, detail=f"restarting {unit} via lucyd")
         if cancelled():
             return False, "reload cancelled"
-        progress(phase="reload", progress=0.0, detail=f"restarting {unit} via lucyd")
         try:
             hard, watched, since, reasons = closure()
             before = snapshot(watched)

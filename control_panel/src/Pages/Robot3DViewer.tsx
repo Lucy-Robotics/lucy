@@ -9,6 +9,7 @@ import { OrbitControls, Grid, PerspectiveCamera, OrthographicCamera } from '@rea
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import type { URDFRobot } from 'urdf-loader';
+import { MoreOutlined } from '@ant-design/icons';
 import { Grid as AntGrid, Slider, Tooltip, Typography } from 'antd';
 import { RobotFKModel } from '../Components/RobotFKModel';
 import { JointRotationGizmo } from '../Components/JointRotationGizmo';
@@ -23,10 +24,11 @@ import { setGhostVisible, useGhostVisible } from '../hooks/useGhostVisible';
 import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
 import { useGhostOpacity } from '../hooks/useGhostOpacity';
 import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
+import { LoadingBar } from '../Components/LoadingBar';
 import { useTargetPose } from '../hooks/useTargetPose';
+import { useIsJointMoving } from '../hooks/useJointMove';
 import { ViewCube } from '../Components/ViewCube';
 import { ViewSettingsButton } from '../Components/ViewSettingsButton';
-import { useMeasuredHeight } from '../hooks/useMeasuredHeight';
 import { CameraViewTween, type ViewRequest } from '../Components/CameraViewTween';
 import { RenderOnChange } from '../Components/RenderOnChange';
 import { MeshQualitySelect } from '../Components/MeshQualitySelect';
@@ -57,14 +59,14 @@ import { StreamSwitch } from '../Components/StreamSwitch';
 import { useRobotModel } from '../hooks/useRobotModel';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { useThrottledJointAngles } from '../hooks/useThrottledJointAngles';
-import { useChangedJointReadings } from '../hooks/useThrottledJointReadings';
-import { subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
+import { useHeld } from '../hooks/useSwitchHold';
+import { useChangedJointReadings, useThrottledReadings } from '../hooks/useThrottledJointReadings';
+import { subscribeToEffortReporting, subscribeToJointLoads } from '../Services/ros/handlers/DynamicJointState.handler';
 import { createEffortHeatMap } from '../Utils/effortHeatMap';
 import { canHover } from '../Utils/canHover';
 import { hasEffortFeedback, isMobileBase } from '../Utils/robotCapabilities';
 import { LOAD_NOISE } from '../Utils/servoNoise';
 import { ControlModeHandler } from '../Services/ros/handlers/ControlMode.handler';
-import { isRealArmSerial } from '../Utils/armIdentity';
 import { useFollowerArm } from '../features/hardwareConfiguration/calibration/useFollowerArm';
 import type { JointControlState } from '../Constants/robotTypes';
 import {
@@ -94,6 +96,7 @@ const getInitialUnselectedOpacity = (): number => {
 
 const OVERLAY_MARGIN_PX = 10;
 const SETTINGS_BOX_WIDTH = 165;
+const ICON_BOX_WIDTH = 44;
 const VIEW_CUBE_GAP_PX = 6;
 const FOCUS_COLOR = 'var(--color-highlight)';
 const MOUSE_HINTS = [
@@ -152,15 +155,14 @@ const SwitchRow: React.FC<{
 /** Matches the `.collapsible-body` transition in index.css. */
 const COLLAPSE_DURATION_MS = 250;
 
-const isFullyCollapsed = (box: HTMLElement) => box.classList.contains('narrow');
-
 const CollapsibleOverlay: React.FC<{
     title: string;
+    /** Stands for the title while collapsed. */
+    icon?: React.ReactNode;
     style?: React.CSSProperties;
     gap?: number;
-    boxRef?: React.Ref<HTMLDivElement>;
     children: React.ReactNode;
-}> = ({ title, style, gap = 4, boxRef, children }) => {
+}> = ({ title, icon, style, gap = 4, children }) => {
     const [expanded, setExpanded] = useState(false);
     const [narrow, setNarrow] = useState(true);
     const narrowTimerRef = useRef<number | undefined>(undefined);
@@ -177,17 +179,19 @@ const CollapsibleOverlay: React.FC<{
         }
     };
 
+    const isIconOnly = !!icon && narrow;
+
     return (
         <div
-            ref={boxRef}
             className={`chamfer-box viewer-overlay-box collapsible${expanded ? ' expanded' : ''}${narrow ? ' narrow' : ''}`}
-            style={{ ...OVERLAY_BOX, ...style }}
+            style={{ ...OVERLAY_BOX, ...style, ...(isIconOnly && { width: ICON_BOX_WIDTH }) }}
             onClick={expanded ? undefined : toggle}
         >
             <div
                 role="button"
                 tabIndex={0}
                 aria-expanded={expanded}
+                aria-label={isIconOnly ? title : undefined}
                 className="collapsible-header"
                 onClick={e => {
                     e.stopPropagation();
@@ -201,10 +205,14 @@ const CollapsibleOverlay: React.FC<{
                 }}
                 title={expanded ? `Collapse ${title.toLowerCase()}` : `Expand ${title.toLowerCase()}`}
             >
-                <span className="collapsible-chevron" aria-hidden>
-                    <svg viewBox="0 0 10 10"><path d="M1.5 0L10 5L1.5 10Z" fill="currentColor" /></svg>
-                </span>
-                <span className="collapsible-title">{title}</span>
+                {isIconOnly ? <span className="collapsible-icon">{icon}</span> : (
+                    <>
+                        <span className="collapsible-chevron" aria-hidden>
+                            <svg viewBox="0 0 10 10"><path d="M1.5 0L10 5L1.5 10Z" fill="currentColor" /></svg>
+                        </span>
+                        <span className="collapsible-title">{title}</span>
+                    </>
+                )}
             </div>
             <div className="collapsible-body">
                 <div className="collapsible-body-inner" style={{ gap }}>
@@ -217,19 +225,19 @@ const CollapsibleOverlay: React.FC<{
 
 const ViewSettings: React.FC<{
     isMobile: boolean;
-    boxRef: React.Ref<HTMLDivElement>;
     children: React.ReactNode;
-}> = ({ isMobile, boxRef, children }) => (isMobile ? <ViewSettingsButton>{children}</ViewSettingsButton> : (
+}> = ({ isMobile, children }) => (isMobile ? <ViewSettingsButton>{children}</ViewSettingsButton> : (
     <CollapsibleOverlay
         title="VIEW SETTINGS"
+        icon={<MoreOutlined />}
         style={{ left: 'auto', right: OVERLAY_MARGIN_PX, width: SETTINGS_BOX_WIDTH }}
         gap={6}
-        boxRef={boxRef}
     >
         {children}
     </CollapsibleOverlay>
 ));
 
+const LOADING_BAR: React.CSSProperties = { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 3 };
 const BADGE_ROW: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, whiteSpace: 'nowrap' };
 
 const InfoBadge: React.FC<{
@@ -295,29 +303,6 @@ const InfoBadge: React.FC<{
     </div>
 );
 
-const LoadingBar: React.FC<{ progress: number }> = ({ progress }) => {
-    const indeterminate = progress <= 0;
-    return (
-        <div style={{
-            position: 'absolute', top: 0, left: 0, right: 0, height: 3,
-            background: 'var(--color-secondary)', overflow: 'hidden', zIndex: 3,
-        }}>
-            <div
-                style={{
-                    position: 'absolute',
-                    top: 0,
-                    bottom: 0,
-                    background: 'var(--color-highlight-fill, var(--color-highlight))',
-                    ...(indeterminate
-                        ? { width: '40%', animation: 'urdfLoadSlide 1.1s ease-in-out infinite' }
-                        : { left: 0, width: `${Math.round(progress * 100)}%`, transition: 'width 0.2s ease' }),
-                }}
-            />
-            <style>{'@keyframes urdfLoadSlide { 0% { left: -40%; } 100% { left: 100%; } }'}</style>
-        </div>
-    );
-};
-
 interface CameraFollowControllerProps {
     robot: URDFRobot | null;
     selectedPartName: string | null;
@@ -341,6 +326,8 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
     const startCamPosRef = useRef<THREE.Vector3>(new THREE.Vector3());
     const startTargetRef = useRef<THREE.Vector3>(new THREE.Vector3());
     const desiredOffsetRef = useRef<THREE.Vector3>(new THREE.Vector3());
+
+    const framedPartRef = useRef<{ robotName: string | null; partName: string } | null>(null);
 
     const isUserInteractingRef = useRef<boolean>(false);
 
@@ -366,11 +353,17 @@ const CameraFollowController: React.FC<CameraFollowControllerProps> = ({
     useEffect(() => {
         if (!robot || !selectedPartName) {
             isTransitioningRef.current = false;
+            framedPartRef.current = null;
             return;
         }
 
         const link = robot.links[selectedPartName];
         if (!link) return;
+
+        // The same robot on another backend is a new model: the user keeps the zoom they chose.
+        const framed = framedPartRef.current;
+        if (framed?.robotName === robot.robotName && framed.partName === selectedPartName) return;
+        framedPartRef.current = { robotName: robot.robotName, partName: selectedPartName };
 
         robot.updateMatrixWorld(true);
         link.updateWorldMatrix(true, false);
@@ -555,30 +548,45 @@ export interface Robot3DViewerProps {
     onJointValueChange?: (name: string, value: number) => void;
     isHandsOn?: boolean;
     noRobot?: boolean;
+    isStarting?: boolean;
+    /** The model still described is the one of the stack that goes away. */
+    isStale?: boolean;
+    /** Another robot or backend is starting: the view stays as it is until it is there. */
+    isHeld?: boolean;
+    /** Whether the model of the running robot is loaded, or failed to: tells when the hold may end. */
+    onModelSettled?: (isSettled: boolean) => void;
 }
 
 const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     isControlOn: isControlOnProp,
-    joints,
+    joints: liveJoints,
     onJointValueChange,
     isHandsOn = false,
     noRobot = false,
+    isStarting = false,
+    isStale = false,
+    isHeld = false,
+    onModelSettled,
 }) => {
-    const model = useRobotModel();
+    const model = useRobotModel(!noRobot && !isStarting && !isHeld, isHeld);
+    const isModelSettled = model.isDescribed && !model.loading;
+    useEffect(() => onModelSettled?.(isModelSettled), [isModelSettled, onModelSettled]);
     const { progress, reload } = model;
-    const robot = noRobot ? null : model.robot;
-    const loading = !noRobot && model.loading;
-    const error = noRobot ? null : model.error;
-    const { arm: followerArm, missing: isFollowerMissing } = useFollowerArm();
-    const followerSerial = followerArm?.serial;
+    const robot = useHeld(noRobot || isStale || !model.isDescribed ? null : model.robot, isHeld);
+    const loading = !noRobot && !isHeld && model.loading;
+    const error = noRobot || isHeld ? null : model.error;
+    const joints = useHeld(liveJoints, isHeld);
+    const { arm: followerArm, missing: isFollowerMissing } = useHeld(useFollowerArm(), isHeld);
     const { isConnected } = useRosConnection();
-    const realArmConnected = isConnected && isRealArmSerial(followerSerial);
-    const jointAngles = useThrottledJointAngles(isConnected);
+    const connectedArm = useHeld(isConnected ? followerArm : undefined, isHeld);
+    const isEffortReported = useHeld(useThrottledReadings(subscribeToEffortReporting, isConnected, false), isHeld);
+    const jointAngles = useHeld(useThrottledJointAngles(isConnected), isHeld);
     const themeColors = useThemeColors3D();
-    const motorOverheat = useContext(MotorOverheatContext);
-    const ghost = useGhostRobot(loading ? null : robot, themeColors.ghost);
+    const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
+    const isAiming = useIsJointMoving();
+    const ghost = useGhostRobot(loading ? null : robot, isAiming ? themeColors.ghost : themeColors.accent);
     const ghostOpacity = useGhostOpacity();
-    const targetPose = useTargetPose(isConnected);
+    const targetPose = useHeld(useTargetPose(isConnected), isHeld);
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
     const showGhost = isHandsOn ? isTeleopGhostVisible : isGhostVisible;
@@ -608,11 +616,11 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const effortSupported = useMemo(() => hasEffortFeedback(robot?.urdfRobotNode), [robot]);
     const mobileBase = useMemo(() => isMobileBase(robot?.urdfRobotNode), [robot]);
     const [followRobot, setFollowRobot] = useState(true);
-    const heatMapOn = showHeatMap && effortSupported && !loading && realArmConnected;
+    const heatMapOn = showHeatMap && effortSupported && !loading && isEffortReported;
     const arrowsOn = showArrows && effortSupported;
     const showEffort = heatMapOn || arrowsOn;
     const readEfforts = arrowsOn || (heatMapOn && anyoneHasControl);
-    const efforts = useChangedJointReadings(subscribeToJointLoads, isConnected && readEfforts, 10, LOAD_NOISE);
+    const efforts = useHeld(useChangedJointReadings(subscribeToJointLoads, isConnected && readEfforts, 10, LOAD_NOISE), isHeld);
     const heatMap = useMemo(createEffortHeatMap, []);
     useEffect(() => () => heatMap.material.dispose(), [heatMap]);
     const unfoundMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.7, metalness: 0 }), []);
@@ -620,7 +628,6 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const showUnfound = !loading && isFollowerMissing;
     const [orthographic, setOrthographic] = usePersistentBoolean(STORAGE_KEY_ORTHOGRAPHIC);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
-    const [settingsRef, settingsHeight] = useMeasuredHeight<HTMLDivElement>(isFullyCollapsed);
 
     const handleSelectView = useCallback((direction: THREE.Vector3, instant = false) => {
         setViewRequest(prev => ({ id: (prev?.id ?? 0) + 1, direction, instant }));
@@ -637,6 +644,21 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const loadedOnMountRef = useRef(robot !== null && !loading);
     const userMovedCameraRef = useRef(false);
+    const viewedRobotRef = useRef<URDFRobot | null>(null);
+    // The same robot on another backend keeps the view; must run before the framing below.
+    useEffect(() => {
+        const previous = viewedRobotRef.current;
+        viewedRobotRef.current = robot;
+        if (!previous) return;
+        if (robot?.robotName === previous.robotName) {
+            if (framedRobot === previous) framedRobot = robot;
+            return;
+        }
+        userMovedCameraRef.current = false;
+        setSelectedPartName(null);
+        setGizmoPartName(null);
+        setHoveredPartName(null);
+    }, [robot]);
     useEffect(() => {
         if (!robot || loading || framedRobot === robot) return;
         framedRobot = robot;
@@ -751,20 +773,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const handleResetCamera = () => {
         setSelectedPartName(null);
-        if (robot) {
-            handleSelectView(DEFAULT_VIEW_DIRECTION.clone());
-            return;
-        }
-        const controls = controlsRef.current;
-        if (!controls) return;
-        controls.target.set(...DEFAULT_CAMERA.target);
-        controls.object.position.set(...DEFAULT_CAMERA.position);
-        if (controls.object instanceof THREE.OrthographicCamera) {
-            const distance = new THREE.Vector3(...DEFAULT_CAMERA.position).distanceTo(new THREE.Vector3(...DEFAULT_CAMERA.target));
-            controls.object.zoom = zoomForDistance(distance, controls.domElement?.clientHeight ?? window.innerHeight);
-            controls.object.updateProjectionMatrix();
-        }
-        controls.update();
+        handleSelectView(DEFAULT_VIEW_DIRECTION.clone());
     };
 
     return (
@@ -773,7 +782,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             onPointerEnter={() => { isPointerInsideRef.current = true; }}
             onPointerLeave={() => { isPointerInsideRef.current = false; }}
         >
-            {loading && <LoadingBar progress={progress} />}
+            {loading && (robot || !isStarting) && <div style={LOADING_BAR}><LoadingBar progress={progress} /></div>}
             <Canvas
                 frameloop="demand"
                 style={{ width: '100%', height: '100%', background: 'var(--color-main)', flex: 1 }}
@@ -788,7 +797,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 <directionalLight position={[10, 10, 5]} intensity={1} castShadow shadow-mapSize={[2048, 2048]} />
                 <pointLight position={[-10, -10, -5]} intensity={0.5} color={themeColors.accent} />
 
-                {showGrid && (
+                {showGrid && robot && (
                     <Grid
                         args={[30, 30]}
                         cellSize={1}
@@ -805,9 +814,10 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
                 {robot && (
                     <RobotFKModel
+                        key={robot.uuid}
                         robot={robot}
                         jointAngles={jointAngles}
-                        arm={isConnected ? followerArm : undefined}
+                        arm={connectedArm}
                         wireframe={wireframe}
                         selectedPartName={selectedPartName}
                         unselectedOpacity={unselectedOpacity}
@@ -868,12 +878,12 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     getFramingBox={getFramingBox}
                     anchor={robot && mobileBase && followRobot && !selectedPartName ? robot : null}
                 />
-                {!isMobile && settingsHeight > 0 && (
+                {!isMobile && robot && (
                     <ViewCube
                         colors={themeColors}
                         onSelectView={handleSelectView}
-                        centerRight={OVERLAY_MARGIN_PX + SETTINGS_BOX_WIDTH / 2}
-                        bottomInset={OVERLAY_MARGIN_PX + settingsHeight + VIEW_CUBE_GAP_PX}
+                        rightInset={OVERLAY_MARGIN_PX + ICON_BOX_WIDTH + VIEW_CUBE_GAP_PX}
+                        bottomInset={OVERLAY_MARGIN_PX}
                     />
                 )}
             </Canvas>
@@ -908,34 +918,36 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                 </div>
             )}
 
-            {debugMode && <JointEffortDebug isConnected={isConnected} />}
-
             {/* Controls hint — bottom-left */}
-            {!isMobile && (
-                <CollapsibleOverlay title="CONTROLS (HELP)" style={{ userSelect: 'none' }}>
+            {!isMobile && robot && (
+                <CollapsibleOverlay title="HELP" style={{ userSelect: 'none' }}>
                     <div style={{ color: UI_TEXT_SECONDARY_MUTED, fontSize: 10, lineHeight: 1.6 }}>
                         {MOUSE_HINTS.map(hint => <div key={hint}>• {hint}</div>)}
                     </div>
                 </CollapsibleOverlay>
             )}
 
-            {/* Hovered joint / followed part badge — bottom-center */}
-            {hoveredPartName && hoveredJoint ? (
-                <InfoBadge label="HOVER:" partName={hoveredPartName} jointName={urdfNameOf(hoveredJoint)}>
-                    <JointTemperatureReadout jointName={urdfNameOf(hoveredJoint)} />
-                </InfoBadge>
-            ) : selectedPartName && (
-                <InfoBadge
-                    label="FOLLOWING:"
-                    partName={selectedPartName}
-                    jointName={focusedJoint ? urdfNameOf(focusedJoint) : undefined}
-                    onUnfocus={() => setSelectedPartName(null)}
-                    details={focusedJoint && <JointReadingsLine jointName={urdfNameOf(focusedJoint)} isConnected={isConnected} />}
-                />
-            )}
+            <MotorOverheatContext.Provider value={motorOverheat}>
+                {debugMode && <JointEffortDebug isConnected={isConnected} />}
 
-            {/* Settings — bottom-right, under the view cube */}
-            <ViewSettings isMobile={isMobile} boxRef={settingsRef}>
+                {/* Hovered joint / followed part badge — bottom-center */}
+                {hoveredPartName && hoveredJoint ? (
+                    <InfoBadge label="HOVER:" partName={hoveredPartName} jointName={urdfNameOf(hoveredJoint)}>
+                        <JointTemperatureReadout jointName={urdfNameOf(hoveredJoint)} />
+                    </InfoBadge>
+                ) : selectedPartName && (
+                    <InfoBadge
+                        label="FOLLOWING:"
+                        partName={selectedPartName}
+                        jointName={focusedJoint ? urdfNameOf(focusedJoint) : undefined}
+                        onUnfocus={() => setSelectedPartName(null)}
+                        details={focusedJoint && <JointReadingsLine jointName={urdfNameOf(focusedJoint)} isConnected={isConnected} />}
+                    />
+                )}
+            </MotorOverheatContext.Provider>
+
+            {/* Settings, bottom-right, beside the view cube */}
+            {robot && <ViewSettings isMobile={isMobile}>
                 {/* Part selector & transparency of unselected parts */}
                 {availableParts.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1023,7 +1035,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                         RESET CAMERA
                     </button>
                 </div>
-            </ViewSettings>
+            </ViewSettings>}
         </div>
     );
 };

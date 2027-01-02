@@ -12,6 +12,7 @@ import {
     cellTooltipText,
     type OutlineBorderSet,
 } from '../../../Utils/hardwareConfigServerErrors.ts';
+import type { ActuatorModelChoices } from '../../../Utils/actuatorModelChoices.ts';
 import type { ActuatorTableRecord } from '../types.ts';
 import {
     actOpts,
@@ -28,6 +29,7 @@ import {
     appendPassiveUrdfJointIfUnassigned,
     removePassiveUrdfJoint,
 } from '../model/passiveUrdf.ts';
+import { ActuatorModelSelect } from './ActuatorModelSelect.tsx';
 import { DegAngleInputNumber } from './DegAngleInputNumber.tsx';
 
 export type ActuatorColumnsArgs = {
@@ -38,6 +40,8 @@ export type ActuatorColumnsArgs = {
     patchDoc: (next: Record<string, unknown>) => void;
     actuatorIdOnFocusRef: RefObject<Record<number, string>>;
     deleteActuatorAt: (index: number) => void;
+    modelChoices: ActuatorModelChoices;
+    onFitActuators: (actuatorIds: string[], model: string) => void;
 };
 
 export function buildActuatorColumns({
@@ -48,6 +52,8 @@ export function buildActuatorColumns({
     patchDoc,
     actuatorIdOnFocusRef,
     deleteActuatorAt,
+    modelChoices,
+    onFitActuators,
 }: ActuatorColumnsArgs): ColumnsType<ActuatorTableRecord> {
     return [
         {
@@ -121,6 +127,22 @@ export function buildActuatorColumns({
                             patchDoc(next);
                             delete actuatorIdOnFocusRef.current[index];
                         }}
+                    />
+                );
+            },
+        },
+        {
+            title: 'MODEL',
+            key: 'model',
+            width: 250,
+            render: (_: unknown, { row }: ActuatorTableRecord) => {
+                const id = String(row.id ?? '');
+                return (
+                    <ActuatorModelSelect
+                        actuatorId={id}
+                        model={String(row.model ?? '')}
+                        choice={modelChoices[id]}
+                        onFit={onFitActuators}
                     />
                 );
             },

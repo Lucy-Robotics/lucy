@@ -155,7 +155,9 @@ jobs:
           name: ros-logs-minimal-${{ matrix.pixi_platform }}
           path: |
             ~/.ros/log
+            .lucy/run/logs
             log/panel_e2e_*.png
+          include-hidden-files: true
           if-no-files-found: ignore
 
   modules:

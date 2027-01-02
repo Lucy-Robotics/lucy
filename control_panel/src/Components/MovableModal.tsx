@@ -276,7 +276,6 @@ export function MovableModal({
                 maxHeight: centered ? '100%' : undefined,
                 marginBottom: isLocked ? 12 : undefined,
                 zIndex: centered ? undefined : isLocked ? 1 : 1000,
-                overflow: 'hidden',
                 overscrollBehavior: 'contain',
                 display: 'flex',
                 flexDirection: 'column',

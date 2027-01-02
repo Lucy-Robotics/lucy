@@ -26,6 +26,7 @@ pub struct Registry {
     pub absent: BTreeMap<String, Option<PathBuf>>,
     pub exclusive_tags: BTreeSet<String>,
     broken_links: Vec<String>,
+    unreadable: Vec<String>,
     /// instance name → arguments (`%1`, `%2`, ...). Read by `instantiate` so
     /// `reload`/`restart`/timers, which rebuild units from their name alone, keep them.
     instance_args: BTreeMap<String, Vec<String>>,
@@ -37,12 +38,29 @@ pub struct Registry {
 
 impl Registry {
     pub fn load(workspace: &Path) -> Result<Registry, ManifestError> {
-        Ok(Registry::new(workspace, load_modules(workspace)?)
-            .with_absent(absent_modules(workspace)?))
+        let (modules, unreadable) = load_modules(workspace)?;
+        let registry = Registry::new(workspace, modules).with_absent(absent_modules(workspace)?);
+        Ok(Registry {
+            unreadable,
+            ..registry
+        })
     }
 
     pub fn with_absent(mut self, absent: BTreeMap<String, Option<PathBuf>>) -> Registry {
         self.absent = absent;
+        self
+    }
+
+    /// A module of the user leaves the catalog with its folder: absent too, so that its units stop.
+    /// One that only became unreadable keeps running: a typo must not cut the power of a robot.
+    pub fn with_removed_since(mut self, before: &Registry) -> Registry {
+        for module in &before.modules {
+            if self.module(&module.id).is_none() && !module.dir.exists() {
+                self.absent
+                    .entry(module.id.clone())
+                    .or_insert_with(|| Some(module.dir.clone()));
+            }
+        }
         self
     }
 
@@ -58,6 +76,7 @@ impl Registry {
                 .map(|(name, _)| name.clone())
                 .collect(),
             broken_links,
+            unreadable: Vec::new(),
             modules,
             absent: BTreeMap::new(),
             instance_args: BTreeMap::new(),
@@ -345,7 +364,7 @@ impl Registry {
     }
 
     pub fn check(&self) -> Vec<String> {
-        let mut problems = self.broken_links.clone();
+        let mut problems = [self.unreadable.as_slice(), &self.broken_links].concat();
         for module in &self.modules {
             for (key, spec) in &module.units {
                 match UnitName::from_key(&module.id, key) {

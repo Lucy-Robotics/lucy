@@ -17,7 +17,13 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import sys
 
+from launch import LaunchDescription
+from launch import LaunchService
+from launch.actions import ExecuteProcess
+from launch.actions import OpaqueFunction
+from launch.actions import TimerAction
 import pytest
 
 _MODULE = Path(__file__).resolve().parents[1] / "launch" / "universal_api.py"
@@ -58,3 +64,31 @@ def test_the_api_starts_the_executable_of_the_platform(
     assert mod.lucy_api_executable() == tmp_path / "lib" / "lucy_api" / name
     node = mod.start_lucy_api(None)[1]
     assert node.node_executable == name
+
+
+@pytest.mark.parametrize(
+    "panel, seconds, goes_on", [("panel", 10.0, False), (None, 2.0, True)]
+)
+def test_an_api_that_exits_stops_the_launch_only_when_it_serves_the_panel(
+    mod, monkeypatch, panel, seconds, goes_on
+):
+    def exits_at_once(on_exit=None, **_):
+        return ExecuteProcess(
+            cmd=[sys.executable, "-c", "raise SystemExit(1)"], on_exit=on_exit
+        )
+
+    monkeypatch.delenv("LUCY_PANEL_DIR", raising=False)
+    if panel:
+        monkeypatch.setenv("LUCY_PANEL_DIR", panel)
+    monkeypatch.setattr(mod, "lucy_api_executable", lambda: Path("lucy-api"))
+    monkeypatch.setattr(mod, "Node", exits_at_once)
+    still_runs = []
+    note = OpaqueFunction(function=lambda _context: still_runs.append(True))
+    service = LaunchService()
+    service.include_launch_description(
+        LaunchDescription(
+            [*mod.start_lucy_api(None), TimerAction(period=seconds, actions=[note])]
+        )
+    )
+    service.run()
+    assert bool(still_runs) is goes_on

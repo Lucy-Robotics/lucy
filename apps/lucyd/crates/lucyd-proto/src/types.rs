@@ -71,6 +71,9 @@ pub struct ArgInfo {
     /// The argument is an installed module of this type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub module_type: Option<String>,
+    /// Installed modules of this type that the template cannot start: they lack a file it needs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused: Vec<String>,
     /// The files an argument of kind `file` may name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<String>,
@@ -149,6 +152,20 @@ pub struct UnitDetail {
     pub timer: Option<TimerDetail>,
     pub dependencies: Dependencies,
     pub logs: Vec<String>,
+}
+
+/// installer/progress.py writes it before what it reports to the control panel.
+const REPORT_PREFIX: &str = "progress: ";
+
+impl UnitDetail {
+    /// The log for a person: without the reports for the control panel.
+    pub fn printed(&self) -> Vec<&str> {
+        self.logs
+            .iter()
+            .map(String::as_str)
+            .filter(|line| !line.starts_with(REPORT_PREFIX))
+            .collect()
+    }
 }
 
 /// One allocated tcp port of an instance: `unit` is the declaring unit

@@ -96,4 +96,50 @@ public class UninstallTests
         Assert.False(Integration.IsSafeToDelete(@"C:\"));
         Assert.False(Integration.IsSafeToDelete(Path.Combine(dir, "missing")));
     }
+
+    [Fact]
+    public void AWorkspaceInTheFolderOfTheAppIsKept()
+    {
+        var lines = Integration.CleanupScript(42, Array.Empty<string>());
+        Assert.Contains($"rmdir \"{AppPaths.DataDir}\"", lines); // Only when empty.
+        Assert.DoesNotContain($"rmdir /s /q \"{AppPaths.DataDir}\"", lines);
+    }
+
+    [Fact]
+    public void TheOldExeGoesWithoutTheWorkspaceBesideIt()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucylegacy").FullName;
+        var exe = Path.Combine(dir, "Lucy.exe");
+        var mine = Path.Combine(dir, "pixi.toml");
+        File.WriteAllText(exe, "");
+        File.WriteAllText(mine, "");
+        Integration.DeleteExe(exe);
+        Assert.False(File.Exists(exe));
+        Assert.True(File.Exists(mine));
+
+        File.Delete(mine);
+        File.WriteAllText(exe, "");
+        Integration.DeleteExe(exe);
+        Assert.False(Directory.Exists(dir));
+    }
+
+    [Fact]
+    public void ThePlanOfTheScriptIsRead()
+    {
+        var plan = UninstallPlan.Parse("{\"work\": [\"mine.txt\"], \"data\": \"C:\\\\Users\\\\me\\\\.local\\\\share\\\\lucy\"}\r\n");
+        Assert.Equal(new[] { "mine.txt" }, plan.Work);
+        Assert.Equal(@"C:\Users\me\.local\share\lucy", plan.Data);
+        Assert.Null(UninstallPlan.Parse("{\"work\": [], \"data\": null}").Data);
+    }
+
+    [Fact]
+    public async Task AWorkspaceThatItsScriptCannotCheckIsKept()
+    {
+        var dir = Directory.CreateTempSubdirectory("lucyuninst").FullName;
+        Assert.Empty((await UninstallScript.PlanAsync(new Workspace(dir))).Work); // older than the script
+        Directory.CreateDirectory(Path.Combine(dir, "installer"));
+        File.WriteAllText(Path.Combine(dir, "installer", "uninstall.py"), "raise SystemExit('git failed')");
+        if ((await Tooling.FindPythonAsync()).Found)
+            Assert.NotEmpty((await UninstallScript.PlanAsync(new Workspace(dir))).Work);
+    }
 }

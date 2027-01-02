@@ -81,3 +81,53 @@ def test_config_dir_override_is_followed_like_a_launch(monkeypatch, user_data):
 def test_board_lookup_falls_back_to_the_robot_definition(robot, user_data):
     with pytest.raises(SystemExit, match=rf"robots.{robot}.config.robot_definition\.yaml; Mega boards: none"):
         mega.load_board(robot, "mega_right")
+
+
+@pytest.fixture
+def fake_flash(monkeypatch, tmp_path, user_data):
+    """Every command of main() is recorded with whether the firmware lock was held."""
+    from lucy_config_generator import generate, schema
+    from lucy_config_generator.file_lock import LockBusy, firmware_lock
+
+    crate = tmp_path / "hardware" / "firmwares" / "arduino_mega"
+    crate.mkdir(parents=True)
+    commands = []
+
+    def record(cmd, cwd=None):
+        try:
+            with firmware_lock(tmp_path / "hardware"):
+                commands.append((cmd[0], "free"))
+        except LockBusy:
+            commands.append((cmd[0], "held"))
+
+    monkeypatch.setattr(mega, "MEGA_CRATE", crate)
+    monkeypatch.setattr(mega, "MEGA_ARTIFACTS", crate / "target" / "lucy")
+    monkeypatch.setattr(mega, "load_board", lambda *_args: ({}, {"serial_id": ""}))
+    monkeypatch.setattr(mega.shutil, "which", lambda tool: tool)
+    monkeypatch.setattr(mega, "require_pixi_env", lambda: tmp_path)
+    monkeypatch.setattr(mega, "configure_cargo_homes", lambda _prefix: None)
+    monkeypatch.setattr(mega, "run", record)
+    monkeypatch.setattr(schema, "validate_hardware_yaml", lambda _data: None)
+    monkeypatch.setattr(generate, "render_firmware_mega", lambda *_args: "table")
+    monkeypatch.setenv("LUCY_MEGA_BOARD_CONFIG", "")
+    monkeypatch.setattr(sys, "argv", ["flash", "mega_right", "--port", "/dev/fake"])
+    return SimpleNamespace(source=tmp_path / "hardware", table=crate / "target/lucy/config_mega_right.rs", commands=commands)
+
+
+def test_build_and_flash_hold_the_firmware_sources(fake_flash):
+    from lucy_config_generator.file_lock import firmware_lock
+
+    assert mega.main() == 0
+    assert fake_flash.commands == [("cargo", "held"), ("avrdude", "held")]
+    with firmware_lock(fake_flash.source):
+        pass
+
+
+def test_busy_firmware_sources_stop_before_the_table(fake_flash):
+    from lucy_config_generator.file_lock import firmware_lock
+
+    with firmware_lock(fake_flash.source):
+        with pytest.raises(SystemExit, match="firmware sources are in use"):
+            mega.main()
+    assert fake_flash.commands == []
+    assert not fake_flash.table.exists()

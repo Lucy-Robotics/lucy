@@ -30,7 +30,7 @@ test('the switcher waits for the robot list', async () => {
 });
 
 test('with a single robot the menu still offers to manage robots', async () => {
-    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: [], names: {} } });
+    const view = await renderButton({ robots: { active: 'inmoov_urdf', available: ['inmoov_urdf'], supported: ['marty_urdf'], names: {} } });
     await act(async () => view.button.click());
     assert.ok(await waitFor(() => !!document.querySelector('.ant-dropdown-menu')));
 
@@ -42,15 +42,17 @@ test('with a single robot the menu still offers to manage robots', async () => {
 });
 
 test('the switcher is disabled while a reason blocks the switch', async () => {
-    const view = await renderButton({ blockedReason: 'Turn CONTROL off to switch robot' });
+    const view = await renderButton({ blockedReason: 'Turn CONTROL off first' });
     assert.ok(view.button.disabled);
     await view.unmount();
 });
 
-test('the switcher names the target robot and spins while switching', async () => {
-    const view = await renderButton({ switchingTo: 'marty_urdf', blockedReason: 'Switching to Marty…' });
+test('the switcher names the target robot and a ring runs around it while loading', async () => {
+    const view = await renderButton({ switchingTo: 'marty_urdf', isLoading: true, blockedReason: 'Switching to Marty…' });
     assert.match(view.button.textContent!, /Marty/);
-    assert.ok(view.button.querySelector('.anticon-loading'));
+    assert.ok(view.container.querySelector('.switch-ring'));
+    assert.ok(view.button.disabled);
+    assert.equal(view.button.getAttribute('aria-busy'), 'true');
     await view.unmount();
 });
 

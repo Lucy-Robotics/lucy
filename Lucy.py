@@ -183,25 +183,27 @@ if __name__ == "__main__":
     if not check_prereqs():
         sys.exit(1)
 
-    # This initial check is done before curses.wrapper to provide a clean error message
-    # without the screen flicker of initializing and de-initializing curses.
-    # Windows first: the size check below needs curses, which does not exist there.
     if sys.platform == "win32":
         sys.exit(windows_main())
 
-    def check_initial_size():
-        stdscr = curses.initscr()
-        h, w = stdscr.getmaxyx()
-        curses.endwin()
-        return h >= MIN_TERM_HEIGHT and w >= MIN_TERM_WIDTH
-
-    if not check_initial_size():
-        print("Error: Terminal window is too small.", file=sys.stderr)
-        print(f"Please increase the terminal size to at least {MIN_TERM_WIDTH}x{MIN_TERM_HEIGHT} characters.", file=sys.stderr)
-        sys.exit(1)
-
     # First run: nothing built yet, offer to install before the launch screen.
     if not is_installed():
+        if not sys.stdin.isatty():
+            print("Lucy is not installed yet: run ./lucy install", file=sys.stderr)
+            sys.exit(1)
+
+        def check_initial_size():
+            stdscr = curses.initscr()
+            h, w = stdscr.getmaxyx()
+            curses.endwin()
+            return h >= MIN_TERM_HEIGHT and w >= MIN_TERM_WIDTH
+
+        # Before curses.wrapper, for an error message without a flicker of the screen.
+        if not check_initial_size():
+            print("Error: Terminal window is too small.", file=sys.stderr)
+            print(f"Please increase the terminal size to at least {MIN_TERM_WIDTH}x{MIN_TERM_HEIGHT} characters.", file=sys.stderr)
+            sys.exit(1)
+
         try:
             wants_install = curses.wrapper(not_installed_screen)
         except KeyboardInterrupt:
@@ -223,6 +225,4 @@ if __name__ == "__main__":
         print("Press Enter to open the launch screen.")
         input()
 
-    rc = run_command(["./launch_lucy.sh"])
-    print(f"--- Session finished with exit code {rc} ---")
-    sys.exit(0)
+    sys.exit(run_command(["./launch_lucy.sh"]))

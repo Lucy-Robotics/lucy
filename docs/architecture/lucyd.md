@@ -102,6 +102,7 @@ instance = "%1"
 name = "robot"
 kind = "module"
 module_type = "robot"
+module_files = ["gazebo/physics.xacro", "gazebo/gazebo.yaml"]
 
 [[units."simulation@".args]]
 name = "world"
@@ -114,7 +115,8 @@ default = "default"
 | Key | Meaning |
 |-----|---------|
 | `name` | Shown by the clients and the error messages |
-| `kind` | `module`: the id of an installed module of type `module_type`. `catalog-module`: any id of `installer/modules.json`. `file`: the name, without `.<extension>`, of a file of `dir` |
+| `kind` | `module`: the id of an installed module of type `module_type`. `catalog-module`: ids of `installer/modules.json`, joined by `+`, with a `-` before one to remove. `file`: the name, without `.<extension>`, of a file of `dir` |
+| `module_files` | Files a `module` must hold: the start of another one is refused, and the panel greys it out |
 | `default` | Value when the start gives none |
 
 `instance` tells which arguments name the instance. It is optional with one argument (`%1`) and
@@ -173,7 +175,7 @@ to start does not arm `on_unit_active_sec` again: use `on_unit_inactive_sec` for
 A timer cannot start itself or another timer. `get` shows the delays and the time left.
 The timer's log, in `get`, says each time it started its unit or skipped it.
 
-`lucyd check` (`pixi run lucyd-check`) validates every manifest: unknown keys and references,
+`lucyd check` (`pixi run lucyd-check`, and `lucy` at each start or change of a module) validates every manifest: unknown keys and references,
 bad specifiers and arguments, dependency or ordering cycles.
 
 ## Unit states
@@ -206,7 +208,8 @@ On Unix every service runs in its own process group: stop sends `SIGTERM` to the
 `SIGKILL` after `stop_timeout`. On Windows each service gets a Job Object: stop sends
 `CTRL_BREAK`, then the whole job is terminated once the service exits or `stop_timeout` elapses.
 A bare program name such as `yarn` is looked up with `PATHEXT` there, so `yarn.cmd` runs.
-Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines.
+Output goes to `.lucy/run/logs/<unit>.log`; `get` returns the last lines. The logs that ROS writes go to
+`.lucy/run/logs/ros`, unless `ROS_LOG_DIR` is set; lucyd removes those older than 7 days when it starts.
 
 A shutdown has a deadline, the longest `stop_timeout` of the loaded units plus 5 s. Past it, lucyd
 logs the units still up, stops them whatever their ordering (a cycle would otherwise wait forever)
@@ -230,14 +233,14 @@ The same messages travel over two transports, with the same session logic
 | `tree {unit}` | Recursive dependency tree |
 | `start {unit, args}` | `started {unit}` once the job is queued: the unit it runs, whose instance lucyd names when `unit` is a bare template (`lucy.emulator@`) or holds the arguments (`lucy.emulator@<arg>:<arg>`, then without `args`) |
 | `stop`, `restart {unit}` | Done once the job is queued, not once it has finished (nor does `start` wait): clients poll `list` until the unit is `active` with no job. `restart` of a target relaunches its running dependents and the members nothing outside needs: running members are restarted, oneshots are replayed (so generated config is rebuilt), and failed members, including those a failed dependency took down, are started again. A member left `inactive` (stopped, or exited cleanly) stays down, unless it is a oneshot. A stopped instance must be started again with its arguments |
-| `reload` | Reread the manifests, the installed modules and the Pixi environment, which the units started from then on get. Running units keep their process, except those of a removed module or robot, which stop, and those whose `restart_on` matches, which restart. Units that newly join a running target start. `lucy add` and `lucy remove` send it |
+| `reload` | Reread the manifests, the installed modules and the Pixi environment, which the units started from then on get. Running units keep their process, except those of a removed module or robot, which stop, and those whose `restart_on` matches, which restart. Units that newly join a running target start. Those of a module of the user wait for the next start of an instance with `relaunch = false`: a program just written could move the robot. A module of the user that lucyd cannot read is left out, with a warning: its units stop, except those of a robot. `lucy add` and `lucy remove` send it |
 | `subscribe` | Done; then `state`, `reloaded` and `shutting_down` events on the same connection |
 | `shutdown` | Done once every unit has stopped |
 
 The protocol is version 2: clients refuse a daemon that speaks another one. Stop a lucyd that is
 already running before updating.
 
-A template of `list` carries its `args`, each with `name`, `module_type`, `choices` (the files lucyd
+A template of `list` carries its `args`, each with `name`, `module_type`, `refused` (the modules without the `module_files`), `choices` (the files lucyd
 found, for a `file`) and `default`. `instances` gives the `args` of each running instance.
 
 Events only carry changes: a client subscribes, then lists.
@@ -261,9 +264,8 @@ rename the file, it refuses to start. When it cannot write it, it logs the first
   clients can read `LUCYD_WS_ADDR` or the `lucyd.ws` file (`lucyd_proto::address::daemon_ws_address`).
   If the WebSocket port is taken (e.g. another workspace's daemon holds 7421), lucyd logs a
   warning and keeps serving TCP only.
-- **Command policy**: the TCP transport is `Full`; the WebSocket transport is `Restricted` and
-  refuses `shutdown`: a browser must not be able to stop the daemon. Everything else
-  (`start`/`stop`/`restart`/`reload`/…) is allowed.
+- **Command policy**: both transports are `Full`. *Stop Lucy* in the control panel sends `shutdown`,
+  which also closes lucy-tui.
 - **Origin check** at the handshake: the `Origin` header must be present and point at a
   loopback host (`localhost`, `127.0.0.1`, `[::1]`), otherwise the handshake is rejected with
   403. Native clients (`lucyctl`, `lucy-tui`, the config pipeline, `tools/lucy_mcp`) use the TCP
@@ -285,7 +287,7 @@ rename the file, it refuses to start. When it cannot write it, it logs the first
 
 `LUCYD_PUBLIC_LISTEN=127.0.0.1:7422` (or `lucyd run --public-listen`) opens a second WebSocket, off by
 default, whose visitors can list the robots and switch the emulated one (`start` and `stop` of
-`lucy.emulator@`). Everything else is refused: the real robot, Gazebo, `lucy.add@`, `reload`. The rights
+`lucy.emulator@`). Everything else is refused: the real robot, Gazebo, `lucy.change@`, `reload`. The rights
 come from the port, not from a header a visitor could forge, so any `Origin` is accepted there.
 
 Route `/lucyd` of the site to that port, never to the panel or to 7421. With Caddy:
@@ -328,7 +330,7 @@ robot by themselves when they start; open them again after switching robots. Wit
 ## Limits of the POC
 
 - A lucyd killed with `SIGKILL` leaves its units running.
-- Only `core` (`rsp@`, `api@`, `config@`, `zenohd@`), the `emulator`, `hardware` and `gazebo` backends and the robot modules declare units. `emulator.robot@` starts
+- Only `core` (`rsp@`, `api@`, `config@`, `zenohd@`), the `emulator`, `hardware`, `gazebo` and `mujoco` backends and the robot modules declare units. `emulator.robot@` starts
   the infra (`core.zenohd@`, `core.api@`, `core.config@`) and `emulator.stack@`: `emulator.urdf@` (URDF and `controllers.yaml` in `%t/%i`), `core.rsp@`, `emulator.control@` (`ros2_control_node` on
   `lucy_emulator_control/EmulatorSystem`, whose joints echo the clamped command) and `emulator.controllers@`.
   Each backend splits its `robot@` this way: a config pipeline reload restarts `<backend>.stack@` only, so the infra, and the
@@ -338,7 +340,9 @@ robot by themselves when they start; open them again after switching robots. Wit
   `gazebo.sim@` (`gz sim`, server only), `gazebo.spawn@`, `gazebo.controllers@`, `gazebo.bridge@` (`/clock`, cameras, sensors) and
   `gazebo.cameras@` (JPEG topics). Gazebo hosts the controller manager, so there is no `control@`, and its joints have no torque
   to enable. `gazebo.sim@` is not restarted alone after a crash, since the new world would lack the robot: restart `gazebo.stack@`.
-  There is no Gazebo window.
+  `gazebo.window@` (`gz sim -g`), also in the stack, shows the window, unless `.lucy/headless` exists (Headless in `lucy-tui`) or there is no screen.
+- `mujoco.robot@` runs the control chain of the hardware backend, with `mujoco.sim@` in place of the firmware bridges and no calibration.
+  `mujoco.sim@` opens a window, unless `.lucy/headless` exists or there is no screen.
 - `hardware.robot@<instance> <robot>` has the same shape as the emulator, its `hardware.stack@` holding `hardware.urdf@`, `core.rsp@`, `hardware.control@` (`ros2_control_node`, `LUCY_SHM_DIR` set) `hardware.controllers@` and `hardware.torque@` (`scripts/torque_gate.py`: Control Robot ON/OFF from `/lucy/active_client` writes 1.0/0.0 on the `torque_enable` controllers when a `/lucy/active_client` message (republished at 1 Hz) turns it ON or OFF and each time a controller starts listening; off by default. A lock already held when the gate starts, as after a stack restart, needs a fresh OFF then ON, with one warning. A respawn of the gate alone (on-failure, or `lucyctl restart hardware.torque@<instance>`) while control is held therefore writes 0.0: the arm goes limp until OFF then ON, which fails safe. `hardware.torque@` is ordered only after `core.config@`, which it does not require: a stack started on its own has no lock and stays OFF), no `lucy_bringup` or supervisor. `hardware.calibrated@` (`lucy_config_generator.require_calibrated`) fails while an enabled actuator has no physical limits, and `hardware.control@` requires it: while waiting for calibration `ros2_control` stays off, and `hardware.stack@` stays up because control and controllers are `wants`, while the bridge (in `<robot>.robot@`) and `hardware.calibration@` (in `hardware.robot@`) stay outside the stack. Applying a calibration restarts `hardware.stack@`: the oneshot is replayed and now passes, and `hardware.control@` and `hardware.controllers@`, failed until then, are started again. The firmware bridges are units of the robot module, one per board
   (`so_arm101_urdf.bridge_linux_so_arm@`, `inmoov_urdf.bridge_rp2040_*@`, `inmoov_i2_urdf.bridge_rp2040_*@`), which `bridge_exec.py` resolves (serial from the
   active hardware config) and execs, unless an actuator model has no installed driver. Start a robot through its own target, always with the robot argument:

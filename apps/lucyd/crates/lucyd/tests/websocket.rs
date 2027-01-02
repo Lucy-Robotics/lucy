@@ -67,22 +67,14 @@ exec = {sleep}
 }
 
 #[tokio::test]
-async fn shutdown_is_refused_over_the_websocket_but_the_daemon_keeps_answering() {
+async fn the_control_panel_can_stop_lucyd() {
     let workspace = Workspace::with_module("");
     let daemon = Daemon::start(&workspace).await;
     let mut ws = WsClient::connect(daemon.ws_address).await.unwrap();
 
-    let error = ws.request(Command::Shutdown).await.unwrap_err();
-    assert!(
-        error.contains("`shutdown` is not allowed"),
-        "unexpected error: {error}"
-    );
+    let _ = ws.request(Command::Shutdown).await;
 
-    let list = ws.request(Command::List).await.unwrap();
-    assert!(matches!(list, Reply::Modules { .. }));
-
-    // The TCP transport keeps the full policy.
-    daemon.shutdown().await;
+    daemon.exited().await;
 }
 
 #[tokio::test]

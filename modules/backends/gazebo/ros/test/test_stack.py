@@ -5,6 +5,10 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+from lucy_config_generator.backend_stack import BACKENDS
+from lucy_config_generator.backend_stack import write_backend_stack
+from lucy_config_generator.definition import seeded_text
+from lucy_gazebo import generated
 from lucy_gazebo import stack
 import pytest
 import yaml
@@ -14,13 +18,7 @@ ROBOTS = sorted(
     for folder in Path(__file__).resolve().parents[4].glob("robots/*/gazebo")
 )
 
-
-@pytest.fixture(autouse=True)
-def user_folders(tmp_path, monkeypatch):
-    monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
-    monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setattr(stack, "ensure_sim_meshes", lambda *_args: None)
+SO_ARM101 = Path(__file__).resolve().parents[4] / "robots" / "so_arm101_urdf"
 
 
 @pytest.mark.parametrize("robot_root", ROBOTS, ids=lambda path: path.name)
@@ -49,3 +47,104 @@ def test_a_robot_without_a_gazebo_folder_writes_nothing(tmp_path, capsys):
     assert stack.main([str(robot_root), str(tmp_path / "run")]) == 1
     assert "robocar_urdf cannot run in Gazebo" in capsys.readouterr().err
     assert not (tmp_path / "run").exists()
+
+
+def test_the_core_cache_is_neither_read_nor_written(tmp_path):
+    generated = tmp_path / "cache" / "robots" / ROBOTS[0].name / "generated"
+    generated.mkdir(parents=True)
+    (generated / "source.yaml").write_text("not: used\n", encoding="utf-8")
+    assert stack.main([str(ROBOTS[0]), str(tmp_path / "run")]) == 0
+    assert [path.name for path in generated.iterdir()] == ["source.yaml"]
+    assert (generated / "source.yaml").read_text(encoding="utf-8") == "not: used\n"
+
+
+def test_two_robots_keep_their_own_files(tmp_path):
+    first, second = ROBOTS[:2]
+    bridge = tmp_path / "cache" / "robots" / first.name / "gazebo" / "gazebo_bridge.yaml"
+    assert stack.main([str(first), str(tmp_path / "first")]) == 0
+    before = bridge.stat().st_mtime_ns
+    assert stack.main([str(second), str(tmp_path / "second")]) == 0
+    assert stack.main([str(first), str(tmp_path / "again")]) == 0
+    assert bridge.stat().st_mtime_ns == before
+    copies = [tmp_path / name / "controllers.yaml" for name in ("first", "again")]
+    assert copies[0].read_bytes() == copies[1].read_bytes()
+
+
+def _write_active(config_dir, robot_root, edit):
+    definition = robot_root / "config" / "robot_definition.yaml"
+    text = seeded_text(robot_root.name, definition.read_text(encoding="utf-8"))
+    data = yaml.safe_load(text)
+    edit(data)
+    config_dir.mkdir()
+    (config_dir / "active.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def test_two_config_folders_stay_separate(tmp_path, monkeypatch):
+    for rate in (100, 50):
+        config_dir = tmp_path / f"config{rate}"
+        _write_active(
+            config_dir,
+            SO_ARM101,
+            lambda data: data["controller_manager"].update(update_rate=rate),
+        )
+        monkeypatch.setenv("LUCY_CONFIG_DIR", str(config_dir))
+        assert stack.main([str(SO_ARM101), str(tmp_path / f"run{rate}")]) == 0
+    for rate in (100, 50):
+        controllers = tmp_path / f"run{rate}" / "controllers.yaml"
+        assert f"update_rate: {rate}" in controllers.read_text(encoding="utf-8")
+
+
+def test_only_bridged_cameras_get_a_compressor(tmp_path, monkeypatch):
+    def add_cameras(data):
+        data["cameras"] = [
+            {
+                "name": name,
+                "topic": f"/{name}/image",
+                "compressed_topic": f"/{name}/jpeg",
+                "message_type": "sensor_msgs/msg/CompressedImage",
+                "external": False,
+                "link": link,
+            }
+            for name, link in (("head", "base"), ("blank", " "))
+        ]
+
+    _write_active(tmp_path / "config", SO_ARM101, add_cameras)
+    monkeypatch.setenv("LUCY_CONFIG_DIR", str(tmp_path / "config"))
+    run_dir = tmp_path / "run"
+    assert stack.main([str(SO_ARM101), str(run_dir)]) == 0
+    bridge = yaml.safe_load((run_dir / "gazebo_bridge.yaml").read_text("utf-8"))
+    bridged = [e["ros_topic_name"] for e in bridge if e["gz_type_name"] == "gz.msgs.Image"]
+    assert bridged == ["/head/image"]
+    cameras = yaml.safe_load((run_dir / "cameras.yaml").read_text("utf-8"))
+    assert cameras == [["/head/image", "/head/jpeg"]]
+
+
+def test_calibrated_limits_reach_the_simulated_urdf(tmp_path, monkeypatch):
+    def calibrate(data):
+        data["calibration"] = {"homing_offsets": {}}
+        for actuator in data["actuators"]:
+            actuator.update(offset=0.0, limit_min=-0.1, limit_max=0.1, default=0.0)
+
+    _write_active(tmp_path / "config", SO_ARM101, calibrate)
+    monkeypatch.setenv("LUCY_CONFIG_DIR", str(tmp_path / "config"))
+    assert stack.main([str(SO_ARM101), str(tmp_path / "run")]) == 0
+    urdf = ET.parse(tmp_path / "run" / "robot.urdf").getroot()
+    limits = {
+        joint.get("name"): (float(limit.get("lower")), float(limit.get("upper")))
+        for joint in urdf.findall("joint")
+        for limit in joint.findall("limit")
+    }
+    assert set(limits.values()) == {(-0.1, 0.1)}
+    assert len(limits) == 6
+
+
+def test_a_failed_gazebo_render_leaves_the_other_backends_working(tmp_path, monkeypatch):
+    def broken(*_args):
+        raise ValueError("broken template")
+
+    monkeypatch.setattr(generated, "render_gazebo_xacro", broken)
+    with pytest.raises(ValueError, match="broken template"):
+        stack.main([str(ROBOTS[0]), str(tmp_path / "run")])
+    for backend in BACKENDS:
+        write_backend_stack(ROBOTS[0], backend, tmp_path / backend)
+        assert (tmp_path / backend / "robot.urdf").is_file()
