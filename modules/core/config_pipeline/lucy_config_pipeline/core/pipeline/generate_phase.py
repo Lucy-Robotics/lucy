@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 
 from lucy_config_generator.generate import generate
-from lucy_config_generator.generated_files import JOINT_LIMITS_FILE
+from lucy_config_generator.joint_limits import JOINT_LIMITS_FILE
 from lucy_config_generator.joint_limits import write_joint_limits
 import yaml
 
@@ -14,14 +14,12 @@ from .selection import mega_artifact_dir
 from .selection import resolve_firmware_paths
 
 
-def generate_to_dir(
+def generate_firmware(
     paths: PipelinePaths,
     *,
     out_dir: Path,
     config_yaml: str,
     boards_filter: set[str] | None,
-    targets: set[str],
-    simulation_only: bool,
 ) -> None:
     (out_dir / "input.yaml").write_text(config_yaml, encoding="utf-8")
     generate(
@@ -29,9 +27,8 @@ def generate_to_dir(
         urdf_xacro=paths.urdf_xacro,
         base_path=paths.base_path,
         output_dir=out_dir,
-        targets=targets,
+        targets={"firmware"},
         boards_filter=boards_filter,
-        simulation_only=simulation_only,
         xacro_args=write_joint_limits(
             out_dir / JOINT_LIMITS_FILE,
             paths.robot_root,
