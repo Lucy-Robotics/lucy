@@ -38,7 +38,7 @@ There is no Cargo workspace: each crate and firmware builds on its own. `lucy_co
 
 ## Measured figures of the STS3215
 
-`drivers/feetech/actuators.yaml` cites the files its `dynamics` come from, for the 12 V servo and for the 7.4 V one. In the names of those files:
+`../../drivers/control_chain/feetech/actuators.yaml` cites the files its `dynamics` come from, for the 12 V servo and for the 7.4 V one. In the names of those files:
 
 - `load_per_rad`: 0.166 * error_gain_ratio * P, with P the 16 of `PositionGains::SO101` in `gains.rs`
 - `stiffness`: load_per_rad * volts * kt / R

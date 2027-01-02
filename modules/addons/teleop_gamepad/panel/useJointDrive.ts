@@ -13,7 +13,7 @@ import type { JoyState } from './bindings.ts';
 import { JOY_TOPIC, type GamepadStatus } from './gamepadNode.ts';
 import { drivingSource } from './gamepadSource.ts';
 import { gripperArm } from './gripperSpeeds.ts';
-import { gripperVelocity, isHeld, jointSpeeds, triggerAngles } from './jointSpeeds.ts';
+import { gripperVelocity, isHeld, jointSpeeds, pacedSteps, triggerAngles } from './jointSpeeds.ts';
 import { jointTarget, loadedJaws, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { readScreenJoy } from './screenJoy.ts';
@@ -81,6 +81,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         const target = jointTarget();
         const triggers = triggerGoals();
         const view = viewTurn();
+        const steps = pacedSteps();
         let armed = { car: false, browser: false, screen: false };
         let stepped: string[] = [];
         let previous: JoyState | null = null;
@@ -129,16 +130,18 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             if (!joy || !drives) {
                 feel(0);
                 view.release();
+                steps.drop();
                 stop(joints, !!joys.screen?.isLifted && !isStopped);
                 return;
             }
-            const { velocity, isStep } = gripperVelocity(joy, before, controls, actions, seconds, isFine, speed_scale);
+            const { velocity, step } = gripperVelocity(joy, before, controls, actions, isFine, speed_scale);
+            const stepVelocity = steps.velocity(step, seconds);
             const own = jointSpeeds(joy, controls, actions, isFine, speed_scale);
             const ownJoints = new Set(actions.flatMap(({ joint }) => joint ?? []));
-            const reach = arm.current?.speeds(view.apply(velocity, actions), own, ownJoints, joints, target.of, seconds) ?? {};
+            const reach = arm.current?.speeds(view.apply(velocity.add(stepVelocity), actions), own, ownJoints, joints, target.of, seconds) ?? {};
             const speeds = { ...own, ...reach };
             const moved = target.advance(speeds, joints, seconds, stepped, Object.keys(reach));
-            stepped = isStep ? Object.keys(reach) : [];
+            stepped = stepVelocity.lengthSq() > 0 ? Object.keys(reach) : [];
             const goals = triggerAngles(joy, controls, actions, joints);
             const isFollowing = triggers.follow(goals, joints);
             feel(isHeld(joys.browser, controls, 'deadman') ? triggers.pressure(actions, loads.current) : 0);

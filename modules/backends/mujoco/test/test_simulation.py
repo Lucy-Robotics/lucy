@@ -9,7 +9,7 @@ import numpy as np
 from one_joint_robot import DEFAULT
 from one_joint_robot import DIRECTION
 from one_joint_robot import EFFORT
-from one_joint_robot import FEETECH
+from one_joint_robot import GAINS
 from one_joint_robot import OFFSET
 from one_joint_robot import sts3215
 from one_joint_robot import URDF
@@ -195,7 +195,7 @@ def test_a_released_12_v_servo_moves_only_when_the_load_overcomes_its_gears(
 def test_the_figures_of_a_servo_follow_the_registers_that_lucy_writes(
     variant, volts, kt, ohms, error_gain_ratio
 ):
-    gains = (FEETECH / "src/feetech/gains.rs").read_text(encoding="utf-8")
+    gains = GAINS.read_text(encoding="utf-8")
     p_gain = int(re.search(r"SO101: Self = Self \{ p: (\d+)", gains)[1])
     acceleration = int(re.search(r"pub const MAXIMUM_ACCELERATION: u8 = (\d+)", gains)[1])
     load_per_rad = 0.166 * error_gain_ratio * p_gain

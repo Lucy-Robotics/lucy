@@ -14,7 +14,9 @@ from lucy_mujoco.shared_table import windows_name
 import numpy as np
 import yaml
 
-FEETECH = Path(__file__).resolve().parents[2] / "hardware/drivers/feetech"
+MODULES = Path(__file__).resolve().parents[3]
+SERVOS = MODULES / "drivers/control_chain/feetech/actuators.yaml"
+GAINS = MODULES / "backends/hardware/drivers/feetech/src/feetech/gains.rs"
 ACTUATOR_MODEL = "fictional/strong"
 NODE = "pendulum"
 OFFSET = 3.0
@@ -59,7 +61,7 @@ URDF = f"""
 
 
 def sts3215(variant: str) -> dict:
-    servos = yaml.safe_load((FEETECH / "actuators.yaml").read_text(encoding="utf-8"))
+    servos = yaml.safe_load(SERVOS.read_text(encoding="utf-8"))
     return servos["sts3215"]["variants"][variant]
 
 

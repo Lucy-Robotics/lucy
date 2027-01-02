@@ -78,13 +78,13 @@ jobs:
     steps:
       - name: Keep the report in the run
         run: echo "$REPORT" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: needs.fix.outputs.fixed == 'true'
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: needs.fix.outputs.fixed == 'true'
         with:
           name: fix

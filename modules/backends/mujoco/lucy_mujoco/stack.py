@@ -19,8 +19,9 @@ from lucy_config_generator.run_folder import staged_run_folder
 from lucy_config_generator.sim_meshes import ensure_sim_meshes
 from lucy_config_generator.stack_command import run_stack_command
 from lucy_config_generator.stack_command import StackRequest
-from lucy_hardware.generated import ensure_hardware_files
-from lucy_hardware.generated import HARDWARE_XACRO
+
+from .generated import ensure_mujoco_files
+from .generated import MUJOCO_XACRO
 
 
 def self_collide_tags(robot_root: Path) -> list[ET.Element]:
@@ -55,12 +56,10 @@ def mark_as_simulated(urdf: Path, robot_root: Path) -> None:
 def write_stack(request: StackRequest) -> None:
     robot_root = request.robot_root
     meshes = ensure_sim_meshes(robot_root.name, robot_root)
-    generated = ensure_hardware_files(
-        request.source_text, request.config_dir, robot_root
-    )
+    generated = ensure_mujoco_files(request.source_text, request.config_dir, robot_root)
     with staged_run_folder(request, generated, use_sim_time=False) as staging:
         urdf = staging / ROBOT_URDF
-        write_robot_urdf(robot_root, generated, HARDWARE_XACRO, urdf, meshes)
+        write_robot_urdf(robot_root, generated, MUJOCO_XACRO, urdf, meshes)
         mark_as_simulated(urdf, robot_root)
 
 

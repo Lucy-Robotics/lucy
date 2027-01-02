@@ -50,7 +50,7 @@ const SensorDisplay: React.FC = () => {
                 <Alert
                     type="info"
                     showIcon
-                    message="Loading active hardware configuration..."
+                    title="Loading active hardware configuration..."
                     style={{ marginBottom: 16 }}
                 />
             ) : null}
@@ -59,7 +59,7 @@ const SensorDisplay: React.FC = () => {
                 <Alert
                     type="error"
                     showIcon
-                    message={activeHardwareError}
+                    title={activeHardwareError}
                     style={{ marginBottom: 16 }}
                 />
             ) : null}
@@ -68,7 +68,7 @@ const SensorDisplay: React.FC = () => {
                 <Alert
                     type="info"
                     showIcon
-                    message="No pressure sensors are defined in the active hardware configuration."
+                    title="No pressure sensors are defined in the active hardware configuration."
                     style={{ marginBottom: 16 }}
                 />
             ) : null}
