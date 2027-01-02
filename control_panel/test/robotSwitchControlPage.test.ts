@@ -235,3 +235,15 @@ test('the Addons button at the bottom of the rail shows once the module list is 
     await page.unmount();
     await ros.setConnection('disconnected');
 });
+
+test('a browser that lucyd refuses, as on a phone, shows the dot of a new module from the list of the launcher', async () => {
+    localStorage.setItem('lucy_seen_modules', JSON.stringify(['core', 'inmoov_urdf']));
+    const { ros, page, switcher } = await renderRunningControlPage();
+    const hasDot = () => switcher()!.parentElement!.querySelector('.new-dot') !== null;
+    await ros.receive('/lucy/modules', JSON.stringify({ modules: [], installed: ['core', 'inmoov_urdf', 'marty_urdf'] }));
+    const isNew = await waitFor(hasDot);
+    await page.unmount();
+    await ros.setConnection('disconnected');
+    localStorage.removeItem('lucy_seen_modules');
+    assert.ok(isNew);
+});
