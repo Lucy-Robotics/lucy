@@ -29,14 +29,14 @@ export const Space: React.FC<PassthroughProps> = ({ children, ...rest }) => <div
 export const ConfigProvider: React.FC<PassthroughProps> = ({ children }) => <>{children}</>;
 
 interface AlertProps {
-    message?: React.ReactNode;
+    title?: React.ReactNode;
     description?: React.ReactNode;
     [key: string]: unknown;
 }
 
-export const Alert: React.FC<AlertProps> = ({ message, description, ...rest }) => (
+export const Alert: React.FC<AlertProps> = ({ title, description, ...rest }) => (
     <div {...rest}>
-        {message}
+        {title}
         {description}
     </div>
 );
