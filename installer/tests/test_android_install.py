@@ -12,7 +12,7 @@ sys.path[:0] = [str(ROOT), str(ROOT.parent)]
 import install  # noqa: E402
 import module_selection  # noqa: E402
 
-pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Termux installer")
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX stand-ins for the Termux commands")
 
 
 def modules_installed(tmp_path, *args, answer=""):
