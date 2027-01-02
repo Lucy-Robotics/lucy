@@ -164,7 +164,6 @@ test('the ring seen at an angle does not jump when it is grabbed by its thick ed
 test('the hand stays closed when a drag leaves the ring, and opens into an arrow without a drag', async (t) => {
     const drag = await openDrag(t, {}, true);
     const ring = drag.view.scene.find(({ instance }) => instance.userData.isGizmoHit);
-    // React Three Fiber leaves the ring with the event that entered it: no button was down.
     const entered = { buttons: 0, point: new THREE.Vector3(1, 0, 0) };
     const cursor = () => drag.canvas.style.cursor;
     await drag.view.fireEvent(ring, 'onPointerMove', entered);
