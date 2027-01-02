@@ -30,8 +30,8 @@ public:
   static void remove(const std::string & name);
   /// True when ``name`` currently exists. Used to tell a live segment from a crash leftover.
   static bool exists(const std::string & name);
-  /// True when a live process owns ``name``. POSIX: an owner sidecar shm object
-  /// (``<name>.owner``) holds the creator pid; a dead pid means crash leftover.
+  /// True when a live process owns ``name``. POSIX: the creator keeps an owner sidecar
+  /// (``<name>.owner``) locked, and the kernel drops the lock when it dies.
   /// Windows has no sidecar: always false (crash recovery is manual there).
   static bool has_live_owner(const std::string & name);
 
@@ -52,6 +52,7 @@ private:
   void * handle_ = nullptr;
   std::string name_;
   bool created_ = false;
+  int owner_lock_fd_ = -1;
 };
 
 #endif  // LUCY_ROS2_CONTROL_HARDWARE__SHARED_MEMORY_SEGMENT_HPP_

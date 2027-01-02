@@ -34,6 +34,7 @@ export function useHardwareConfigEditor(params: HardwareConfigEditorParams) {
         messageApi: params.messageApi,
         boardsEligibleForNewActuator: table.boardsEligibleForNewActuator,
         addPressureSensorActuatorId: table.addPressureSensorActuatorId,
+        actuatorModelChoices: params.actuatorModelChoices,
     });
 
     const server = useHardwareConfigServerOps({
@@ -58,6 +59,7 @@ export function useHardwareConfigEditor(params: HardwareConfigEditorParams) {
         refetchActiveHardware: params.refetchActiveHardware,
         recordServerRobotPackage: params.recordServerRobotPackage,
         recordServerFlashedMeta: params.recordServerFlashedMeta,
+        actuatorModelChoices: params.actuatorModelChoices,
     });
 
     const { serverErrorRows, boardColumns, actuatorColumns, pressureSensorColumns } = useHardwareConfigEditorColumns({
@@ -68,6 +70,8 @@ export function useHardwareConfigEditor(params: HardwareConfigEditorParams) {
         actuatorIdOnFocusRef: yaml.actuatorIdOnFocusRef,
         deleteActuatorAt: mutations.deleteActuatorAt,
         deletePressureSensorAt: mutations.deletePressureSensorAt,
+        modelChoices: params.actuatorModelChoices,
+        onFitActuators: mutations.fitActuators,
     });
 
     return {
@@ -99,6 +103,8 @@ export function useHardwareConfigEditor(params: HardwareConfigEditorParams) {
         boardColumns,
         actuatorColumns,
         pressureSensorColumns,
+        actuatorModelChoices: params.actuatorModelChoices,
+        fitActuators: mutations.fitActuators,
         ...server,
     };
 }

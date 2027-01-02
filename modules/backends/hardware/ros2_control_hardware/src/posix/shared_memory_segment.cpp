@@ -20,6 +20,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <signal.h>
+#include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -35,7 +36,7 @@ bool is_file_path(const std::string & name)
 
 int open_segment(const std::string & name, int flags, mode_t mode)
 {
-  return is_file_path(name) ? ::open(name.c_str(), flags, mode) :
+  return is_file_path(name) ? ::open(name.c_str(), flags | O_CLOEXEC, mode) :
          shm_open(name.c_str(), flags, mode);
 }
 
@@ -48,8 +49,9 @@ void unlink_segment(const std::string & name)
   }
 }
 
-/// Sidecar shm object holding the creator pid, so a crash leftover (dead pid) can be
-/// told from a live owner. Best effort: on filesystems with a short shm name limit
+/// Sidecar locked by the creator for its whole life, so a crash leftover (free lock) can
+/// be told from a live owner. It also holds the creator pid, for the systems that cannot
+/// lock a shm object (macOS). Best effort: on filesystems with a short shm name limit
 /// (macOS caps names at 31 chars) creation may fail and liveness then relies on the
 /// caller's heartbeat probe alone.
 std::string owner_name(const std::string & name)
@@ -57,18 +59,21 @@ std::string owner_name(const std::string & name)
   return name + ".owner";
 }
 
-bool write_owner(const std::string & name)
+int lock_owner(const std::string & name)
 {
   const std::string owner = owner_name(name);
   unlink_segment(owner);  // stale sidecar of a dead creator; we hold the shm exclusively
   const int fd = open_segment(owner, O_CREAT | O_EXCL | O_RDWR, 0600);
   if (fd == -1) {
-    return false;
+    return -1;
   }
+  flock(fd, LOCK_EX);
   const std::string pid = std::to_string(static_cast<long>(getpid()));
-  const bool ok = write(fd, pid.data(), pid.size()) == static_cast<ssize_t>(pid.size());
-  close(fd);
-  return ok;
+  if (write(fd, pid.data(), pid.size()) != static_cast<ssize_t>(pid.size())) {
+    close(fd);
+    return -1;
+  }
+  return fd;
 }
 
 bool pid_alive(long pid)
@@ -111,8 +116,9 @@ std::optional<SharedMemorySegment> SharedMemorySegment::create(
     unlink_segment(name);
     return std::nullopt;
   }
-  write_owner(name);
-  return SharedMemorySegment(addr, size, nullptr, name, true);
+  SharedMemorySegment segment(addr, size, nullptr, name, true);
+  segment.owner_lock_fd_ = lock_owner(name);
+  return segment;
 }
 
 std::optional<SharedMemorySegment> SharedMemorySegment::open(
@@ -153,6 +159,14 @@ bool SharedMemorySegment::has_live_owner(const std::string & name)
   if (fd == -1) {
     return false;
   }
+  if (flock(fd, LOCK_SH | LOCK_NB) == 0) {
+    close(fd);
+    return false;
+  }
+  if (errno == EWOULDBLOCK) {
+    close(fd);
+    return true;
+  }
   char text[32] {};
   const ssize_t n = read(fd, text, sizeof(text) - 1);
   close(fd);
@@ -172,5 +186,9 @@ void SharedMemorySegment::unmap()
   if (data_ != nullptr) {
     munmap(data_, size_);
     data_ = nullptr;
+  }
+  if (owner_lock_fd_ != -1) {
+    close(owner_lock_fd_);
+    owner_lock_fd_ = -1;
   }
 }

@@ -41,7 +41,6 @@ public partial class App : System.Windows.Application
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown; // the dialogs must not end the app
             RunUninstall();
-            Shutdown();
             return;
         }
 
@@ -90,14 +89,15 @@ public partial class App : System.Windows.Application
         return null;
     }
 
-    private static void RunUninstall()
+    private async void RunUninstall()
     {
         var workspace = AppSettings.Load().Workspace;
-        Uninstaller.RunAsync(workspace, () =>
+        try
         {
-            if (workspace != null) Task.Run(() => LucydDaemon.StopExistingAsync(new Workspace(workspace))).Wait();
-            return Task.CompletedTask;
-        }).GetAwaiter().GetResult();
+            await Uninstaller.RunAsync(workspace, () =>
+                workspace != null ? LucydDaemon.StopExistingAsync(new Workspace(workspace)) : Task.CompletedTask);
+        }
+        finally { Shutdown(); }
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)

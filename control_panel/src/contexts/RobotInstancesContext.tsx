@@ -10,6 +10,7 @@ import { applyEvent, initialUnitsView, isUnknownUnitEvent } from '../Services/lu
 import type { LucydConnectionStatus } from '../Services/lucyd/client.ts';
 import type { ModuleInfo } from '../Services/lucyd/types.ts';
 import { useRobotInstances, type RobotInstances } from '../hooks/useRobotInstances.ts';
+import { useModuleUpdate, type ModuleUpdate } from '../hooks/useModuleUpdate.ts';
 import { useRosConnection } from '../hooks/useRosConnection.hook.ts';
 
 /** Quiet delay before refetching the unit list after `state` events for unknown units. */
@@ -26,6 +27,10 @@ interface RobotInstancesValue extends RobotInstances {
     /** Lucy was told to stop: once nothing answers, it is closed rather than unreachable. */
     expectClose: () => void;
     modules: ModuleInfo[];
+    /** Asks lucyd again, for the units no event has told yet; `modules` holds the answer by then. */
+    reloadModules: () => Promise<ModuleInfo[]>;
+    /** Here and not in the control page: an update goes on when the user opens another page. */
+    moduleUpdate: ModuleUpdate;
 }
 
 /** Without a provider (isolated renders) there is no instance: pages keep the default lucy_api path. */
@@ -42,6 +47,8 @@ const NO_INSTANCES: RobotInstancesValue = {
     isClosed: false,
     expectClose: () => undefined,
     modules: [],
+    reloadModules: async () => [],
+    moduleUpdate: { isUpdating: false, running: null, problem: [], isDone: false, update: async () => undefined },
 };
 
 const RobotInstancesContext = createContext<RobotInstancesValue>(NO_INSTANCES);
@@ -61,6 +68,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
     // Mirror of `modules`, readable from the event handler without a state updater.
     const modulesRef = useRef<ModuleInfo[]>([]);
     const refreshRef = useRef<() => Promise<void>>(async () => undefined);
+    const reloadRef = useRef<() => Promise<ModuleInfo[]>>(async () => []);
 
     useEffect(() => {
         const next = new LucydClient();
@@ -69,18 +77,22 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
             setModules(list);
         };
         // Overlapping fetches (reloaded plus the unknown-unit timer) can resolve out of
-        // order: only the latest request may commit.
+        // order: an older answer never replaces a newer one.
         let listSeq = 0;
+        let committedSeq = 0;
         let stopped = false;
-        const loadModules = async () => {
+        const reloadModules = async () => {
             const seq = ++listSeq;
-            try {
-                const reply = await next.request({ cmd: 'list' });
-                if (!stopped && seq === listSeq && reply.kind === 'modules') commitModules(reply.modules);
-            } catch {
-                // Surfaced by useRobotInstances through the instances request.
+            const reply = await next.request({ cmd: 'list' });
+            if (!stopped && seq > committedSeq && reply.kind === 'modules') {
+                committedSeq = seq;
+                commitModules(reply.modules);
             }
+            return modulesRef.current;
         };
+        reloadRef.current = reloadModules;
+        // A failure is surfaced by useRobotInstances through the instances request.
+        const loadModules = () => reloadModules().catch(() => undefined);
         // lucyd only emits `reloaded` on the reload command: the units of a newly
         // started instance show up through `state` events for names we do not know.
         // A burst of those (one per unit) triggers a single refetch.
@@ -124,11 +136,13 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
     useEffect(() => {
         if (isConnected) setIsClosing(false);
     }, [isConnected]);
+    const reloadModules = useCallback(() => reloadRef.current(), []);
     const expectClose = useCallback(() => setIsClosing(true), []);
     const isClosed = isClosing && status !== 'connected' && !isConnected;
 
     const robots = useRobotInstances(client, status === 'connected', modules);
     refreshRef.current = robots.refresh;
+    const moduleUpdate = useModuleUpdate(client, modules);
 
     const { instances, selected, select } = robots;
     useEffect(() => {
@@ -138,7 +152,7 @@ export const RobotInstancesProvider: React.FC<{ children: React.ReactNode }> = (
     }, [instances, selected, select]);
 
     return (
-        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules }}>
+        <RobotInstancesContext.Provider value={{ ...robots, client, status, isAsking: !robots.isListed && !hasFailed, isClosed, expectClose, modules, reloadModules, moduleUpdate }}>
             {children}
         </RobotInstancesContext.Provider>
     );

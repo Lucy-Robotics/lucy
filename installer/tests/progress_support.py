@@ -10,10 +10,10 @@ class Screen(io.StringIO):
     encoding = "utf-8"
 
 
-def make(tmp_path=None, steps=4):
+def make(tmp_path=None, planned=()):
     screen = Screen()
     log_path = tmp_path / "install.log" if tmp_path else None
-    return Lanes(Progress(steps, stream=screen, log_path=log_path, columns=lambda: (100, 30))), screen
+    return Lanes(Progress(planned, stream=screen, log_path=log_path, columns=lambda: (100, 30))), screen
 
 
 def last_frame(screen) -> list[str]:

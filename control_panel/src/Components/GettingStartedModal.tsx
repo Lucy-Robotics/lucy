@@ -5,15 +5,13 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Button, Divider, Space, Typography } from 'antd';
-import { useRosConnection } from '../hooks/useRosConnection.hook';
 import { MovableModal } from './MovableModal.tsx';
 import { CustomTitle } from './CustomTitle.tsx';
 import gettingStartedMarkdown from '../../docs/getting_started.md?raw';
 
 const { Paragraph, Text, Title } = Typography;
 
-export const GETTING_STARTED_COMPLETED_KEY = 'gettingStartedCompleted';
-export const REDO_GETTING_STARTED_EVENT = 'redoGettingStarted';
+export const OPEN_GETTING_STARTED_EVENT = 'openGettingStarted';
 
 export interface GettingStartedSection {
     name: string;
@@ -139,33 +137,21 @@ function MarkdownContent({ content }: { content: string }) {
     return <>{blocks}</>;
 }
 
-export const isGettingStartedCompleted = () =>
-    localStorage.getItem(GETTING_STARTED_COMPLETED_KEY) === 'true';
-
 export const GettingStartedModal: React.FC = () => {
     const sections = useMemo(() => parseGettingStartedSections(gettingStartedMarkdown), []);
-    const { isConnected } = useRosConnection();
     const [visible, setVisible] = useState(false);
     const [sectionIndex, setSectionIndex] = useState(0);
 
     useEffect(() => {
-        if (isConnected && !isGettingStartedCompleted()) setVisible(true);
-    }, [isConnected]);
-
-    useEffect(() => {
-        const redo = () => {
-            localStorage.removeItem(GETTING_STARTED_COMPLETED_KEY);
+        const open = () => {
             setSectionIndex(0);
-            if (isConnected) setVisible(true);
+            setVisible(true);
         };
-        window.addEventListener(REDO_GETTING_STARTED_EVENT, redo);
-        return () => window.removeEventListener(REDO_GETTING_STARTED_EVENT, redo);
-    }, [isConnected]);
+        window.addEventListener(OPEN_GETTING_STARTED_EVENT, open);
+        return () => window.removeEventListener(OPEN_GETTING_STARTED_EVENT, open);
+    }, []);
 
-    const complete = () => {
-        localStorage.setItem(GETTING_STARTED_COMPLETED_KEY, 'true');
-        setVisible(false);
-    };
+    const close = () => setVisible(false);
     const section = sections[sectionIndex];
     if (!section) return null;
 
@@ -173,7 +159,7 @@ export const GettingStartedModal: React.FC = () => {
         <MovableModal
             modalName="GETTING STARTED"
             isVisible={visible}
-            onClose={complete}
+            onClose={close}
             initialPosition={{ x: 120, y: 80 }}
             initialSize={{ w: 720, h: 520 }}
             contentPadding={0}
@@ -224,7 +210,7 @@ export const GettingStartedModal: React.FC = () => {
                     }}
                 >
                     <Button
-                        onClick={complete}
+                        onClick={close}
                         style={{
                             backgroundColor: 'transparent',
                             borderColor: 'var(--color-line)',
@@ -247,7 +233,7 @@ export const GettingStartedModal: React.FC = () => {
                         {sectionIndex === sections.length - 1 ? (
                             <Button
                                 type="primary"
-                                onClick={complete}
+                                onClick={close}
                                 style={{
                                     backgroundColor: 'var(--color-highlight-fill, var(--color-highlight))',
                                     borderColor: 'var(--color-highlight-fill, var(--color-highlight))',

@@ -138,6 +138,7 @@ fn point(app: &mut App, wanted: &str) {
             Row::Robot(robot) => *robot == wanted,
             Row::Section(section) => section.title() == wanted,
             Row::Link(_) => false,
+            Row::Headless => wanted == "Headless",
         })
         .unwrap();
 }
@@ -154,6 +155,7 @@ fn checked(app: &App) -> Vec<String> {
         .map(|row| match row {
             Row::Unit(unit) => unit.name.clone(),
             Row::Robot(robot) => robot.to_string(),
+            Row::Headless => "Headless".into(),
             _ => unreachable!(),
         })
         .collect()
@@ -248,6 +250,15 @@ fn losing_lucyd_closes_the_interface() {
     let mut app = loaded();
     app.update(Input::Disconnected);
     assert!(!app.running && app.lost_lucyd);
+}
+
+#[test]
+fn stopping_lucy_from_the_panel_closes_the_interface_without_an_error() {
+    let mut app = loaded();
+    app.update(Input::ShuttingDown);
+    assert!(app.running, "it shows that Lucy stops until it has");
+    app.update(Input::Disconnected);
+    assert!(!app.running && !app.lost_lucyd);
 }
 
 #[test]
@@ -502,6 +513,40 @@ fn a_tool_starts_the_robot_it_needs() {
         ["lucy.emulator@", "so_arm101_urdf", "ros_gui.rviz@"]
     );
     assert_eq!(answer(&mut app, robot, robot), [tool]);
+}
+
+#[test]
+fn headless_closes_the_gazebo_window_and_opens_it_again() {
+    let mut app = loaded();
+    let has_row = |app: &App| app.launch_rows().contains(&Row::Headless);
+    assert!(!has_row(&app), "Gazebo is not installed");
+    let mut modules = listing();
+    let lucy = modules.iter_mut().find(|m| m.id == "lucy").unwrap();
+    lucy.units[2].unavailable = None;
+    modules.push(module(
+        "gazebo",
+        "backend",
+        vec![unit("gazebo.window@", true, None)],
+    ));
+    app.update(Input::Modules(modules.clone()));
+    assert!(choose(&mut app, "Headless").is_empty());
+    assert_eq!(checked(&app), ["Headless"]);
+    assert!(choose(&mut app, "Headless").is_empty());
+
+    run(
+        &mut app,
+        "lucy.simulation@so_arm101_urdf",
+        ActiveState::Active,
+    );
+    let window = "gazebo.window@so_arm101_urdf";
+    let mut modules = app.modules.clone();
+    modules.last_mut().unwrap().units.push(UnitSummary {
+        state: ActiveState::Active,
+        ..unit(window, false, Some("gazebo.window@"))
+    });
+    app.update(Input::Modules(modules));
+    assert_eq!(choose(&mut app, "Headless"), [stop(window)]);
+    assert_eq!(choose(&mut app, "Headless"), [start(window, None)]);
 }
 
 #[test]

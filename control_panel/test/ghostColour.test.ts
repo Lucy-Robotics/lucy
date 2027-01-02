@@ -1,0 +1,51 @@
+/*
+ * Copyright 2026 Lucy Robotics Team
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import './withoutMessageChannel.ts';
+import { act, render, waitFor } from './react-harness.ts';
+import { renderScene } from './r3f-harness.ts';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import * as THREE from 'three';
+import { _roots } from '@react-three/fiber';
+import Robot3DViewer from '../src/Pages/Robot3DViewer.tsx';
+import { HIGHLIGHT_COLOR, TEXT_PRIMARY } from '../src/Constants/theme.ts';
+import { JointMoveContext, createJointMoveStore } from '../src/hooks/useJointMove.ts';
+import { describeRobot } from './describeRobot.ts';
+import { fakeRosConnection } from './fakeRosConnection.ts';
+import { ROBOT_URDF } from './fixtures/backendReplies.ts';
+
+await (await renderScene(React.createElement('group'))).unmount();
+Object.assign(window, { WebGLRenderingContext: class {} });
+const SIZE = { x: 0, y: 0, left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 };
+window.HTMLElement.prototype.getBoundingClientRect = () => SIZE as DOMRect;
+
+const GHOST_RENDER_ORDER = 10;
+
+test('the ghost is white while a joint is held, and takes the accent colour once released', async (t) => {
+    fakeRosConnection();
+    const store = createJointMoveStore();
+    const view = await render(React.createElement(JointMoveContext.Provider, { value: store }, React.createElement(Robot3DViewer)));
+    t.after(view.unmount);
+    await describeRobot(ROBOT_URDF);
+    await act(async () => window.dispatchEvent(new window.Event('resize')));
+    const ghostColours = () => {
+        const colours = new Set<string>();
+        _roots.get(view.container.querySelector('canvas')!)?.store.getState().scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (mesh.isMesh && mesh.renderOrder === GHOST_RENDER_ORDER && mesh.material instanceof THREE.MeshStandardMaterial) {
+                colours.add(`#${mesh.material.color.getHexString()}`);
+            }
+        });
+        return [...colours];
+    };
+    assert.ok(await waitFor(() => ghostColours().length > 0), 'the ghost is in the scene');
+
+    await act(async () => store.move('neck_joint', 0.5));
+    assert.deepEqual(ghostColours(), [TEXT_PRIMARY.toLowerCase()]);
+    await act(async () => store.release());
+    assert.deepEqual(ghostColours(), [HIGHLIGHT_COLOR.toLowerCase()]);
+});

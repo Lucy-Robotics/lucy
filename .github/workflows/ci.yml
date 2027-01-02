@@ -30,6 +30,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      markdown: ${{ github.event_name != 'pull_request' || steps.files.outputs.code == 'false' }}
       run: ${{ steps.asked.outputs.run }}
       ros: ${{ github.event_name != 'pull_request' || steps.filter.outputs.ros }}
       workspace: ${{ github.event_name != 'pull_request' || steps.filter.outputs.workspace }}
@@ -50,8 +51,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
       - uses: dorny/paths-filter@v3
-        id: filter
+        id: files
         if: github.event_name == 'pull_request' && steps.asked.outputs.run == 'true'
+        with:
+          filters: |
+            code:
+              - '!**/*.md'
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: steps.files.outputs.code == 'true'
         with:
           filters: |
             shared: &shared
@@ -126,6 +134,20 @@ jobs:
             lucyd:
               - *shared
               - apps/lucyd/**
+
+  markdown:
+    name: Markdown (links, module list, Pixi version)
+    needs: changes
+    if: needs.changes.outputs.markdown == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: PYTHONPATH=.github/scripts pytest -p ci_skip_guard .github/scripts/tests/test_md_links.py installer/tests/test_gen_modules.py installer/tests/test_pixi_version_pin.py
 
   ros:
     name: ROS packages (build + colcon test)
@@ -532,7 +554,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always() && needs.changes.outputs.run != 'false'
-    needs: [changes, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
+    needs: [changes, markdown, ros, ros-coverage, workspace, lint, panel, panel-a11y, panel-coverage, firmware, firmware-coverage, firmware-host-os, firmware-windows, mesh-tools, meshes, api, windows-app, lucyd]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed, or was skipped on a pull request

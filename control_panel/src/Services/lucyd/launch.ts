@@ -16,7 +16,6 @@ import type { ActiveState, Command, InstanceInfo, JobKind, ModuleInfo, UnitSumma
 
 /** The unit serving this page: stopping it from here would close the page. */
 export const PANEL_UNIT = 'control_panel.dev';
-const PANEL_MODULE = 'control_panel';
 
 type StartCommand = Command & { cmd: 'start' };
 
@@ -35,7 +34,7 @@ export interface RunningUnit {
     robot?: string;
 }
 
-function allUnits(modules: ModuleInfo[]): UnitSummary[] {
+export function allUnits(modules: ModuleInfo[]): UnitSummary[] {
     return modules.flatMap((module) => module.units);
 }
 
@@ -142,6 +141,7 @@ export interface StartPlan {
 /**
  * Starting `unit` for `robot`: in a robot section, whatever else of the section
  * is live or failed (another backend, or this one with another robot) is stopped first.
+ * While another start is being interrupted, what is wanted may be stopping already: it starts anew.
  */
 export function planStart(
     modules: ModuleInfo[],
@@ -149,35 +149,16 @@ export function planStart(
     section: LaunchSection,
     unit: UnitSummary,
     robot: string | undefined,
+    isInterrupting = false,
 ): StartPlan | undefined {
     const start = startCommand(unit, robot);
     if (!start) return undefined;
     const peers = section.takesRobot ? section.units : [unit];
     const up = peers.flatMap((peer) => unitsOf(modules, instances, peer).map((running) => ({ peer, running })));
-    const wanted = up.find(({ peer, running }) => isLive(running) && peer.name === unit.name && (!unit.template || running.robot === robot));
+    const wanted = isInterrupting ? undefined : up.find(({ peer, running }) => isLive(running) && peer.name === unit.name && (!unit.template || running.robot === robot));
     const stops = up.filter((entry) => entry !== wanted).map(({ running }) => running.name);
     // Already running, maybe under another instance name: lucyd would start a second one.
     return { stops, start: wanted ? { cmd: 'start', unit: wanted.running.name } : start };
-}
-
-/**
- * What Stop Lucy stops, robots before the panel: the page's own socket goes down with
- * the panel. lucyd itself stays up, it refuses `shutdown` from a browser.
- */
-export function stopOrder(modules: ModuleInfo[]): string[] {
-    const live = allUnits(modules).filter((unit) => !unit.template && isLive(unit));
-    const isPanel = ({ module }: UnitSummary) => module === PANEL_MODULE;
-    const instanceOf = ({ name }: UnitSummary) => name.split('@')[1] ?? name;
-    const robots = live.filter((unit) => !isPanel(unit));
-    const targets = robots.filter(({ kind }) => kind === 'target');
-    const held = new Set(targets.map(instanceOf));
-    return [
-        ...targets.filter(({ tags }) => tags?.length),
-        ...targets.filter(({ tags }) => !tags?.length),
-        // A target stops its own units in order: only those a failed start left behind are named.
-        ...robots.filter((unit) => unit.kind !== 'target' && !held.has(instanceOf(unit))),
-        ...live.filter(isPanel).sort((a, b) => Number(b.kind === 'target') - Number(a.kind === 'target')),
-    ].map(({ name }) => name);
 }
 
 /** What lucyd is still stopping of the instances of `stops`: a target goes down before the units it started. */

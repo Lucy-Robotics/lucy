@@ -49,20 +49,19 @@ export function followBlocker(status: LeaderStatus | null, isSending: boolean): 
     return null;
 }
 
-export const LEADER_CALIBRATE_COMMAND = 'lerobot-calibrate --teleop.type=so101_leader --teleop.port=<port> --teleop.id=<name>';
 
 export interface LeaderIssue {
     text: string;
     hint?: string;
-    action: 'none' | 'copy';
+    calibrate?: boolean;
 }
 
 export function leaderIssues(status: LeaderStatus | null): LeaderIssue[] {
     const issues: LeaderIssue[] = [];
-    if (!status) return [{ text: 'Leader node not running', hint: NOT_RUNNING_HINT, action: 'none' }];
-    if (!status.device) issues.push({ text: 'Leader not found', hint: status.message, action: 'none' });
+    if (!status) return [{ text: 'Leader node not running', hint: NOT_RUNNING_HINT }];
+    if (!status.device) issues.push({ text: 'Leader not found', hint: status.message });
     if (status.calibrated === false) {
-        issues.push({ text: 'Calibrate leader', hint: `Click to copy: ${LEADER_CALIBRATE_COMMAND}`, action: 'copy' });
+        issues.push({ text: 'Not calibrated', calibrate: true });
     }
     return issues;
 }

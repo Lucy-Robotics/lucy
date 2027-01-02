@@ -12,6 +12,11 @@ import install  # noqa: E402
 import lucy_cli  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def state_of_the_test(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX shim")
 def test_the_unix_shim_runs_lucy_cli_of_this_clone_with_its_arguments(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_BIN_DIR", str(tmp_path))
@@ -94,6 +99,18 @@ def test_ctrl_c_stops_what_would_come_after_the_command(monkeypatch):
     assert lucy_cli.main(["update"]) == 130
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+def test_lucy_ends_after_the_command_that_lucyd_stops(tmp_path):
+    """lucyd kills the rest of the group as soon as lucy ends."""
+    ended = tmp_path / "ended"
+    command = ("import os, pathlib, signal, sys, time;"
+               f"signal.signal(signal.SIGTERM, lambda *_: (time.sleep(0.3), pathlib.Path({str(ended)!r}).touch(), sys.exit(0)));"
+               "os.killpg(0, signal.SIGTERM); time.sleep(5)")
+    lucy = f"import sys; sys.path.insert(0, {str(ROOT)!r}); import lucy_cli; lucy_cli.run([sys.executable, '-c', {command!r}])"
+    stopped = subprocess.run([sys.executable, "-c", lucy], start_new_session=True)
+    assert ended.is_file() and stopped.returncode == 143
+
+
 @pytest.fixture
 def clone(tmp_path, monkeypatch):
     calls = []
@@ -139,6 +156,13 @@ def test_remove_drops_a_module_and_refuses_core(clone, capsys):
     assert lucy_cli.main(["remove", "core"]) == 2
     assert lucy_cli.main(["remove", "nope"]) == 2
     assert "core is always installed" in capsys.readouterr().err
+
+
+def test_the_panel_adds_and_removes_modules_in_one_install(clone):
+    root, calls = clone
+    _select(root, ["teleop_hand", "poses", "so_arm101_urdf"])
+    assert lucy_cli.main(["__change", "random+-poses+reset+-teleop_hand"]) == 0
+    assert calls == [["--modules", "so_arm101_urdf,random,reset"]]
 
 
 def test_without_a_saved_selection_remove_starts_from_every_module(clone):
@@ -299,11 +323,18 @@ def test_list_refuses_an_unknown_type_and_names_the_valid_ones(clone, capsys):
     assert "robots" in capsys.readouterr().err
 
 
+def test_the_help_lists_every_command(clone, capsys):
+    for args in (["help"], ["--help"], ["-h"]):
+        assert lucy_cli.main(args) == 0
+        out = capsys.readouterr().out
+        assert [name for name in lucy_cli.build_parser()[1] if f"\n    lucy {name} " not in out] == []
+
+
 def test_the_help_shows_the_list_types_and_an_example(clone, capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "200")
-    for args in (["--help"], ["list", "--help"]):
-        with pytest.raises(SystemExit):
-            lucy_cli.main(args)
+    assert lucy_cli.main(["help"]) == 0
+    with pytest.raises(SystemExit):
+        lucy_cli.main(["help", "list"])
     out = capsys.readouterr().out
     assert "list the modules, or one type: lucy list robots" in out
     assert all(kind in out for kind in ("robots", "addons", "backends", "all (default: all)", "example: lucy list robots"))
