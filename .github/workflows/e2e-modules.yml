@@ -76,5 +76,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ros-logs-${{ matrix.module }}-${{ runner.os }}
-          path: ~/.ros/log
+          path: |
+            ~/.ros/log
+            .lucy/run/logs
+          include-hidden-files: true
           if-no-files-found: ignore

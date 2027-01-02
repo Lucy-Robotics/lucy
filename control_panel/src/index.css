@@ -894,13 +894,20 @@ h6 {
   z-index: 2;
 }
 
-/* Invisible, so that the slider is easy to grab: 28 px around the handle, 24 px along the rail. */
+/* Invisible, so that the slider is easy to grab: 28 px high at the handle, 24 px along the rail. */
 .joint-control-card .ant-slider:not(.ant-slider-disabled) .ant-slider-handle::before {
   width: 28px !important;
   height: 28px !important;
   inset-inline-start: -9px !important;
   inset-block-start: -9px !important;
   cursor: pointer;
+}
+
+@media (hover: hover) {
+  .joint-control-card .ant-slider:not(.ant-slider-disabled) .ant-slider-handle::before {
+    width: 14px !important;
+    inset-inline-start: -2px !important;
+  }
 }
 
 .joint-control-card .ant-slider:not(.ant-slider-disabled)::before {
