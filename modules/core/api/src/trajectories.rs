@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use r2r::builtin_interfaces::msg::Duration as RosDuration;
@@ -18,6 +19,7 @@ const HOLD_PERIOD: Duration = Duration::from_millis(50);
 const HOLD_ROUNDS: usize = 6;
 const HOLD_SETTLE: Duration = Duration::from_millis(150);
 const HOLD_TIMEOUT: Duration = Duration::from_secs(2);
+const LARGEST_SAG_RAD: f32 = 0.05;
 
 type TrajectoryPublisher = Publisher<JointTrajectory>;
 pub type InterfaceClient = Client<ListHardwareInterfaces::Service>;
@@ -68,32 +70,55 @@ impl Trajectories {
             self.publishers.insert(route.topic.clone(), publisher);
         }
         let publisher = &self.publishers[&route.topic];
-        let received = publisher.get_inter_process_subscription_count().ok()? > 0;
+        let readers = publisher.get_inter_process_subscription_count().ok()?;
+        let is_read_by_controller = readers > self.node.own_readers_of(&route.topic);
         let sent = publisher.publish(&trajectory(route, positions, frame.duration_ms));
-        Some(received && sent.is_ok())
+        Some(is_read_by_controller && sent.is_ok())
     }
 
     pub async fn hold_before_control(&mut self, interfaces: &InterfaceClient) -> bool {
         timeout(HOLD_TIMEOUT, async {
             let no_routes = self.routes.borrow().is_empty();
-            (no_routes && drives_nothing(interfaces).await) || self.hold_measured().await
+            (no_routes && drives_nothing(interfaces).await) || self.hold(None).await
         })
         .await
         .unwrap_or(false)
     }
 
-    async fn hold_measured(&mut self) -> bool {
+    pub async fn hold_for_takeover(&mut self) {
+        if self.routes.borrow().is_empty() {
+            return;
+        }
+        let commanded = self.link.active_target(self.link.targets.borrow().as_ref());
+        self.link.is_handing_over.store(true, Ordering::SeqCst);
+        let _ = timeout(HOLD_TIMEOUT, async {
+            let mut pose = self.measured().await?;
+            if let Some(commanded) = commanded.filter(|c| c.joints.len() == pose.joints.len()) {
+                pose.joints = resting_pose(&commanded.joints, &pose.joints);
+            }
+            self.hold(Some(pose)).await.then_some(())
+        })
+        .await;
+    }
+
+    async fn measured(&mut self) -> Option<JointFrame> {
+        self.link.states.subscribe().recv().await.ok()
+    }
+
+    async fn hold(&mut self, pose: Option<JointFrame>) -> bool {
         let mut rounds = 0;
         while rounds < HOLD_ROUNDS {
-            if !self.link.active_client.borrow().is_empty() {
-                return true;
-            }
-            let Ok(measured) = self.link.states.subscribe().recv().await else {
-                return false;
+            let pose = match &pose {
+                Some(pose) => pose.clone(),
+                None if !self.link.active_client.borrow().is_empty() => return true,
+                None => match self.measured().await {
+                    Some(measured) => measured,
+                    None => return false,
+                },
             };
             let hold = JointFrame {
                 duration_ms: HOLD_STEP_MS,
-                ..measured
+                ..pose
             };
             let known = hold.joints.iter().all(|joint| joint.is_finite());
             if known && self.publish(&hold).await {
@@ -104,6 +129,16 @@ impl Trajectories {
         sleep(HOLD_SETTLE).await;
         true
     }
+}
+
+fn resting_pose(commanded: &[f32], measured: &[f32]) -> Vec<f32> {
+    let joints = commanded.iter().zip(measured);
+    joints
+        .map(|(&goal, &at)| match (goal - at).abs() > LARGEST_SAG_RAD {
+            true => at,
+            false => goal,
+        })
+        .collect()
 }
 
 async fn drives_nothing(interfaces: &InterfaceClient) -> bool {

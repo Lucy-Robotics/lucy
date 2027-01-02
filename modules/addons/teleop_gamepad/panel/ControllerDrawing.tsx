@@ -5,6 +5,7 @@
 
 import { theme, Tooltip } from 'antd';
 import type { Controls, JoyState } from './bindings.ts';
+import { RawGamepad } from './RawGamepad.tsx';
 import { TOOLTIP_Z_INDEX } from './tooltip.ts';
 import { inputHint } from './inputHint.ts';
 import { axisName, buttonName, type ControllerId, type ControllerProfile } from './controllers.ts';
@@ -58,7 +59,7 @@ export function ControllerDrawing({ profile, controls, joy, width = '100%' }: Co
 
     const hint = (inputs: { buttons?: number[]; axes?: number[] }, name?: string) => inputHint(profile, controls, inputs, name);
 
-    if (profile.id === 'generic') return <GenericDrawing hint={hint} joy={joy} width={width} fill={fill} ink={ink} />;
+    if (profile.id === 'generic') return <RawGamepad hint={hint} joy={joy} width={width} />;
     const layout = LAYOUTS[profile.id];
 
     return (
@@ -106,46 +107,6 @@ export function ControllerDrawing({ profile, controls, joy, width = '100%' }: Co
                     <text x={x} y={y + 3} fontSize={8} textAnchor="middle" fill={ink(button(index))}>{label(index)}</text>
                 </g></Tooltip>
             ))}
-        </svg>
-    );
-}
-
-const GENERIC_BUTTONS = 12;
-const GENERIC_AXES = 8;
-
-function GenericDrawing({ hint, joy, width, fill, ink }: {
-    hint: (inputs: { buttons?: number[]; axes?: number[] }) => string;
-    joy?: JoyState | null;
-    width: number | string;
-    fill: (on: boolean) => string;
-    ink: (on: boolean) => string;
-}) {
-    const buttons = Math.max(GENERIC_BUTTONS, joy?.buttons.length ?? 0);
-    const axes = Math.max(GENERIC_AXES, joy?.axes.length ?? 0);
-    return (
-        <svg viewBox="0 0 240 152" width={width} role="img" aria-label="Other gamepad">
-            {Array.from({ length: buttons }, (_, index) => {
-                const on = !!joy?.buttons[index];
-                const x = 20 + (index % 8) * 28;
-                const y = 18 + Math.floor(index / 8) * 26;
-                return (
-                    <Tooltip zIndex={TOOLTIP_Z_INDEX} key={`b${index}`} title={hint({ buttons: [index] })}><g>
-                        <circle cx={x} cy={y} r={10} fill={fill(on)} />
-                        <text x={x} y={y + 3} fontSize={8} textAnchor="middle" fill={ink(on)}>{index}</text>
-                    </g></Tooltip>
-                );
-            })}
-            {Array.from({ length: axes }, (_, index) => {
-                const value = Math.max(-1, Math.min(1, joy?.axes[index] ?? 0));
-                const y = 76 + index * 9;
-                return (
-                    <Tooltip zIndex={TOOLTIP_Z_INDEX} key={`a${index}`} title={hint({ axes: [index] })}><g>
-                        <text x={8} y={y + 6} fontSize={7} fill={ink(false)}>{index}</text>
-                        <rect x={20} y={y} width={200} height={6} rx={3} fill={fill(false)} />
-                        <rect x={120 + Math.min(0, value) * 100} y={y} width={Math.abs(value) * 100} height={6} fill={fill(true)} />
-                    </g></Tooltip>
-                );
-            })}
         </svg>
     );
 }

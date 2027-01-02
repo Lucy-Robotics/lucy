@@ -95,6 +95,8 @@ def _run_parallel(by_name: dict[str, Task], sequence: list[str], jobs: int,
     errors: list[BaseException] = []
 
     def launch(pool: ThreadPoolExecutor) -> None:
+        if any(by_name[name].interactive for name in running.values()):
+            return
         for name in list(pending):
             task = by_name[name]
             if not set(task.needs) <= finished:
