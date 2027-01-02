@@ -137,6 +137,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     return Math.round((actuatorValue ? degreeToRadian(value) : value) * 1000) / 1000;
   }, [showDegrees, actuatorValue]);
 
+  const step = showDegrees ? 0.1 : 0.001;
   const minDisplay = toDisplayValue(joint.minValue);
   const maxDisplay = toDisplayValue(joint.maxValue);
   const shownValue = movingValue ?? localValue;
@@ -176,7 +177,8 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     const markFraction = MARKER_HIT_SIZE / 2 / e.currentTarget.getBoundingClientRect().width;
     const target = targetAt(e);
     const isOnRest = !disabled && target === restFraction;
-    restSnapDistance.current = isOnRest ? markFraction * (maxDisplay - minDisplay) : 0;
+    const roundingOfSlider = step;
+    restSnapDistance.current = isOnRest ? markFraction * (maxDisplay - minDisplay) + roundingOfSlider : 0;
     // The press brings the handle under the mouse.
     if (target !== null) setHovered('handle');
   };
@@ -190,8 +192,6 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     if (shown >= maxDisplay) return joint.maxValue;
     return convertInputValue(shown);
   };
-
-  const step = showDegrees ? 0.1 : 0.001;
 
   const heldArrow = useHeldArrow({ shown: currentDisplay, step, toDisplayValue, toJointValue, onMove: handleSliderChange, onRelease: handleSliderAfterChange });
   const { forget: forgetHeldArrow } = heldArrow;
@@ -253,7 +253,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
             style={{ position: 'relative', containerType: 'inline-size' }}
             onMouseMove={handleTrackMouseMove}
             onMouseLeave={() => setHovered(null)}
-            onPointerDownCapture={heldArrow.finish}
+            onPointerDownCapture={() => heldArrow.isHeld() ? cancelHold() : heldArrow.finish()}
             onMouseDownCapture={handleTrackMouseDown}
             onKeyDownCapture={disabled ? undefined : heldArrow.handleKeyDown}
             onKeyUpCapture={heldArrow.handleKeyUp}
@@ -313,7 +313,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
               max={maxDisplay}
               step={step}
               value={currentDisplay}
-              onChange={(value) => onValueChange(joint.name, toJointValue(value || 0))}
+              onChange={(value) => value !== null && onValueChange(joint.name, toJointValue(value))}
               disabled={disabled}
               size="small"
               style={{ width: 100 }}

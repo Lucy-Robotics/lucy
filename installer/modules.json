@@ -186,7 +186,7 @@
             "control": true,
             "name": "/*/joint_trajectory",
             "type": "trajectory_msgs/msg/JointTrajectory",
-            "access": "publish"
+            "access": "both"
           },
           {
             "control": true,
@@ -243,6 +243,7 @@
       "when": {},
       "default": true,
       "packages": [
+        "lucy_emulator",
         "lucy_emulator_control"
       ],
       "panel": false,
@@ -288,6 +289,7 @@
       "when": {},
       "default": false,
       "packages": [
+        "lucy_hardware",
         "lucy_ros2_control_hardware"
       ],
       "panel": false,
@@ -642,7 +644,7 @@
         "core"
       ],
       "when": {},
-      "default": true,
+      "default": false,
       "packages": [],
       "panel": true,
       "pixi_feature": false,
@@ -969,6 +971,8 @@
   "profiles": {
     "minimal": [
       "core",
+      "lucy",
+      "control_panel",
       "emulator",
       "so_arm101_urdf"
     ],
@@ -981,7 +985,6 @@
       "poses",
       "random",
       "reset",
-      "sensors",
       "teleop_hand",
       "so_arm101_urdf",
       "hardware"

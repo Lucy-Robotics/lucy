@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use lucyd_proto::{ActiveState, JobKind};
+use tokio::task::AbortHandle;
 
 use super::commands::ZENOH_CLIENT;
 use super::{Engine, Input};
@@ -12,13 +13,18 @@ use crate::probe;
 use crate::process::{self, Supervised};
 use crate::ros_logs;
 use crate::scheduler::{Status, World};
+use crate::spec::RestartPolicy;
 use crate::unit::UnitDef;
+
+const MAX_CRASHES_BEFORE_READY: u32 = 5;
 
 pub struct UnitRuntime {
     pub def: UnitDef,
     pub state: State,
     pub generation: u64,
     pub process: Option<Supervised>,
+    ready_probe: Option<AbortHandle>,
+    crashes_before_ready: u32,
     pub since: SystemTime,
     pub exit_code: Option<i32>,
     pub log: Arc<UnitLog>,
@@ -33,6 +39,8 @@ impl UnitRuntime {
             state: State::Inactive,
             generation: 0,
             process: None,
+            ready_probe: None,
+            crashes_before_ready: 0,
             since: SystemTime::now(),
             exit_code: None,
             log: Arc::default(),
@@ -45,7 +53,11 @@ impl UnitRuntime {
         Profile {
             kind: self.def.kind,
             has_ready_probe: self.def.ready.is_some(),
-            restart: self.def.restart,
+            restart: if self.crashes_before_ready < MAX_CRASHES_BEFORE_READY {
+                self.def.restart
+            } else {
+                RestartPolicy::No
+            },
         }
     }
 }
@@ -70,12 +82,22 @@ impl Engine {
         let Some(unit) = self.units.get_mut(name) else {
             return;
         };
+        match event {
+            Event::Start | Event::Ready => unit.crashes_before_ready = 0,
+            Event::Exited(_) if unit.state == State::Activating => unit.crashes_before_ready += 1,
+            _ => {}
+        }
         let (state, actions) = transition(&unit.state, &unit.profile(), event);
         let changed = state.public() != unit.state.public();
         if changed {
             unit.since = SystemTime::now();
         }
         unit.state = state;
+        if unit.state != State::Activating {
+            if let Some(probe) = unit.ready_probe.take() {
+                probe.abort();
+            }
+        }
         if changed {
             self.publish(name);
             self.notify_timers(name);
@@ -200,7 +222,7 @@ impl Engine {
                 let def = unit.def.clone();
                 let def = self.with_run_env(def);
                 let unit_name = name.to_string();
-                tokio::spawn(async move {
+                let probe = tokio::spawn(async move {
                     let event = match probe::wait_ready(&def).await {
                         true => Event::Ready,
                         false => Event::ReadyTimeout,
@@ -211,6 +233,9 @@ impl Engine {
                         event,
                     });
                 });
+                if let Some(unit) = self.units.get_mut(name) {
+                    unit.ready_probe = Some(probe.abort_handle());
+                }
             }
             Action::Terminate => {
                 if let Some(process) = &unit.process {

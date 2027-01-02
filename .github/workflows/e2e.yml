@@ -86,6 +86,7 @@ jobs:
       CI: "true"
       # Windows ROS processes intermittently die with an access violation: print where.
       PYTHONFAULTHANDLER: "1"
+      LUCY_E2E_TWO_CLIENTS: ${{ github.event_name != 'push' }}
     steps:
       - uses: actions/checkout@v5
         with:
