@@ -1,6 +1,8 @@
-use std::sync::mpsc;
+use std::collections::HashMap;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
+use parking_lot::Mutex;
 use r2r::Node;
 use tokio::sync::oneshot;
 
@@ -13,6 +15,7 @@ pub const NODE_GONE: &str = "the ROS node of lucy_api stopped";
 #[derive(Clone)]
 pub struct NodeHandle {
     tasks: mpsc::Sender<NodeTask>,
+    own_readers: Arc<Mutex<HashMap<String, Arc<()>>>>,
 }
 
 impl NodeHandle {
@@ -26,7 +29,20 @@ impl NodeHandle {
                 node.spin_once(SPIN_TIMEOUT);
             }
         });
-        Self { tasks }
+        Self {
+            tasks,
+            own_readers: Arc::default(),
+        }
+    }
+
+    pub fn read_by_us(&self, topic: &str) -> Arc<()> {
+        let mut readers = self.own_readers.lock();
+        Arc::clone(readers.entry(topic.to_owned()).or_default())
+    }
+
+    pub fn own_readers_of(&self, topic: &str) -> usize {
+        let readers = self.own_readers.lock();
+        readers.get(topic).map_or(0, |r| Arc::strong_count(r) - 1)
     }
 
     pub async fn stop(&self) {

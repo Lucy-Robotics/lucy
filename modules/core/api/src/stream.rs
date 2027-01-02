@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Query, State};
@@ -7,12 +8,15 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::oneshot;
+use tokio::time::{Instant, interval_at, timeout};
 
 use crate::frame::JointFrame;
 use crate::robot::{ControlReply, Request, RobotLink, Target};
 
 static NEXT_CLIENT: AtomicU32 = AtomicU32::new(1);
 const NO_ROBOT: &str = "the robot link is not running";
+const PING_PERIOD: Duration = Duration::from_secs(2);
+const LONGEST_SILENCE: Duration = Duration::from_secs(10);
 
 #[derive(Deserialize)]
 pub struct ClientQuery {
@@ -34,14 +38,30 @@ pub async fn robot_stream(
 
 async fn serve(mut socket: WebSocket, link: RobotLink, client_id: String) {
     link.socket_opened(&client_id);
+    let order_replaced = joint_order_replaced(&link);
     let hello = json!({ "client_id": client_id }).to_string();
     if socket.send(Message::Text(hello.into())).await.is_ok() {
-        relay(&mut socket, &link, &client_id).await;
+        tokio::select! {
+            biased;
+            () = order_replaced => {}
+            () = relay(&mut socket, &link, &client_id) => {}
+        }
     }
     if !link.socket_closed(&client_id) {
         return;
     }
     let _ = link.requests.send(Request::Goodbye(client_id));
+}
+
+fn joint_order_replaced(link: &RobotLink) -> impl Future<Output = ()> + use<> {
+    let mut joints = link.joint_names.subscribe();
+    let knows_first_order = !joints.borrow_and_update().is_empty();
+    async move {
+        if !knows_first_order {
+            let _ = joints.changed().await;
+        }
+        let _ = joints.changed().await;
+    }
 }
 
 async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
@@ -50,42 +70,57 @@ async fn relay(socket: &mut WebSocket, link: &RobotLink, client_id: &str) {
     if !description.borrow().is_empty() {
         description.mark_changed();
     }
+    let mut pings = interval_at(Instant::now() + PING_PERIOD, PING_PERIOD);
+    let mut last_heard = Instant::now();
     loop {
-        tokio::select! {
-            incoming = socket.recv() => match incoming {
-                Some(Ok(Message::Binary(bytes))) => {
-                    if let Ok(frame) = JointFrame::decode(&bytes) {
-                        link.targets.send_replace(Some(Target { client_id: client_id.to_owned(), frame }));
+        let goes_on = tokio::select! {
+            incoming = socket.recv() => {
+                let goes_on = match incoming {
+                    Some(Ok(Message::Binary(bytes))) => {
+                        if let Ok(frame) = JointFrame::decode(&bytes) {
+                            link.targets.send_replace(Some(Target { client_id: client_id.to_owned(), frame }));
+                        }
+                        true
                     }
-                }
-                Some(Ok(Message::Text(text))) => {
-                    let Some(acquire) = control_command(&text) else { continue };
-                    let answer = request_control(link, client_id, acquire).await;
-                    let reply = json!({ "active_client": answer.active_client, "refused": answer.refused }).to_string();
-                    if socket.send(Message::Text(reply.into())).await.is_err() {
-                        return;
-                    }
-                }
-                Some(Ok(_)) => {}
-                _ => return,
-            },
+                    Some(Ok(Message::Text(text))) => match control_command(&text) {
+                        Some(acquire) => {
+                            let answer = request_control(link, client_id, acquire).await;
+                            let reply = json!({ "active_client": answer.active_client, "refused": answer.refused }).to_string();
+                            send(socket, Message::Text(reply.into())).await
+                        }
+                        None => true,
+                    },
+                    Some(Ok(_)) => true,
+                    _ => return,
+                };
+                last_heard = Instant::now();
+                goes_on
+            }
             Ok(()) = description.changed() => {
                 let notice = json!({ "description": "changed" }).to_string();
-                if socket.send(Message::Text(notice.into())).await.is_err() {
-                    return;
-                }
+                send(socket, Message::Text(notice.into())).await
             }
             state = states.recv() => match state {
-                Ok(state) => {
-                    if socket.send(Message::Binary(state.encode().into())).await.is_err() {
-                        return;
-                    }
-                }
-                Err(RecvError::Lagged(_)) => {}
-                Err(RecvError::Closed) => return,
+                Ok(state) => send(socket, Message::Binary(state.encode().into())).await,
+                Err(RecvError::Lagged(_)) => true,
+                Err(RecvError::Closed) => false,
             },
+            _ = pings.tick() => {
+                last_heard.elapsed() < LONGEST_SILENCE
+                    && send(socket, Message::Ping(Default::default())).await
+            }
+        };
+        if !goes_on {
+            return;
         }
     }
+}
+
+async fn send(socket: &mut WebSocket, message: Message) -> bool {
+    matches!(
+        timeout(LONGEST_SILENCE, socket.send(message)).await,
+        Ok(Ok(()))
+    )
 }
 
 fn control_command(text: &str) -> Option<bool> {

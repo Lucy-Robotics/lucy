@@ -5,12 +5,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use lucy_api::bridge::BridgeState;
+use lucy_api::controllers::TRAJECTORY_CONTROLLER;
 use lucy_api::ros_node::NodeHandle;
-use r2r::controller_manager_msgs::msg::HardwareInterface;
-use r2r::controller_manager_msgs::srv::ListHardwareInterfaces;
+use lucy_api::routes::RouteTable;
+use r2r::controller_manager_msgs::msg::{ControllerState, HardwareInterface};
+use r2r::controller_manager_msgs::srv::{ListControllers, ListHardwareInterfaces};
 use r2r::lucy_msgs::srv::ClientControl;
+use r2r::sensor_msgs::msg::JointState;
+use r2r::trajectory_msgs::msg::JointTrajectory;
 use r2r::{Node, QosProfile};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::sync::Mutex;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -24,7 +29,10 @@ fn spawn_robot(asked: Arc<AtomicBool>, commands: Option<&[&str]>) -> NodeHandle 
     tokio::spawn(async move {
         while let Some(request) = control.next().await {
             asked.store(true, Ordering::SeqCst);
-            let active_client = request.message.client_id.clone();
+            let active_client = match request.message.acquire {
+                true => request.message.client_id.clone(),
+                false => String::new(),
+            };
             let _ = request.respond(ClientControl::Response {
                 success: true,
                 active_client,
@@ -101,4 +109,134 @@ async fn control_is_given_on_a_robot_without_actuators() {
     let (reply, asked) = acquire(Some(&[])).await;
     assert_eq!(reply["refused"], "", "{reply}");
     assert!(asked, "the registry was never asked");
+}
+
+fn spawn_arm(controller: &'static str, controller_reads: bool) -> NodeHandle {
+    let mut node = Node::create(r2r::Context::create().unwrap(), "fake_arm", "").unwrap();
+    let mut list = node
+        .create_service::<ListControllers::Service>(
+            "/controller_manager/list_controllers",
+            QosProfile::services_default(),
+        )
+        .unwrap();
+    let states = node
+        .create_publisher::<JointState>("/joint_states", QosProfile::default())
+        .unwrap();
+    if controller_reads {
+        let mut trajectories = node
+            .subscribe::<JointTrajectory>(
+                &format!("/{controller}/joint_trajectory"),
+                QosProfile::default(),
+            )
+            .unwrap();
+        tokio::spawn(async move { while trajectories.next().await.is_some() {} });
+    }
+    tokio::spawn(async move {
+        while let Some(request) = list.next().await {
+            let _ = request.respond(ListControllers::Response {
+                controller: vec![ControllerState {
+                    name: controller.into(),
+                    state: "active".into(),
+                    type_: TRAJECTORY_CONTROLLER.into(),
+                    claimed_interfaces: vec!["elbow/position".into()],
+                    ..Default::default()
+                }],
+            });
+        }
+    });
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_millis(20));
+        loop {
+            tick.tick().await;
+            let _ = states.publish(&JointState {
+                name: vec!["elbow".into()],
+                position: vec![1.5],
+                ..Default::default()
+            });
+        }
+    });
+    NodeHandle::spin(node)
+}
+
+async fn acquire_followed_arm(controller: &'static str, controller_reads: bool) -> [Value; 2] {
+    let _alone = ONE_ROBOT_AT_A_TIME.lock().await;
+    let registry = spawn_robot(Arc::default(), Some(&["elbow/position"]));
+    let arm = spawn_arm(controller, controller_reads);
+    let ros = lucy_api::ros_link::start().unwrap();
+    let routes: RouteTable = serde_json::from_value(json!({ "topic": [{
+        "name": "/*/joint_trajectory", "type": "trajectory_msgs/msg/JointTrajectory", "access": "both", "control": true
+    }] }))
+    .unwrap();
+    let bridge = BridgeState::new(ros.node.clone(), Arc::new(routes), ros.link.clone());
+    let app = lucy_api::router(ros.link).merge(lucy_api::bridge::router(bridge));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let (mut panel, _) = tokio_tungstenite::connect_async(format!("ws://{address}/ros"))
+        .await
+        .unwrap();
+    let follow = json!({ "op": "subscribe", "topic": format!("/{controller}/joint_trajectory"), "type": "trajectory_msgs/msg/JointTrajectory" });
+    panel
+        .send(Message::Text(follow.to_string().into()))
+        .await
+        .unwrap();
+    let is_held = Arc::new(AtomicBool::new(false));
+    let seen = is_held.clone();
+    let panel = tokio::spawn(async move {
+        while let Some(Ok(message)) = panel.next().await {
+            if message.to_string().contains("elbow") {
+                seen.store(true, Ordering::SeqCst);
+            }
+        }
+    });
+
+    let (mut socket, _) = tokio_tungstenite::connect_async(format!("ws://{address}/robot/stream"))
+        .await
+        .unwrap();
+    socket.next().await.unwrap().unwrap();
+    let mut ask = async |command: &'static str| -> Value {
+        socket.send(Message::Text(command.into())).await.unwrap();
+        loop {
+            match socket.next().await.unwrap().unwrap() {
+                Message::Text(text) if text.contains("refused") => {
+                    break serde_json::from_str(&text).unwrap();
+                }
+                _ => {}
+            }
+        }
+    };
+    let followed = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            let was_held = is_held.load(Ordering::SeqCst);
+            let reply = ask("acquire").await;
+            if was_held || reply["refused"] == "" {
+                return reply;
+            }
+        }
+    })
+    .await
+    .expect("the pose that holds the arm was never sent");
+    panel.abort();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    ask("release").await;
+    let left = ask("acquire").await;
+    ros.node.stop().await;
+    arm.stop().await;
+    registry.stop().await;
+    [followed, left]
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_panel_that_follows_the_arm_is_not_taken_for_its_controller() {
+    for reply in acquire_followed_arm("restarting_controller", false).await {
+        assert!(reply.to_string().contains("current position"), "{reply}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn control_is_given_while_a_panel_follows_the_arm() {
+    for reply in acquire_followed_arm("arm_controller", true).await {
+        assert_eq!(reply["refused"], "", "{reply}");
+    }
 }
