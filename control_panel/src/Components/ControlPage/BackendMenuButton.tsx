@@ -4,12 +4,14 @@
  */
 
 import { LaunchMenuButton } from './LaunchMenuButton.tsx';
+import { groupBackends, type BackendTags } from '../../Utils/backendGroups.ts';
 import { backendLabel, backendSwitchMenu, type RefusedBackends } from '../../Utils/backendSwitchMenu.ts';
 
 interface BackendMenuButtonProps {
     /** Empty while no backend is chosen. */
     backend: string;
     backends: string[];
+    tags?: BackendTags;
     switchingTo: string | null;
     isLoading?: boolean;
     blockedReason: string | null;
@@ -18,11 +20,11 @@ interface BackendMenuButtonProps {
     refused?: RefusedBackends;
 }
 
-export const BackendMenuButton = ({ backend, backends, switchingTo, isLoading, blockedReason, onSelect, onManage, refused }: BackendMenuButtonProps) => (
+export const BackendMenuButton = ({ backend, backends, switchingTo, isLoading, blockedReason, onSelect, onManage, refused, tags }: BackendMenuButtonProps) => (
     <LaunchMenuButton
         kind="Backend"
         name={backendLabel(switchingTo ?? backend)}
-        menu={backendSwitchMenu(switchingTo ?? backend, backends, onSelect, onManage, refused)}
+        menu={groupBackends(backendSwitchMenu(switchingTo ?? backend, backends, onSelect, onManage, refused), tags)}
         isLoading={isLoading}
         blockedReason={blockedReason}
     />

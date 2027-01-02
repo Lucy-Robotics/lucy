@@ -245,6 +245,7 @@ export const RobotControlPanel: React.FC = () => {
     const menus = useHeld({
         robotPackage: lucyd ? lucyd.robotPackage : serverRobotPackage || null,
         robots,
+        backendTags: lucyd?.backendTags,
         backend: lucyd ? lucyd.stackStatus.backend : stackStatus?.backend || undefined,
         backends: stackStatus?.backends,
     }, isHeld);
@@ -743,6 +744,7 @@ export const RobotControlPanel: React.FC = () => {
                 ? {
                     active: menus.backend,
                     available: menus.backends,
+                    tags: menus.backendTags,
                     switchingTo: wait.problem ? null : pickedBackend,
                     select: (backend) => { if (!robotSwitchBlocked) selectBackend(backend); },
                     manage: lucyModules ? () => setManaging('backend') : undefined,

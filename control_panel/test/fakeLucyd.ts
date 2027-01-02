@@ -74,6 +74,9 @@ export function fakeLucyd(backends: string[]) {
         refuseRobot: (template: string, robot: string) => {
             lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];
         },
+        tag: (template: string, tags: string[]) => {
+            lucy.units.find(({ name }) => name === template)!.tags = tags;
+        },
         setUnit: (name: string, state: ActiveState, job?: JobKind) => act(async () => {
             const [, instance] = name.split('@');
             const unit = lucy.units.find((entry) => entry.name === name);

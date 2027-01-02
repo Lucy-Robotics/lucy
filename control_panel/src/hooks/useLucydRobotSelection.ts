@@ -15,6 +15,7 @@ import { HARDWARE_BACKEND } from '../Utils/backendSwitchMenu.ts';
 import { lucydStackStatus } from '../Utils/lucydStackStatus.ts';
 import type { LucyModules } from '../Utils/lucyModules.ts';
 import { moduleNames } from '../Utils/robotPackages.ts';
+import type { BackendTags } from '../Utils/backendGroups.ts';
 import type { RobotList } from '../Utils/robotPackages.ts';
 import type { StackStatus } from '../Utils/stackStatus.ts';
 import { forgetRobotModel } from './useRobotModel.ts';
@@ -65,6 +66,7 @@ export interface LucydRobotSelection {
     selectBackend: (backend: string) => void;
     /** The backends that cannot start the robot of the menu. */
     refusedBackends: string[];
+    backendTags: BackendTags;
     /** Waits for the user: the robot picked only starts on another backend. */
     backendChange: BackendChange | null;
     answerBackendChange: (isAccepted: boolean) => void;
@@ -87,7 +89,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const [failedStart, setFailedStart] = useState<FailedStart | null>(null);
     const [backendChange, setBackendChange] = useState<BackendChange | null>(null);
 
-    const section = useMemo(() => launchSections(modules).find((entry) => entry.takesRobot), [modules]);
+    const section = useMemo(() => launchSections(modules).find(({ tag }) => tag === 'robot'), [modules]);
     const backends = useMemo(() => section?.units ?? [], [section]);
     const available = useMemo(() => launchRobots(modules), [modules]);
     const running = useMemo(() => {
@@ -292,6 +294,11 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         [backends, robotPackage],
     );
 
+    const backendTags = useMemo<BackendTags>(
+        () => Object.fromEntries(backends.map((entry) => [shortName(entry), entry.tags ?? []])),
+        [backends],
+    );
+
     const isServedByLucyd = switching || running !== null || selected !== undefined || !isConnected;
     if (status !== 'connected' || !isListed || backends.length === 0 || !isServedByLucyd) return null;
     return {
@@ -306,6 +313,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         selectRobot,
         selectBackend,
         refusedBackends,
+        backendTags,
         backendChange,
         answerBackendChange,
         failedStart,
