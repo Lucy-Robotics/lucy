@@ -135,6 +135,7 @@ mod tests {
         let reply = status_json(&get_robot(), &offline(), &Telemetry::default());
         assert!(reply.contains("\"link\":\"no_adapter\""), "{reply}");
         assert_eq!(reply.matches("\"age_ms\":null").count(), 6, "{reply}");
+        assert!(!reply.contains("NaN"), "{reply}");
         assert!(reply.contains("\"open_serial\":null"), "{reply}");
     }
 

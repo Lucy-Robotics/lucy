@@ -14,7 +14,10 @@ impl<const M: usize, G: Guard> Robot<M, G> {
         Self {
             joints_config,
             joints_command: [Command::default(); M],
-            joints_state: [State::default(); M],
+            joints_state: [State {
+                position: f32::NAN,
+                ..State::default()
+            }; M],
             guard,
         }
     }
