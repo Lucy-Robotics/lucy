@@ -77,14 +77,14 @@
       "default_on": false
     },
     {
-      "id": "emulator",
-      "name": "Emulator",
-      "description": "(mock hardware: backend:=emulator)",
+      "id": "mock",
+      "name": "Mock",
+      "description": "(mock hardware: backend:=mock)",
       "type": "modifier",
       "dependencies": ["core"],
       "conflicts": [],
       "choice": "backend",
-      "command": "backend:=emulator",
+      "command": "backend:=mock",
       "default_on": false
     },
     {

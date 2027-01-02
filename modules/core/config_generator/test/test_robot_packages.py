@@ -25,7 +25,7 @@ def test_a_robot_package_seeds_a_first_start_from_its_definition(root, tmp_path)
     definition = root / "config" / "robot_definition.yaml"
     assert definition.is_file(), (
         f"{root.name} has no config/robot_definition.yaml: its first start on the "
-        "emulator stops with 'no active.yaml and no robot definition to seed it from'"
+        "mock stops with 'no active.yaml and no robot definition to seed it from'"
     )
     empty_truth_dir = tmp_path / "hardware"
     empty_truth_dir.mkdir()

@@ -25,7 +25,7 @@ test('the header shows its page buttons only when there are two pages or more', 
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(Navigation))));
     const buttons = () => [...page.container.querySelectorAll('.nav-item-btn')].map((button) => button.getAttribute('aria-label'));
 
-    await describeRobot(robot('lucy_emulator_control/EmulatorSystem'));
+    await describeRobot(robot('lucy_mock_control/MockSystem'));
     assert.deepEqual(buttons(), []);
     assert.equal(page.container.querySelector('nav'), null);
 
@@ -47,7 +47,7 @@ test('the header keeps its page buttons while the bridge restarts for a switch',
     };
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    await describeRobot(robot('lucy_emulator_control/EmulatorSystem'));
+    await describeRobot(robot('lucy_mock_control/MockSystem'));
     const page = await render(React.createElement(MemoryRouter, null, React.createElement(ActiveHardwareRosProvider, null,
         React.createElement(SwitchHoldProvider, null, React.createElement(Navigation), React.createElement(Holder)))));
     const buttons = () => [...page.container.querySelectorAll('.nav-item-btn')].map((button) => button.getAttribute('aria-label'));

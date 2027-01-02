@@ -160,7 +160,7 @@ The pipeline never writes to the robot package. Three places, three roles:
 |------|-------|---------|
 | **Definition** (read-only, versioned) | robot package `config/robot_definition.yaml` | boards, actuators, pins, servo types, actuator models, cameras, firmware, `generated_files`. **No** physical limits (`offset`, `limit_min`, `limit_max`, `default`) |
 | **Source of truth** (user data, back it up) | `<data>/robots/<robot_package>/hardware/` | `active.yaml` (definition + calibration + `definition:` and `meta:` blocks), `configs/`, `backups/`, `adapter_bindings.yaml`, `.calibration_session.yaml` |
-| **Derived** (safe to delete) | `<cache>/robots/<robot_package>/` | one folder per backend (`emulator/`, `hardware/`, `gazebo/`): `<backend>.xacro`, `controllers.yaml`, `joint_limits.yaml` (robots with stock limits), `source.yaml`, `.stamp`; `firmware/`: per-board config |
+| **Derived** (safe to delete) | `<cache>/robots/<robot_package>/` | one folder per backend (`mock/`, `hardware/`, `gazebo/`): `<backend>.xacro`, `controllers.yaml`, `joint_limits.yaml` (robots with stock limits), `source.yaml`, `.stamp`; `firmware/`: per-board config |
 
 `<data>` is `$LUCY_DATA_DIR`, else `$XDG_DATA_HOME/lucy`, else `~/.local/share/lucy`.
 `<cache>` is `$LUCY_CACHE_DIR`, else `$XDG_CACHE_HOME/lucy`, else `~/.cache/lucy`. The simulator

@@ -39,7 +39,7 @@ Recommended: `gazebo/` (to run in Gazebo), `joint_preview.launch.py`, `rviz.laun
 
 `control`, `rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
 
-Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and each backend generates its ros2_control xacro and `controllers.yaml` into `~/.cache/lucy/robots/<package>/<backend>/` (`emulator`, `hardware` or `gazebo`; MuJoCo shares the `hardware` one).
+Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and each backend generates its ros2_control xacro and `controllers.yaml` into `~/.cache/lucy/robots/<package>/<backend>/` (`mock`, `hardware` or `gazebo`; MuJoCo shares the `hardware` one).
 
 ## 2. Layout
 
@@ -114,7 +114,7 @@ Check it without launching:
 
 ```bash
 pixi run shell
-python -m lucy_emulator.stack modules/robots/my_robot_urdf /tmp/my_robot   # robot.urdf, controllers.yaml
+python -m lucy_mock.stack modules/robots/my_robot_urdf /tmp/my_robot   # robot.urdf, controllers.yaml
 ```
 
 or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot selected.
@@ -179,7 +179,7 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 - [ ] `joint_preview` and `pixi run core` work with the new robot
 - [ ] Control Center entry and `conflicts` updated
 - [ ] Xacro smoke test passes (`pixi run test`)
-- [ ] Reference files of the robot written with `LUCY_UPDATE_REFERENCES=1` by the tests of the `emulator`, `gazebo` and `hardware` backends, then read and committed
+- [ ] Reference files of the robot written with `LUCY_UPDATE_REFERENCES=1` by the tests of the `mock`, `gazebo` and `hardware` backends, then read and committed
 - [ ] No dependency on `lucy_ros2_control_hardware`
 
 ## 6. Troubleshooting

@@ -34,8 +34,8 @@ def test_warm_up_runs_on_its_own_domain_port_and_ready_file(tmp_path, monkeypatc
     assert env["LUCY_TMUX_SESSION"] != install.os.environ.get("LUCY_TMUX_SESSION", "lucy_ws_0")
 
 
-def test_emulator_launch_command_never_drives_hardware():
-    assert "backend:=emulator" in warm_up.emulator_launch_command("inmoov_urdf")
+def test_mock_launch_command_never_drives_hardware():
+    assert "backend:=mock" in warm_up.mock_launch_command("inmoov_urdf")
 
 
 class FakeProcess:
@@ -89,11 +89,11 @@ def test_main_skips_without_a_robot_package(tmp_path, monkeypatch):
     assert warm_up.main(tmp_path) == 0
 
 
-def test_main_skips_without_the_emulator_module(tmp_path, monkeypatch, capsys):
+def test_main_skips_without_the_mock_module(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(warm_up.subprocess, "Popen", lambda *a, **k: pytest.fail("launched"))
     make_installed(tmp_path, "so_arm101_urdf")
     assert warm_up.main(tmp_path) == 0
-    assert "emulator module is not installed" in capsys.readouterr().out
+    assert "mock module is not installed" in capsys.readouterr().out
 
 
 @pytest.fixture

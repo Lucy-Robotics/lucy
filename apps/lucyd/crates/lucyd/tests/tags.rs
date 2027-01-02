@@ -13,12 +13,12 @@ exclusive = true
 type = "service"
 exec = {worker}
 
-[units."emulator@"]
+[units."mock@"]
 type = "target"
 tags = ["robot"]
 requires = ["demo.worker@%i"]
 
-[[units."emulator@".args]]
+[[units."mock@".args]]
 name = "robot"
 kind = "module"
 module_type = "core"
@@ -42,9 +42,9 @@ exec = {worker}
     )
 }
 
-fn start_emulator() -> Command {
+fn start_mock() -> Command {
     Command::Start {
-        unit: "demo.emulator@arm".into(),
+        unit: "demo.mock@arm".into(),
         args: vec!["demo".into()],
     }
 }
@@ -53,29 +53,27 @@ fn start_emulator() -> Command {
 async fn an_exclusive_tag_refuses_a_second_unit_in_the_same_instance() {
     let workspace = Workspace::with_module(&demo_toml());
     let mut daemon = Daemon::start(&workspace).await;
-    daemon.send(start_emulator()).await.unwrap();
-    daemon
-        .wait_for("demo.emulator@arm", ActiveState::Active)
-        .await;
+    daemon.send(start_mock()).await.unwrap();
+    daemon.wait_for("demo.mock@arm", ActiveState::Active).await;
 
     let error = daemon.send(start("demo.hardware@arm")).await.unwrap_err();
     assert!(
-        error.contains("demo.emulator@arm runs in instance `arm`")
+        error.contains("demo.mock@arm runs in instance `arm`")
             && error.contains("tag `robot` is exclusive"),
         "{error}"
     );
     daemon.send(start("demo.hardware@other")).await.unwrap();
     daemon.send(start("demo.viewer@arm")).await.unwrap();
-    daemon.send(start_emulator()).await.unwrap();
+    daemon.send(start_mock()).await.unwrap();
 
     daemon
         .send(Command::Stop {
-            unit: "demo.emulator@arm".into(),
+            unit: "demo.mock@arm".into(),
         })
         .await
         .unwrap();
     daemon
-        .wait_for("demo.emulator@arm", ActiveState::Inactive)
+        .wait_for("demo.mock@arm", ActiveState::Inactive)
         .await;
     daemon.send(start("demo.hardware@arm")).await.unwrap();
     daemon.shutdown().await;
@@ -85,7 +83,7 @@ async fn an_exclusive_tag_refuses_a_second_unit_in_the_same_instance() {
 async fn an_exclusive_tag_counts_a_unit_whose_start_is_queued() {
     let workspace = Workspace::with_module(&demo_toml());
     let daemon = Daemon::start(&workspace).await;
-    daemon.send(start_emulator()).await.unwrap();
+    daemon.send(start_mock()).await.unwrap();
     let error = daemon.send(start("demo.hardware@arm")).await.unwrap_err();
     assert!(error.contains("tag `robot` is exclusive"), "{error}");
     daemon.shutdown().await;
@@ -95,21 +93,19 @@ async fn an_exclusive_tag_counts_a_unit_whose_start_is_queued() {
 async fn list_carries_the_tags_and_the_argument_type() {
     let workspace = Workspace::with_module(&demo_toml());
     let mut daemon = Daemon::start(&workspace).await;
-    daemon.send(start_emulator()).await.unwrap();
-    daemon
-        .wait_for("demo.emulator@arm", ActiveState::Active)
-        .await;
+    daemon.send(start_mock()).await.unwrap();
+    daemon.wait_for("demo.mock@arm", ActiveState::Active).await;
     let Reply::Modules { modules } = daemon.client.request(Command::List).await.unwrap() else {
         panic!("expected the modules");
     };
     let units = &modules[0].units;
     let unit = |name: &str| units.iter().find(|unit| unit.name == name).unwrap();
-    assert_eq!(unit("demo.emulator@").tags, ["robot"]);
+    assert_eq!(unit("demo.mock@").tags, ["robot"]);
     assert_eq!(
-        unit("demo.emulator@").args[0].module_type.as_deref(),
+        unit("demo.mock@").args[0].module_type.as_deref(),
         Some("core")
     );
-    assert_eq!(unit("demo.emulator@arm").tags, ["robot"]);
+    assert_eq!(unit("demo.mock@arm").tags, ["robot"]);
     assert_eq!(unit("demo.panel").tags, ["tools"]);
     assert!(unit("demo.worker@").tags.is_empty());
     daemon.shutdown().await;
@@ -125,7 +121,7 @@ exclusive = true
 type = "service"
 exec = {worker}
 
-[units."emulator_robot@"]
+[units."mock_robot@"]
 type = "target"
 tags = ["robot"]
 requires = ["demo.worker@%i"]
@@ -139,10 +135,10 @@ requires = ["demo.worker@%i"]
 type = "target"
 requires = ["demo.hardware_robot@%i"]
 
-[units."emulator@"]
+[units."mock@"]
 type = "target"
 tags = ["robot"]
-requires = ["demo.emulator_robot@%i"]
+requires = ["demo.mock_robot@%i"]
 "#,
         worker = exec(&["sleep"]),
     )
@@ -152,10 +148,8 @@ requires = ["demo.emulator_robot@%i"]
 async fn an_exclusive_tag_deep_in_the_closure_refuses_a_direct_robot_start() {
     let workspace = Workspace::with_module(&backends_toml());
     let mut daemon = Daemon::start(&workspace).await;
-    daemon.send(start_emulator()).await.unwrap();
-    daemon
-        .wait_for("demo.emulator@arm", ActiveState::Active)
-        .await;
+    daemon.send(start_mock()).await.unwrap();
+    daemon.wait_for("demo.mock@arm", ActiveState::Active).await;
 
     let error = daemon.send(start("demo.arm_robot@arm")).await.unwrap_err();
     assert!(error.contains("tag `robot` is exclusive"), "{error}");
@@ -172,10 +166,8 @@ async fn an_exclusive_tag_deep_in_the_closure_refuses_a_direct_robot_start() {
 async fn starting_a_part_of_the_running_robot_is_allowed() {
     let workspace = Workspace::with_module(&backends_toml());
     let mut daemon = Daemon::start(&workspace).await;
-    daemon.send(start_emulator()).await.unwrap();
-    daemon
-        .wait_for("demo.emulator@arm", ActiveState::Active)
-        .await;
-    daemon.send(start("demo.emulator_robot@arm")).await.unwrap();
+    daemon.send(start_mock()).await.unwrap();
+    daemon.wait_for("demo.mock@arm", ActiveState::Active).await;
+    daemon.send(start("demo.mock_robot@arm")).await.unwrap();
     daemon.shutdown().await;
 }

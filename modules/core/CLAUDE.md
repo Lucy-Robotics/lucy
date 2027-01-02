@@ -28,7 +28,7 @@ black --check --diff modules/core modules/addons
 
 ## Always
 
-- Never move, torque-enable or take control of a real robot. Launch with `backend:=emulator` (default), or `lucyctl start lucy.simulation@<robot>` for Gazebo. Never use `backend:=hardware` and never run the pipeline flash phase against a connected board.
+- Never move, torque-enable or take control of a real robot. Launch with `backend:=mock` (default), or `lucyctl start lucy.simulation@<robot>` for Gazebo. Never use `backend:=hardware` and never run the pipeline flash phase against a connected board.
 - `mode:=` is refused by `lucy.launch.py`. Use `backend:=`.
 - Search `control_panel` and `modules/addons` before changing `lucy_msgs` or the `/config/*`, `/lucy/*` and `/lucy_control/*` names.
 - The shared memory name and layout (`modules/backends/hardware/ros2_control_hardware/src/shared_memory_channel.cpp`) match `modules/backends/hardware/common/host` and `common/core`.

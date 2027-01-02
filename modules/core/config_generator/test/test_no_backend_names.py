@@ -15,11 +15,11 @@ PACKAGES = (
     "config_store/lucy_config_store",
 )
 BACKEND_NAMES = (
-    "lucy_emulator",
+    "lucy_mock",
     "lucy_gazebo",
     "lucy_hardware",
     "lucy_ros2_control_hardware",
-    "EmulatorSystem",
+    "MockSystem",
     "GazeboSimSystem",
     "LucySystemHardware",
 )
@@ -41,7 +41,7 @@ def test_the_core_names_no_backend(package):
 
 
 def test_only_the_pipeline_names_the_backend_that_owns_the_firmware():
-    named = re.compile(r"[\"'](emulator|gazebo|hardware)[\"']")
+    named = re.compile(r"[\"'](mock|gazebo|hardware)[\"']")
     config_folder = re.compile(r"/ \"hardware\"|dir\.name == \"hardware\"")
     found = [
         f"{path.relative_to(CORE)}: {line}"

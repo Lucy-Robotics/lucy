@@ -8,14 +8,14 @@ Conventions follow common packaging practice ([REP-149](https://www.ros.org/reps
 
 | Folder | Package | Responsibility |
 |--------|---------|----------------|
-| `modules/core/bringup` | `lucy_bringup` | `lucy.launch.py` (emulator backend, RViz, domain; Gazebo and hardware run under lucyd) and `web_ros_api.launch.py` (lucy_api + config pipeline). |
+| `modules/core/bringup` | `lucy_bringup` | `lucy.launch.py` (mock backend, RViz, domain; Gazebo and hardware run under lucyd) and `web_ros_api.launch.py` (lucy_api + config pipeline). |
 | `modules/core/config_pipeline` | `lucy_config_pipeline` | Config and mesh services, `ConfigurePipeline` (validate, generate, build, flash, reload). |
 | `modules/core/config_generator` | `lucy_config_generator` | Hardware YAML to per-board firmware config and `controllers.yaml`, plus the cache, joint rendering and `stack` command line every backend uses. |
 | `modules/core/config_store` | `lucy_config_store` | Config store over the truth dir, and its seeding from `robot_definition.yaml`. |
 | `modules/core/calibration` | `lucy_calibration` | Calibration rules, session and `calibration_node`. |
 | `modules/core/supervisor` | `lucy_control_supervisor` | Owns `robot_state_publisher`, `ros2_control_node`, host bridges and spawners; restarts them. |
 | `modules/backends/hardware/ros2_control_hardware` | `lucy_ros2_control_hardware` | `LucySystemHardware` plugin (f32 rad shared memory, `ActuatorSharedState`). |
-| `modules/backends/emulator/ros` | `lucy_emulator` | Emulator backend: its ros2_control template, cache and `stack` command. |
+| `modules/backends/mock/ros` | `lucy_mock` | Mock backend: its ros2_control template, cache and `stack` command. |
 | `modules/backends/hardware/ros` | `lucy_hardware` | Hardware backend: its ros2_control template, cache and `stack` command, limits check and calibration gate. |
 | `modules/backends/gazebo/ros` | `lucy_gazebo` | Gazebo backend: its templates, cache, `stack` command, world and cameras. |
 | `modules/core/msgs` | `lucy_msgs` | Messages, services, actions. |

@@ -67,7 +67,7 @@ def test_a_robot_request_left_by_an_earlier_launch_is_dropped(tmp_path, monkeypa
 class FakeBackends:
     def __init__(self):
         self.packages = [
-            SimpleNamespace(id="emulator", name="Emulator", choice="backend", selected=True),
+            SimpleNamespace(id="mock", name="Mock", choice="backend", selected=True),
             SimpleNamespace(id="hardware", name="Hardware", choice="backend", selected=False),
             SimpleNamespace(id="rviz", name="RViz", choice=None, selected=False),
         ]
@@ -96,10 +96,10 @@ def test_unknown_current_or_non_backend_request_changes_nothing(tmp_path, monkey
     monkeypatch.setenv("LUCY_SELECT_BACKEND_FILE", str(request))
     state = FakeBackends()
     assert take_backend_request(state) is None
-    for backend in ("gazebo", "emulator", "rviz"):
+    for backend in ("gazebo", "mock", "rviz"):
         request.write_text(backend)
         assert take_backend_request(state) is None
-    assert state.selected() == ["emulator"]
+    assert state.selected() == ["mock"]
 
 
 def test_a_backend_request_left_while_no_launcher_ran_is_dropped(tmp_path, monkeypatch):
@@ -110,7 +110,7 @@ def test_a_backend_request_left_while_no_launcher_ran_is_dropped(tmp_path, monke
     old = request.stat().st_mtime - 60
     os.utime(request, (old, old))
     assert take_backend_request(state) is None
-    assert state.selected() == ["emulator"]
+    assert state.selected() == ["mock"]
     assert not request.exists()
 
 

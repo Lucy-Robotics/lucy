@@ -28,7 +28,7 @@ def catalogue() -> dict[str, Any]:
 
 
 def actuator_spec(ref: str) -> dict[str, Any]:
-    """Empty when no installed driver describes the actuator, as on an emulator-only install."""
+    """Empty when no installed driver describes the actuator, as on a mock-only install."""
     actuator_type, _, variant = ref.partition("/")
     family = catalogue().get(actuator_type)
     if family is None:

@@ -139,19 +139,19 @@ def test_supported_robots_are_published_beside_the_installed_ones(tmp_path):
 
 def test_installed_backend_switch_is_forwarded_to_the_launcher(node, tmp_path):
     (tmp_path / "status").write_text(
-        json.dumps({"backend": "emulator", "backends": ["emulator", "hardware"]})
+        json.dumps({"backend": "mock", "backends": ["mock", "hardware"]})
     )
     node._on_select_backend(String(data="hardware"))
     assert (tmp_path / "backend").read_text() == "hardware"
 
 
 def test_unknown_active_or_unannounced_backend_is_ignored(node, tmp_path):
-    node._on_select_backend(String(data="emulator"))
+    node._on_select_backend(String(data="mock"))
     (tmp_path / "status").write_text(
-        json.dumps({"backend": "emulator", "backends": ["emulator", "hardware"]})
+        json.dumps({"backend": "mock", "backends": ["mock", "hardware"]})
     )
     node._on_select_backend(String(data="gazebo"))
-    node._on_select_backend(String(data="emulator"))
+    node._on_select_backend(String(data="mock"))
     assert not (tmp_path / "backend").exists()
 
 

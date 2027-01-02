@@ -1,6 +1,6 @@
 # apps/windows
 
-`Lucy.exe`, the Windows installer and launcher for Lucy: C#, .NET 8 and WPF. It clones this repo, runs `install.py`, then drives the stack through lucyd. Windows runs the emulator and hardware backends, not Gazebo.
+`Lucy.exe`, the Windows installer and launcher for Lucy: C#, .NET 8 and WPF. It clones this repo, runs `install.py`, then drives the stack through lucyd. Windows runs the mock and hardware backends, not Gazebo.
 
 ## Commands
 

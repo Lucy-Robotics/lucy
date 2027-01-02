@@ -67,7 +67,7 @@ public class RenderTests
                 Pump(TimeSpan.FromSeconds(3));
                 Assert.True(vm.Loaded, vm.LoadError);
                 lucyd.Set("control_panel.dev", "active");
-                lucyd.Set("lucy.emulator@so_arm101_urdf", "activating");
+                lucyd.Set("lucy.mock@so_arm101_urdf", "activating");
                 lucyd.Set("ros_gui.rviz@so_arm101_urdf", "failed");
                 Pump(TimeSpan.FromSeconds(1));
                 Assert.Equal(LaunchStatus.Loading, vm.Launcher.Item("so_arm101_urdf")!.Status);

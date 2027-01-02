@@ -13,12 +13,12 @@ use crate::transport::{Connection, MessageReader, MessageWriter};
 pub enum CommandPolicy {
     /// Every command, for the clients of this computer.
     Full,
-    /// Look, and switch the emulated robot: for the visitors of a public website.
+    /// Look, and switch the mock robot: for the visitors of a public website.
     Public,
 }
 
 /// The only unit a public visitor starts and stops: a robot without hardware.
-const PUBLIC_TEMPLATE: &str = "lucy.emulator@";
+const PUBLIC_TEMPLATE: &str = "lucy.mock@";
 
 impl CommandPolicy {
     pub fn allows(&self, command: &Command) -> bool {

@@ -9,7 +9,7 @@ import { DEFAULT_ACTUATOR_MAPPING, servoRadToJointRad } from './actuatorJointMap
 import { declaresSimulated } from './robotCapabilities.ts';
 
 export function isMockHardware(urdfXml: string): boolean {
-    return /<plugin>\s*lucy_emulator_control\/EmulatorSystem\s*<\/plugin>/.test(urdfXml);
+    return /<plugin>\s*lucy_mock_control\/MockSystem\s*<\/plugin>/.test(urdfXml);
 }
 
 /** A simulator moves the joints, not a real robot. One that runs the plugin of the real robot declares it in its capabilities. */

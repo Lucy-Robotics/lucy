@@ -95,4 +95,4 @@ Synchronous: it answers when the stack reaches `READY`, `AWAITING_CALIBRATION` o
 
 With `config_dir` but no `package_root`, the supervisor uses the folder of `controllers_yaml` as it is:
 it also reads `source.yaml` (calibration), `joint_limits.yaml` and, unless `ros2_control_file` is set,
-`hardware.xacro` or `emulator.xacro` there. Without `source.yaml`, a real robot stays uncalibrated.
+`hardware.xacro` or `mock.xacro` there. Without `source.yaml`, a real robot stays uncalibrated.

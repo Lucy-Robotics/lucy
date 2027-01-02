@@ -44,7 +44,7 @@ export function lucydModules(backends: string[]): ModuleInfo[] {
             { name: 'control_panel.session', module: 'control_panel', kind: 'target', state: 'active', template: false },
         ],
     };
-    const installed: ModuleInfo[] = [['emulator', 'backend'], ['gazebo', 'backend'], ['poses', 'addon']]
+    const installed: ModuleInfo[] = [['mock', 'backend'], ['gazebo', 'backend'], ['poses', 'addon']]
         .map(([id, module_type]) => ({ id, module_type, path: `modules/${id}`, units: [] }));
     return [lucy, panel, ...robots, ...installed];
 }
@@ -67,21 +67,21 @@ export const ROBOT_URDF = `<?xml version="1.0"?>
 </robot>`;
 
 
-/** Service answers of a running emulated robot, by service name. */
+/** Service answers of a running mock robot, by service name. */
 export const ROS_SERVICES: Record<string, unknown> = {
     '/config/get': HARDWARE_CONFIG(),
     '/config/list': { success: true, message: '', config_names: ['active'], active_config: 'active' },
     '/lucy/get_client_count': { value: 1 },
     '/lucy/hardware_identity': {
-        state: 'match', adapter_serial: 'emulated', matched_config: 'active', config_active: true, control_allowed: true, message: '',
+        state: 'match', adapter_serial: 'mock', matched_config: 'active', config_active: true, control_allowed: true, message: '',
     },
     '/rosapi/topics_for_type': { topics: [] },
 };
 
-/** Latched topics of a running emulated robot, by topic name. */
+/** Latched topics of a running mock robot, by topic name. */
 export const ROS_TOPICS: Record<string, unknown> = {
     '/lucy/stack_status': {
-        data: JSON.stringify({ robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Ready', backend: 'emulator', backends: ['emulator', 'gazebo'] }),
+        data: JSON.stringify({ robot: 'inmoov_urdf', status: 'running', ready: true, index: 8, total: 8, label: 'Ready', backend: 'mock', backends: ['mock', 'gazebo'] }),
     },
     '/lucy/client_count': { data: 1 },
     '/lucy/modules': {

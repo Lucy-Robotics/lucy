@@ -157,7 +157,7 @@ def main() -> int:
     finally:
         faulthandler.dump_traceback_later(CLEANUP_TIMEOUT_S, exit=True)
         stop_lucy()
-    log("PASS: the gamepad drives the emulated robocar")
+    log("PASS: the gamepad drives the mock robocar")
     return 0
 
 

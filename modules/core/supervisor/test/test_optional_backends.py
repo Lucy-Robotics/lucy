@@ -6,7 +6,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 CORE = Path(__file__).resolve().parents[2]
-BACKENDS = {"lucy_emulator", "lucy_hardware", "lucy_gazebo"}
+BACKENDS = {"lucy_mock", "lucy_hardware", "lucy_gazebo"}
 
 
 def test_core_packages_build_without_the_optional_backends():

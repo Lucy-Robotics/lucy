@@ -12,7 +12,7 @@ class FakeState:
         self.core = core
         self.robot = SimpleNamespace(requires_pkg="so_arm101_urdf", selected=True)
         self.packages = [
-            SimpleNamespace(id="emulator", choice="backend", selected=False),
+            SimpleNamespace(id="mock", choice="backend", selected=False),
             SimpleNamespace(id="gazebo", choice="backend", selected=True),
             SimpleNamespace(id="rviz", choice=None, selected=True),
         ]
@@ -46,7 +46,7 @@ def test_loading_core_reports_its_stage(tmp_path, monkeypatch):
         _intended_running.discard("core")
         _pkg_start_times.pop("core", None)
     assert json.loads(out.read_text()) == {
-        "robot": "so_arm101_urdf", "backend": "gazebo", "backends": ["emulator", "gazebo"],
+        "robot": "so_arm101_urdf", "backend": "gazebo", "backends": ["mock", "gazebo"],
         "status": "loading", "ready": False,
         "index": 6, "total": 8, "label": "Building robot model",
     }

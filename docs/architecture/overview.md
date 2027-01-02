@@ -59,7 +59,7 @@ flowchart TB
 | `installer`, `launcher` | Pixi env, `install.py`, Control Center / launch |
 | `core` | Bringup, ros2_control, config pipeline and generator, calibration, supervisor, msgs |
 | `modules/backends/hardware` | Firmwares, host bridges, ros2_control plugin and generated files of the hardware backend |
-| `modules/backends/emulator` | Emulator units, ros2_control plugin and generated files |
+| `modules/backends/mock` | Mock units, ros2_control plugin and generated files |
 | `modules/backends/gazebo` | Gazebo units, worlds and plugins, shared by the robot packages |
 | `robots` | `*_urdf` packages (`inmoov_urdf`, `inmoov_i2_urdf`, `so_arm101_urdf`) |
 | `MCU` | Microcontrollers |

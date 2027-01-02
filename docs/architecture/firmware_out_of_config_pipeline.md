@@ -8,7 +8,7 @@ Status: proposal, nothing implemented. Written 2026-12-16.
 `ConfigurePipeline` action runs **validate → render → build → flash → reload**, and the build
 and flash phases know RP2040 boards (picotool, UF2), Arduino Mega boards (avr-gcc, avrdude,
 serial locks) and the hardware firmware workspace. Only the hardware backend can build or
-flash anything; the emulator and Gazebo backends have no firmware.
+flash anything; the mock and Gazebo backends have no firmware.
 
 Goal: the pipeline validates, renders the ROS-side outputs and asks for a reload. Building and
 flashing firmware become units of the hardware backend, started explicitly.

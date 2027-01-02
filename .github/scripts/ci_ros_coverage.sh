@@ -15,7 +15,7 @@ packages=(
   "calibration modules/core/calibration lucy_calibration"
   "config_store modules/core/config_store lucy_config_store"
   "bringup modules/core/bringup launch"
-  "emulator modules/backends/emulator/ros lucy_emulator"
+  "mock modules/backends/mock/ros lucy_mock"
   "gazebo modules/backends/gazebo/ros lucy_gazebo"
   "hardware modules/backends/hardware/ros lucy_hardware"
   "mujoco modules/backends/mujoco lucy_mujoco"

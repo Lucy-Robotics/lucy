@@ -35,9 +35,9 @@ E2E_PLATFORMS = {"linux", "linux-arm", "macos", "windows"}
 FULL_ONLY_FEATURES = ["e2e"]
 TEST_ENVIRONMENTS = {"minimal-e2e": "minimal"}
 ENVIRONMENTS = {"minimal": ["cli"], "default": ["cli", "hardware"]}
-PROFILES = {"minimal": ["emulator", "so_arm101_urdf"], "default": ["hardware"],
-            "default_inmoov": ["lucy", "control_panel", "emulator", "inmoov_urdf", "hardware", "reset"],
-            "default_car": ["lucy", "control_panel", "emulator", "robocar_urdf", "teleop_gamepad", "video_stream"]}
+PROFILES = {"minimal": ["mock", "so_arm101_urdf"], "default": ["hardware"],
+            "default_inmoov": ["lucy", "control_panel", "mock", "inmoov_urdf", "hardware", "reset"],
+            "default_car": ["lucy", "control_panel", "mock", "robocar_urdf", "teleop_gamepad", "video_stream"]}
 SOLVE_GROUP = "lucy"
 SINGLETONS = {"modules/core": "core", "modules/lucy": "core", "control_panel": "panel"}  # modules with no type folder
 

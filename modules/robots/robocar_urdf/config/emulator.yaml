@@ -1,5 +1,0 @@
-robocar_emulator:
-  ros__parameters:
-    wheelbase: 0.325
-    wheel_radius: 0.0462
-    max_steering: 0.34

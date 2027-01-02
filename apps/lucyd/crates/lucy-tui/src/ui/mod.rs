@@ -133,9 +133,9 @@ mod tests {
             kind: UnitKind::Target,
             state: ActiveState::Active,
             template,
-            instance_of: (!template).then(|| "lucy.emulator@".into()),
+            instance_of: (!template).then(|| "lucy.mock@".into()),
             job: None,
-            description: Some("Robot on the emulator backend".into()),
+            description: Some("Robot on the mock backend".into()),
             unavailable: None,
             tags: vec!["robot".into()],
             args: if template {
@@ -156,8 +156,8 @@ mod tests {
                 module_type: "core".into(),
                 path: "modules/lucy".into(),
                 units: vec![
-                    target("lucy.emulator@", true),
-                    target("lucy.emulator@so_arm101_urdf", false),
+                    target("lucy.mock@", true),
+                    target("lucy.mock@so_arm101_urdf", false),
                 ],
             },
             ModuleInfo {
@@ -181,7 +181,7 @@ mod tests {
         let text = screen(&app());
         for expected in [
             "> Backend",
-            "      [x] Emulator [RUNNING]",
+            "      [x] Mock [RUNNING]",
             "  Robot",
             "      [x] SO-ARM101 [RUNNING]",
             "       ↗  Add yours",
@@ -267,8 +267,8 @@ mod tests {
         let mut app = app();
         app.update(Input::Key(Key::Left));
         let text = screen(&app);
-        assert!(text.contains("> Backend  Emulator"), "{text}");
-        assert!(!text.contains("[x] Emulator"), "{text}");
+        assert!(text.contains("> Backend  Mock"), "{text}");
+        assert!(!text.contains("[x] Mock"), "{text}");
     }
 
     #[test]
@@ -286,7 +286,7 @@ mod tests {
         assert!(text.contains("[x] Headless"), "{text}");
         app.update(Input::Key(Key::Left));
         let text = screen(&app);
-        assert!(text.contains("> Backend  Emulator"), "{text}");
+        assert!(text.contains("> Backend  Mock"), "{text}");
         assert!(!text.contains("Headless"), "{text}");
     }
 
@@ -320,6 +320,6 @@ mod tests {
         for expected in [" s  Start ", " x  Stop ", " D  Detach ", "Warning: no"] {
             assert!(text.contains(expected), "{expected}: {text}");
         }
-        assert!(text.contains("emulator@so_arm101_urdf"), "{text}");
+        assert!(text.contains("mock@so_arm101_urdf"), "{text}");
     }
 }

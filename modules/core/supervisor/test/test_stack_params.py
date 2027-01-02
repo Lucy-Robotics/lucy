@@ -109,7 +109,7 @@ def test_without_a_config_dir_the_control_file_is_the_inmoov_one(hardware):
     assert Params()._cfg().ros2_control_file == "inmoov_ros2_control.xacro"
 
 
-@pytest.mark.parametrize("mock, backend", [(True, "emulator"), (False, "hardware")])
+@pytest.mark.parametrize("mock, backend", [(True, "mock"), (False, "hardware")])
 def test_existing_files_use_the_control_file_of_the_backend(hardware, mock, backend):
     values = {
         "config_dir": str(hardware),

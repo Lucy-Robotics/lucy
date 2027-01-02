@@ -14,12 +14,12 @@ import { Navigation } from '../src/Components/Navigation.tsx';
 import ConfigurationTabs from '../src/features/hardwareConfiguration/ConfigurationTabs.tsx';
 
 const urdf = (plugin: string) => `<robot name="arm"><ros2_control><hardware><plugin>${plugin}</plugin></hardware></ros2_control></robot>`;
-const EMULATOR = urdf('lucy_emulator_control/EmulatorSystem');
+const MOCK = urdf('lucy_mock_control/MockSystem');
 const GAZEBO = urdf('gz_ros2_control/GazeboSimSystem');
 const REAL = urdf('lucy_ros2_control_hardware/LucySystemHardware');
 
 async function open(description: string, units: readonly string[], state?: { calibrate: string }) {
-    const lucyd = fakeLucyd(['emulator', 'hardware']);
+    const lucyd = fakeLucyd(['mock', 'hardware']);
     const ros = fakeRosConnection();
     const page = await render(React.createElement(MemoryRouter, { initialEntries: [{ pathname: ROUTES.robotConfiguration, state }] },
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null,
@@ -51,15 +51,15 @@ test('Calibrate on Gazebo says how to get the wizard, and still leads to the man
     await close();
 });
 
-test('Calibrate on the emulator offers no manual configuration', async () => {
-    const { teaser, manual, close } = await open(EMULATOR, ['lucy.emulator'], { calibrate: 'leader' });
+test('Calibrate on the mock offers no manual configuration', async () => {
+    const { teaser, manual, close } = await open(MOCK, ['lucy.mock'], { calibrate: 'leader' });
     assert.ok(await waitFor(() => /restart the stack on the Hardware backend/.test(teaser() ?? '')));
     assert.equal(manual(), undefined);
     await close();
 });
 
-test('the emulator has no configuration: its button goes away and its page leads to the control page', async () => {
-    const { link, control, close } = await open(EMULATOR, ['lucy.emulator']);
+test('the mock has no configuration: its button goes away and its page leads to the control page', async () => {
+    const { link, control, close } = await open(MOCK, ['lucy.mock']);
     assert.ok(await waitFor(() => control() !== null));
     assert.equal(link(), null);
     await close();
@@ -75,7 +75,7 @@ for (const [backend, description] of [['Gazebo', GAZEBO], ['real hardware', REAL
     });
 }
 
-for (const [backend, description] of [['the emulator', EMULATOR], ['Gazebo', GAZEBO]]) {
+for (const [backend, description] of [['the mock', MOCK], ['Gazebo', GAZEBO]]) {
     test(`Calibrate on ${backend} says how to get the wizard on a device lucyd does not answer`, async () => {
         const { teaser, close } = await open(description, [], { calibrate: 'leader' });
         assert.ok(await waitFor(() => /restart the stack on the Hardware backend/.test(teaser() ?? '')));

@@ -120,11 +120,11 @@ test('the lucyd relay refuses what a reverse proxy on this machine forwards', ()
 test('the page gets the id, name, type and description of every catalog module', async () => {
   const { catalogModules } = await import('../vite.config.ts');
   const text = JSON.stringify({ modules: [
-    { id: 'emulator', name: 'emulator', module_type: 'backend', description: 'No hardware.', path: 'modules/backends/emulator' },
+    { id: 'mock', name: 'mock', module_type: 'backend', description: 'No hardware.', path: 'modules/backends/mock' },
     { id: 'marty_urdf', name: 'Marty', module_type: 'robot', description: 'Marty.', requires: ['core'] },
   ] });
   assert.deepEqual(catalogModules(text), [
-    { id: 'emulator', name: 'emulator', module_type: 'backend', description: 'No hardware.' },
+    { id: 'mock', name: 'mock', module_type: 'backend', description: 'No hardware.' },
     { id: 'marty_urdf', name: 'Marty', module_type: 'robot', description: 'Marty.' },
   ]);
   const mine = { id: 'my_arm', name: 'My Arm', module_type: 'robot', description: '' };

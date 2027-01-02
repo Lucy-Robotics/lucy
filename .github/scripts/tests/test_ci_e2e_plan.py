@@ -32,21 +32,21 @@ def test_the_workflows_and_scripts_of_the_e2e_still_run_it():
 
 def test_an_addon_is_tested_on_the_so101_with_the_addons_the_panel_e2e_drives():
     result = plan(["modules/addons/teleop_hand/panel/MediapipeHandTracker.tsx"], CAT)
-    assert result["modules"] == ["core", "lucy", "control_panel", "emulator", "poses", "reset", "teleop_hand", "so_arm101_urdf"]
+    assert result["modules"] == ["core", "lucy", "control_panel", "mock", "poses", "reset", "teleop_hand", "so_arm101_urdf"]
     assert result["robots"] == ["so_arm101_urdf"]
     assert result["module_e2e"] == []
 
 
 def test_a_robot_is_tested_on_itself_only():
     result = plan(["modules/robots/inmoov_urdf/urdf/inmoov.urdf.xacro"], CAT)
-    assert result["modules"] == ["core", "lucy", "control_panel", "emulator", "poses", "reset", "inmoov_urdf"]
+    assert result["modules"] == ["core", "lucy", "control_panel", "mock", "poses", "reset", "inmoov_urdf"]
     assert result["robots"] == ["inmoov_urdf"]
 
 
 def test_core_runs_every_minimal_module_and_no_backend_e2e():
     result = plan(["modules/core/bringup/launch/lucy.launch.py"], CAT)
     assert result["modules"] == [
-        "core", "lucy", "control_panel", "emulator", "cli", "poses", "random", "reset", "sensors", "teleop_hand",
+        "core", "lucy", "control_panel", "mock", "cli", "poses", "random", "reset", "sensors", "teleop_hand",
         "inmoov_urdf", "so_arm101_urdf",
     ]
     assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
@@ -89,8 +89,8 @@ def test_panel_code_alone_runs_one_minimal_e2e_on_linux():
     assert result["module_e2e"] == []
 
 
-def test_emulator_code_runs_the_minimal_e2e_but_not_the_gazebo_one():
-    result = plan(["modules/backends/emulator/src/emulator_system.cpp"], CAT)
+def test_mock_code_runs_the_minimal_e2e_but_not_the_gazebo_one():
+    result = plan(["modules/backends/mock/src/mock_system.cpp"], CAT)
     assert result["run"] is True
     assert result["robots"] == ["inmoov_urdf", "so_arm101_urdf"]
     assert result["module_e2e"] == []
@@ -127,9 +127,9 @@ def test_the_gamepad_and_the_launch_module_run_the_robocar_e2e_but_core_does_not
 
 
 def test_the_robocar_e2e_installs_the_gamepad_addon():
-    [job] = plan(["modules/robots/robocar_urdf/scripts/robocar_emulator.py"], CAT)["module_e2e"]
+    [job] = plan(["modules/robots/robocar_urdf/scripts/robocar_mock.py"], CAT)["module_e2e"]
     assert job["name"] == "robocar_urdf (linux)"
-    assert {"robocar_urdf", "teleop_gamepad", "emulator", "control_panel"} <= set(job["modules"].split(","))
+    assert {"robocar_urdf", "teleop_gamepad", "mock", "control_panel"} <= set(job["modules"].split(","))
 
 
 def test_windows_code_adds_windows_and_macos_code_adds_macos():

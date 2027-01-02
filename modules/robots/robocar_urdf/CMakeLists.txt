@@ -9,7 +9,7 @@ install(
 )
 
 install(
-  PROGRAMS scripts/robocar_emulator.py scripts/wheel_kinematics.py scripts/drive_lock.py
+  PROGRAMS scripts/robocar_mock.py scripts/wheel_kinematics.py scripts/drive_lock.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

@@ -31,12 +31,12 @@ function fakeClient(replies: Reply[]): { client: LucydClient; sent: Command[] } 
 
 const modules: ModuleInfo[] = [
     {
-        id: 'emulator',
+        id: 'mock',
         module_type: 'backend',
-        path: 'modules/backends/emulator',
+        path: 'modules/backends/mock',
         units: [
-            { name: 'emulator.robot@', module: 'emulator', kind: 'target', state: 'inactive', template: true },
-            { name: 'emulator.control@', module: 'emulator', kind: 'service', state: 'inactive', template: true },
+            { name: 'mock.robot@', module: 'mock', kind: 'target', state: 'inactive', template: true },
+            { name: 'mock.control@', module: 'mock', kind: 'service', state: 'inactive', template: true },
         ],
     },
     {
@@ -67,7 +67,7 @@ const lucyModule: ModuleInfo = {
     path: 'modules/lucy',
     units: [
         { name: 'lucy.simulation@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }] },
-        { name: 'lucy.emulator@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }] },
+        { name: 'lucy.mock@', module: 'lucy', kind: 'target', state: 'inactive', template: true, tags: ['robot'], args: [{ name: 'robot', module_type: 'robot' }] },
         {
             name: 'lucy.hardware@',
             module: 'lucy',
@@ -92,7 +92,7 @@ function moduleOf(id: string, module_type: string, units: UnitSummary[]): Module
 
 test('robotTemplates lists only the available robot-tagged targets that take a robot', () => {
     assert.deepEqual(robotTemplates([...modules, lucyModule]), [
-        { module: 'lucy', template: 'lucy.emulator@' },
+        { module: 'lucy', template: 'lucy.mock@' },
         { module: 'lucy', template: 'lucy.simulation@' },
     ]);
 });
@@ -131,7 +131,7 @@ test('robotTemplateOf stops the tagged target, not the backend under it', () => 
 
 test('robotTemplateOf prefers the robot module target when no tagged target runs', () => {
     const live = [
-        moduleOf('emulator', 'backend', [unit('emulator.robot@arm', 'active')]),
+        moduleOf('mock', 'backend', [unit('mock.robot@arm', 'active')]),
         moduleOf('so_arm101_urdf', 'robot', [unit('so_arm101_urdf.robot@arm', 'active')]),
     ];
     assert.equal(robotTemplateOf(live, 'arm'), 'so_arm101_urdf.robot@');
@@ -139,8 +139,8 @@ test('robotTemplateOf prefers the robot module target when no tagged target runs
 
 test('robotTemplateOf ignores stopped units of an earlier use of the instance', () => {
     const live = [
-        moduleOf('lucy', 'core', [unit('lucy.emulator@leg', 'inactive', ['robot'])]),
-        moduleOf('emulator', 'backend', [unit('emulator.robot@leg', 'failed')]),
+        moduleOf('lucy', 'core', [unit('lucy.mock@leg', 'inactive', ['robot'])]),
+        moduleOf('mock', 'backend', [unit('mock.robot@leg', 'failed')]),
         moduleOf('gazebo', 'backend', [unit('gazebo.robot@leg', 'active')]),
     ];
     assert.equal(robotTemplateOf(live, 'leg'), 'gazebo.robot@');
@@ -148,8 +148,8 @@ test('robotTemplateOf ignores stopped units of an earlier use of the instance', 
 });
 
 test('robotTemplateOf still finds a target that is stopping', () => {
-    const stopping = { ...unit('lucy.emulator@arm', 'deactivating', ['robot']), job: 'stop' as const };
-    assert.equal(robotTemplateOf([moduleOf('lucy', 'core', [stopping])], 'arm'), 'lucy.emulator@');
+    const stopping = { ...unit('lucy.mock@arm', 'deactivating', ['robot']), job: 'stop' as const };
+    assert.equal(robotTemplateOf([moduleOf('lucy', 'core', [stopping])], 'arm'), 'lucy.mock@');
 });
 
 test('fetchInstances sends the instances command and unwraps the reply', async () => {
@@ -162,16 +162,16 @@ test('fetchInstances sends the instances command and unwraps the reply', async (
 
 test('startRobot sends start with unit and arg', async () => {
     const { client, sent } = fakeClient([{ kind: 'done' }]);
-    await startRobot(client, 'emulator.robot@', 'arm', 'so_arm101_urdf');
+    await startRobot(client, 'mock.robot@', 'arm', 'so_arm101_urdf');
     assert.deepEqual(sent, [
-        { cmd: 'start', unit: 'emulator.robot@arm', args: ['so_arm101_urdf'] },
+        { cmd: 'start', unit: 'mock.robot@arm', args: ['so_arm101_urdf'] },
     ]);
 });
 
 test('stopRobot sends stop for the instance target', async () => {
     const { client, sent } = fakeClient([{ kind: 'done' }]);
-    await stopRobot(client, 'emulator.robot@', 'arm');
-    assert.deepEqual(sent, [{ cmd: 'stop', unit: 'emulator.robot@arm' }]);
+    await stopRobot(client, 'mock.robot@', 'arm');
+    assert.deepEqual(sent, [{ cmd: 'stop', unit: 'mock.robot@arm' }]);
 });
 
 test('instancePort only accepts lucyd ports', async () => {
@@ -185,19 +185,19 @@ test('instancePort only accepts lucyd ports', async () => {
 
 test('instanceStack: ready once the robot target is active and no job is pending', () => {
     const unit = (name: string, kind: 'target' | 'service', state: 'active' | 'activating' | 'failed' | 'inactive', job?: 'start') =>
-        ({ name, module: 'emulator', kind, state, template: false, job });
+        ({ name, module: 'mock', kind, state, template: false, job });
     const make = (units: ReturnType<typeof unit>[]): ModuleInfo[] => [
-        { id: 'emulator', module_type: 'backend', path: 'm', units },
+        { id: 'mock', module_type: 'backend', path: 'm', units },
     ];
     const starting = instanceStack(make([
-        unit('emulator.robot@arm', 'target', 'activating', 'start'),
+        unit('mock.robot@arm', 'target', 'activating', 'start'),
         unit('core.config@arm', 'service', 'activating', 'start'),
         unit('core.config@other', 'service', 'active'),
     ]), 'arm');
     assert.equal(starting.ready, false);
 
     const up = instanceStack(make([
-        unit('emulator.robot@arm', 'target', 'active'),
+        unit('mock.robot@arm', 'target', 'active'),
         unit('core.config@arm', 'service', 'active'),
     ]), 'arm');
     assert.equal(up.ready, true);
@@ -205,7 +205,7 @@ test('instanceStack: ready once the robot target is active and no job is pending
 
     // A failed `wants` member leaves the target active: it is reported, not hidden.
     const degraded = instanceStack(make([
-        unit('emulator.robot@arm', 'target', 'active'),
+        unit('mock.robot@arm', 'target', 'active'),
         unit('core.config@arm', 'service', 'failed'),
     ]), 'arm');
     assert.equal(degraded.ready, true);
@@ -216,7 +216,7 @@ test('instanceStack: ready once the robot target is active and no job is pending
 
 test('instanceStack: a stopped target of an earlier use does not hide the running one', () => {
     const live = [
-        moduleOf('emulator', 'backend', [unit('emulator.robot@arm', 'inactive')]),
+        moduleOf('mock', 'backend', [unit('mock.robot@arm', 'inactive')]),
         moduleOf('gazebo', 'backend', [unit('gazebo.robot@arm', 'active')]),
         moduleOf('lucy', 'core', [unit('lucy.simulation@arm', 'active', ['robot'])]),
     ];

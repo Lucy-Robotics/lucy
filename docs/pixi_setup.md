@@ -58,7 +58,7 @@ Run in **separate terminals** (or use the Control Center, `python3 Lucy.py`). RO
 
 | Task | Command |
 |------|---------|
-| Core (emulator backend) | `pixi run core` |
+| Core (mock backend) | `pixi run core` |
 | Hardware backend | `pixi run lucyctl -- start <robot_package>.robot@<instance> --arg <robot_package>` (`pixi run hardware` prints it) |
 | Gazebo backend | `pixi run lucyctl -- start lucy.simulation@<robot_package>` |
 | RViz (`ros_gui` module) | `pixi run rviz` |

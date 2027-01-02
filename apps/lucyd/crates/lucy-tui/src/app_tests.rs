@@ -81,7 +81,7 @@ fn listing() -> Vec<ModuleInfo> {
             "lucy",
             "core",
             vec![
-                target("lucy.emulator@", true),
+                target("lucy.mock@", true),
                 target("lucy.hardware@", true),
                 simulation,
             ],
@@ -306,57 +306,57 @@ fn robots_are_listed_default_first_then_by_name() {
 fn a_backend_starts_its_lucy_target_with_the_default_robot() {
     let mut app = loaded();
     assert_eq!(
-        choose(&mut app, "lucy.emulator@"),
-        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+        choose(&mut app, "lucy.mock@"),
+        [start("lucy.mock@", Some("so_arm101_urdf"))]
     );
-    assert_eq!(checked(&app), ["lucy.emulator@", "so_arm101_urdf"]);
+    assert_eq!(checked(&app), ["lucy.mock@", "so_arm101_urdf"]);
     assert_eq!(message(&app), "Applying...");
 }
 
 #[test]
-fn a_robot_starts_on_the_emulator_when_nothing_runs() {
+fn a_robot_starts_on_the_mock_when_nothing_runs() {
     let mut app = loaded();
     assert_eq!(
         choose(&mut app, "inmoov_urdf"),
-        [start("lucy.emulator@", Some("inmoov_urdf"))]
+        [start("lucy.mock@", Some("inmoov_urdf"))]
     );
 }
 
 #[test]
 fn a_target_waiting_for_its_dependencies_is_loading_then_applied() {
     let mut app = loaded();
-    choose(&mut app, "lucy.emulator@");
-    let name = "lucy.emulator@so_arm101_urdf";
+    choose(&mut app, "lucy.mock@");
+    let name = "lucy.mock@so_arm101_urdf";
     run(&mut app, name, ActiveState::Inactive);
     state(&mut app, name, ActiveState::Inactive, Some(JobKind::Start));
-    assert_eq!(status(&mut app, "lucy.emulator@"), Some(Status::Loading));
+    assert_eq!(status(&mut app, "lucy.mock@"), Some(Status::Loading));
     assert_eq!(message(&app), "Configuration Applied!");
     state(&mut app, name, ActiveState::Active, None);
-    assert_eq!(status(&mut app, "lucy.emulator@"), Some(Status::Running));
+    assert_eq!(status(&mut app, "lucy.mock@"), Some(Status::Running));
     assert_eq!(status(&mut app, "so_arm101_urdf"), Some(Status::Running));
 }
 
 #[test]
 fn switching_the_robot_waits_for_the_old_one_to_be_down() {
     let mut app = loaded();
-    let old = "lucy.emulator@inmoov_urdf";
+    let old = "lucy.mock@inmoov_urdf";
     run(&mut app, old, ActiveState::Active);
     let commands = choose(&mut app, "so_arm101_urdf");
     assert_eq!(commands, [stop(old)]);
-    assert_eq!(checked(&app), ["lucy.emulator@", "so_arm101_urdf"]);
-    assert_eq!(status(&mut app, "lucy.emulator@"), Some(Status::Stopping));
+    assert_eq!(checked(&app), ["lucy.mock@", "so_arm101_urdf"]);
+    assert_eq!(status(&mut app, "lucy.mock@"), Some(Status::Stopping));
     assert!(state(&mut app, old, ActiveState::Active, Some(JobKind::Stop)).is_empty());
     assert!(state(&mut app, old, ActiveState::Inactive, Some(JobKind::Stop)).is_empty());
     assert_eq!(
         state(&mut app, old, ActiveState::Inactive, None),
-        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+        [start("lucy.mock@", Some("so_arm101_urdf"))]
     );
 }
 
 #[test]
 fn a_held_start_also_waits_for_the_units_of_the_old_robot() {
     let mut app = loaded();
-    let old = "lucy.emulator@so_arm101_urdf";
+    let old = "lucy.mock@so_arm101_urdf";
     let member = "core.rsp@so_arm101_urdf";
     run(&mut app, old, ActiveState::Active);
     state(&mut app, member, ActiveState::Active, None);
@@ -381,19 +381,19 @@ fn leaving_a_failed_real_robot_waits_for_what_it_left_running() {
     let member = "core.rsp@so_arm101_urdf";
     run(&mut app, old, ActiveState::Failed);
     state(&mut app, member, ActiveState::Active, None);
-    assert_eq!(choose(&mut app, "lucy.emulator@"), [stop(old)]);
+    assert_eq!(choose(&mut app, "lucy.mock@"), [stop(old)]);
     state(&mut app, member, ActiveState::Active, Some(JobKind::Stop));
     assert!(state(&mut app, old, ActiveState::Inactive, None).is_empty());
     assert_eq!(
         state(&mut app, member, ActiveState::Inactive, None),
-        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+        [start("lucy.mock@", Some("so_arm101_urdf"))]
     );
 }
 
 #[test]
 fn a_held_start_is_checked_against_a_fresh_listing() {
     let mut app = loaded();
-    let old = "lucy.emulator@so_arm101_urdf";
+    let old = "lucy.mock@so_arm101_urdf";
     run(&mut app, old, ActiveState::Active);
     choose(&mut app, "lucy.hardware@");
     let commands = app.update(Input::State {
@@ -416,7 +416,7 @@ fn another_robot_does_not_inherit_a_failed_real_backend() {
     assert_eq!(choose(&mut app, "so_arm101_urdf"), [stop(old)]);
     assert_eq!(
         state(&mut app, old, ActiveState::Inactive, None),
-        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+        [start("lucy.mock@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -439,7 +439,7 @@ fn the_real_robot_needs_a_chosen_robot_when_several_are_installed() {
 #[test]
 fn a_second_choice_during_a_switch_is_refused_but_the_switch_can_be_cancelled() {
     let mut app = loaded();
-    let old = "lucy.emulator@inmoov_urdf";
+    let old = "lucy.mock@inmoov_urdf";
     run(&mut app, old, ActiveState::Active);
     choose(&mut app, "lucy.hardware@");
     assert!(choose(&mut app, "so_arm101_urdf").is_empty());
@@ -458,7 +458,7 @@ fn the_real_robot_only_starts_from_its_own_row() {
     state(&mut app, hardware, ActiveState::Inactive, None);
     assert_eq!(
         choose(&mut app, "so_arm101_urdf"),
-        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+        [start("lucy.mock@", Some("so_arm101_urdf"))]
     );
 }
 
@@ -466,9 +466,7 @@ fn the_real_robot_only_starts_from_its_own_row() {
 fn a_robot_without_a_simulated_backend_asks_for_the_hardware_row() {
     let mut app = loaded();
     let mut modules = app.modules.clone();
-    modules[1]
-        .units
-        .retain(|unit| unit.name != "lucy.emulator@");
+    modules[1].units.retain(|unit| unit.name != "lucy.mock@");
     app.update(Input::Modules(modules));
     assert!(choose(&mut app, "so_arm101_urdf").is_empty());
     assert_eq!(message(&app), "Select Hardware to start the real robot");
@@ -502,15 +500,15 @@ fn an_uncalibrated_real_robot_shows_calibration() {
 fn a_tool_starts_the_robot_it_needs() {
     let mut app = loaded();
     with_rviz(&mut app);
-    let robot = "lucy.emulator@so_arm101_urdf";
+    let robot = "lucy.mock@so_arm101_urdf";
     let tool = start("ros_gui.rviz@so_arm101_urdf", Some("so_arm101_urdf"));
     assert_eq!(
         choose(&mut app, "ros_gui.rviz@"),
-        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+        [start("lucy.mock@", Some("so_arm101_urdf"))]
     );
     assert_eq!(
         checked(&app),
-        ["lucy.emulator@", "so_arm101_urdf", "ros_gui.rviz@"]
+        ["lucy.mock@", "so_arm101_urdf", "ros_gui.rviz@"]
     );
     assert_eq!(answer(&mut app, robot, robot), [tool]);
 }
@@ -554,7 +552,7 @@ fn a_start_is_followed_under_the_name_lucyd_gives() {
     let mut app = loaded();
     with_rviz(&mut app);
     choose(&mut app, "ros_gui.rviz@");
-    let (asked, name) = ("lucy.emulator@so_arm101_urdf", "lucy.emulator@so+cube");
+    let (asked, name) = ("lucy.mock@so_arm101_urdf", "lucy.mock@so+cube");
     assert_eq!(
         answer(&mut app, asked, name),
         [start("ros_gui.rviz@so+cube", Some("so_arm101_urdf"))]
@@ -569,7 +567,7 @@ fn a_start_is_followed_under_the_name_lucyd_gives() {
     assert_eq!(message(&app), "Configuration Applied!");
     assert_eq!(
         checked(&app),
-        ["lucy.emulator@", "so_arm101_urdf", "ros_gui.rviz@"]
+        ["lucy.mock@", "so_arm101_urdf", "ros_gui.rviz@"]
     );
 }
 
@@ -582,7 +580,7 @@ fn a_tool_joins_the_running_instance_whatever_its_name() {
         args: vec!["inmoov_urdf".into()],
         ports: vec![],
     }]));
-    run(&mut app, "lucy.emulator@left", ActiveState::Active);
+    run(&mut app, "lucy.mock@left", ActiveState::Active);
     assert_eq!(
         choose(&mut app, "ros_gui.rviz@"),
         [start("ros_gui.rviz@left", Some("inmoov_urdf"))]
@@ -595,7 +593,7 @@ fn a_tool_waiting_for_its_robot_can_be_unticked() {
     with_rviz(&mut app);
     choose(&mut app, "ros_gui.rviz@");
     assert!(choose(&mut app, "ros_gui.rviz@").is_empty());
-    let robot = "lucy.emulator@so_arm101_urdf";
+    let robot = "lucy.mock@so_arm101_urdf";
     assert!(answer(&mut app, robot, robot).is_empty());
 }
 
@@ -620,7 +618,7 @@ fn the_other_arguments_keep_their_default() {
 fn tools_stop_with_their_robot_and_follow_a_switch() {
     let mut app = loaded();
     with_rviz(&mut app);
-    let (robot, tool) = ("lucy.emulator@inmoov_urdf", "ros_gui.rviz@inmoov_urdf");
+    let (robot, tool) = ("lucy.mock@inmoov_urdf", "ros_gui.rviz@inmoov_urdf");
     run(&mut app, robot, ActiveState::Active);
     run_tool(&mut app, tool);
     assert_eq!(
@@ -630,9 +628,9 @@ fn tools_stop_with_their_robot_and_follow_a_switch() {
     state(&mut app, tool, ActiveState::Inactive, None);
     assert_eq!(
         state(&mut app, robot, ActiveState::Inactive, None),
-        [start("lucy.emulator@", Some("so_arm101_urdf"))]
+        [start("lucy.mock@", Some("so_arm101_urdf"))]
     );
-    let new = "lucy.emulator@so_arm101_urdf";
+    let new = "lucy.mock@so_arm101_urdf";
     assert_eq!(
         answer(&mut app, new, new),
         [start("ros_gui.rviz@so_arm101_urdf", Some("so_arm101_urdf"))]
@@ -669,7 +667,7 @@ fn the_panel_is_held_by_its_session_and_stops_with_it() {
 fn stopping_a_robot_keeps_the_panel_it_brought_up() {
     let mut app = loaded();
     with_session(&mut app);
-    let robot = "lucy.emulator@inmoov_urdf";
+    let robot = "lucy.mock@inmoov_urdf";
     run(&mut app, robot, ActiveState::Active);
     state(&mut app, PANEL_UNIT, ActiveState::Active, None);
     assert_eq!(
@@ -681,7 +679,7 @@ fn stopping_a_robot_keeps_the_panel_it_brought_up() {
 #[test]
 fn a_refused_start_is_unticked_with_its_reason() {
     let mut app = loaded();
-    choose(&mut app, "lucy.emulator@");
+    choose(&mut app, "lucy.mock@");
     app.update(Input::Failed("no".into()));
     assert!(checked(&app).is_empty());
     assert_eq!(message(&app), "Apply failed: no");
@@ -737,8 +735,8 @@ fn after(backend: &str, robot: &str) -> App {
 
 #[test]
 fn the_last_robot_starts_once_with_lucy_tui() {
-    let mut app = after("lucy.emulator@", "inmoov_urdf");
-    let expected = start("lucy.emulator@", Some("inmoov_urdf"));
+    let mut app = after("lucy.mock@", "inmoov_urdf");
+    let expected = start("lucy.mock@", Some("inmoov_urdf"));
     assert!(app.update(Input::Modules(listing())).contains(&expected));
     app.launch.forget_requests();
     assert!(!app.update(Input::Modules(listing())).contains(&expected));
@@ -747,7 +745,7 @@ fn the_last_robot_starts_once_with_lucy_tui() {
 #[test]
 fn nothing_starts_by_itself_the_first_time_or_next_to_a_running_robot() {
     assert!(checked(&loaded()).is_empty());
-    let mut app = after("lucy.emulator@", "inmoov_urdf");
+    let mut app = after("lucy.mock@", "inmoov_urdf");
     let mut modules = listing();
     modules[1].units.push(UnitSummary {
         state: ActiveState::Active,
@@ -772,7 +770,7 @@ fn a_last_robot_that_was_removed_is_reported() {
     let mut app = after("lucy.simulation@", "inmoov_urdf");
     assert!(app.update(Input::Modules(listing())).is_empty());
     assert_eq!(message(&app), "Gazebo is no longer installed");
-    let mut app = after("lucy.emulator@", "robocar_urdf");
+    let mut app = after("lucy.mock@", "robocar_urdf");
     assert!(app.update(Input::Modules(listing())).is_empty());
     assert_eq!(message(&app), "robocar_urdf is no longer installed");
 }
@@ -780,14 +778,14 @@ fn a_last_robot_that_was_removed_is_reported() {
 #[test]
 fn the_running_robot_is_remembered_after_it_stops() {
     let mut app = loaded();
-    let name = "lucy.emulator@inmoov_urdf";
+    let name = "lucy.mock@inmoov_urdf";
     run(&mut app, name, ActiveState::Active);
     state(&mut app, name, ActiveState::Inactive, None);
     assert!(app.launch.last_changed);
     assert_eq!(
         app.launch.last,
         Some(LastRobot {
-            backend: "lucy.emulator@".into(),
+            backend: "lucy.mock@".into(),
             robot: "inmoov_urdf".into(),
         })
     );
@@ -965,13 +963,9 @@ fn state_event_updates_the_unit_and_refreshes_the_selection() {
 #[test]
 fn state_of_a_target_refreshes_the_instances() {
     let mut app = loaded();
-    run(
-        &mut app,
-        "lucy.emulator@inmoov_urdf",
-        ActiveState::Activating,
-    );
+    run(&mut app, "lucy.mock@inmoov_urdf", ActiveState::Activating);
     let commands = app.update(Input::State {
-        unit: "lucy.emulator@inmoov_urdf".into(),
+        unit: "lucy.mock@inmoov_urdf".into(),
         state: ActiveState::Active,
         job: None,
     });

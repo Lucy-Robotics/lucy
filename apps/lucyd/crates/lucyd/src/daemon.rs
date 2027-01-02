@@ -60,7 +60,7 @@ pub async fn run(
         let listener = TcpListener::bind(addr)
             .await
             .with_context(|| format!("cannot listen on {addr} for the public"))?;
-        tracing::info!("lucyd public websocket listening on {addr}: emulated robots only");
+        tracing::info!("lucyd public websocket listening on {addr}: mock robots only");
         public_listener = Some(listener);
     }
 

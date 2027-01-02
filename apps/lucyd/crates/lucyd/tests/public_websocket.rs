@@ -24,12 +24,12 @@ fn demo_workspace() -> Workspace {
 [tags.robot]
 exclusive = true
 
-[units."emulator@"]
+[units."mock@"]
 type = "service"
 tags = ["robot"]
 exec = {sleep}
 
-[[units."emulator@".args]]
+[[units."mock@".args]]
 name = "robot"
 kind = "module"
 module_type = "robot"
@@ -63,7 +63,7 @@ async fn wait_for(ws: &mut WsClient, name: &str, wanted: ActiveState) {
 }
 
 #[tokio::test]
-async fn a_website_visitor_switches_the_emulated_robot_and_nothing_else() {
+async fn a_website_visitor_switches_the_mock_robot_and_nothing_else() {
     let workspace = demo_workspace();
     let public = free_address();
     let headless = Daemon::spawn_with(&workspace, &["--public-listen", &public.to_string()]);
@@ -73,21 +73,15 @@ async fn a_website_visitor_switches_the_emulated_robot_and_nothing_else() {
         .unwrap();
     visitor.request(Command::Subscribe).await.unwrap();
 
-    visitor
-        .request(start("lucy.emulator@", "arm"))
-        .await
-        .unwrap();
-    wait_for(&mut visitor, "lucy.emulator@arm", ActiveState::Active).await;
+    visitor.request(start("lucy.mock@", "arm")).await.unwrap();
+    wait_for(&mut visitor, "lucy.mock@arm", ActiveState::Active).await;
     let stop = Command::Stop {
-        unit: "lucy.emulator@arm".into(),
+        unit: "lucy.mock@arm".into(),
     };
     visitor.request(stop).await.unwrap();
-    wait_for(&mut visitor, "lucy.emulator@arm", ActiveState::Inactive).await;
-    visitor
-        .request(start("lucy.emulator@", "car"))
-        .await
-        .unwrap();
-    wait_for(&mut visitor, "lucy.emulator@car", ActiveState::Active).await;
+    wait_for(&mut visitor, "lucy.mock@arm", ActiveState::Inactive).await;
+    visitor.request(start("lucy.mock@", "car")).await.unwrap();
+    wait_for(&mut visitor, "lucy.mock@car", ActiveState::Active).await;
 
     for refused in [
         start("lucy.change@", "arm"),
@@ -100,7 +94,7 @@ async fn a_website_visitor_switches_the_emulated_robot_and_nothing_else() {
             "unexpected error: {error}"
         );
     }
-    let unknown = visitor.request(start("lucy.emulator@", "../arm")).await;
+    let unknown = visitor.request(start("lucy.mock@", "../arm")).await;
     assert!(unknown.is_err(), "only an installed robot can start");
     let local_only = WsClient::connect_with_origin(daemon.ws_address, WEBSITE).await;
     assert!(

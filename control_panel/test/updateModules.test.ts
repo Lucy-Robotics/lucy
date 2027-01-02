@@ -86,7 +86,7 @@ test('the lines that tell the error come instead of the last ones', async () => 
 
 test('only a live module change counts as a running update', () => {
     const units = (state: ActiveState) => [{ units: [
-        { name: 'lucy.change@', state: 'inactive' }, { name: 'lucy.emulator@so_arm101_urdf', state: 'active' }, { name: 'lucy.change@-poses', state },
+        { name: 'lucy.change@', state: 'inactive' }, { name: 'lucy.mock@so_arm101_urdf', state: 'active' }, { name: 'lucy.change@-poses', state },
     ] }] as unknown as ModuleInfo[];
     assert.equal(runningUpdate(units('active')), 'lucy.change@-poses');
     assert.equal(runningUpdate(units('inactive')), undefined);

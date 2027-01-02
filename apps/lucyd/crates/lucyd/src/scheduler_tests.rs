@@ -12,13 +12,13 @@ use crate::registry::Registry;
 use crate::testing::{unit, Sim};
 use tempfile::TempDir;
 
-fn emulator() -> Sim {
+fn mock() -> Sim {
     Sim::new(vec![
         unit("core.xacro@r", Oneshot).before(&["core.rsp@r"]),
         unit("core.rsp@r", Service),
         unit("core.jsp@r", Service).after(&["core.rsp@r"]),
         unit("core.bridge", Service),
-        unit("core.emulator@r", Target).requires(&[
+        unit("core.mock@r", Target).requires(&[
             "core.xacro@r",
             "core.rsp@r",
             "core.jsp@r",
@@ -34,8 +34,8 @@ fn start_all(sim: &mut Sim, units: &[&str]) {
     sim.settle();
 }
 
-const EMULATOR: [&str; 5] = [
-    "core.emulator@r",
+const MOCK: [&str; 5] = [
+    "core.mock@r",
     "core.xacro@r",
     "core.rsp@r",
     "core.jsp@r",
@@ -44,10 +44,10 @@ const EMULATOR: [&str; 5] = [
 
 #[test]
 fn start_follows_before_and_after_ordering() {
-    let mut sim = emulator();
-    start_all(&mut sim, &EMULATOR);
+    let mut sim = mock();
+    start_all(&mut sim, &MOCK);
     assert_eq!(sim.started, ["core.bridge", "core.xacro@r"]);
-    assert_eq!(*sim.state("core.emulator@r"), State::Inactive);
+    assert_eq!(*sim.state("core.mock@r"), State::Inactive);
 
     sim.finish_oneshot("core.xacro@r", 0);
     assert_eq!(
@@ -57,21 +57,21 @@ fn start_follows_before_and_after_ordering() {
             "core.xacro@r",
             "core.rsp@r",
             "core.jsp@r",
-            "core.emulator@r"
+            "core.mock@r"
         ]
     );
-    assert_eq!(*sim.state("core.emulator@r"), State::Active);
+    assert_eq!(*sim.state("core.mock@r"), State::Active);
     assert!(sim.scheduler.is_idle());
 }
 
 #[test]
 fn failed_predecessor_still_releases_ordering_but_fails_requirers() {
-    let mut sim = emulator();
-    start_all(&mut sim, &EMULATOR);
+    let mut sim = mock();
+    start_all(&mut sim, &MOCK);
     sim.finish_oneshot("core.xacro@r", 1);
     assert_eq!(*sim.state("core.rsp@r"), State::Active);
     assert_eq!(
-        sim.state("core.emulator@r").reason(),
+        sim.state("core.mock@r").reason(),
         Some("dependency core.xacro@r failed")
     );
     assert!(sim.scheduler.is_idle());
@@ -147,10 +147,10 @@ fn a_crashed_unit_that_restarts_replays_what_required_it() {
 
 #[test]
 fn stop_runs_in_reverse_order() {
-    let mut sim = emulator();
-    start_all(&mut sim, &EMULATOR);
+    let mut sim = mock();
+    start_all(&mut sim, &MOCK);
     sim.finish_oneshot("core.xacro@r", 0);
-    let set = stop_set("core.emulator@r", &sim.world());
+    let set = stop_set("core.mock@r", &sim.world());
     assert_eq!(set.len(), 5);
     for unit in &set {
         sim.scheduler.stop(unit, None);
@@ -158,7 +158,7 @@ fn stop_runs_in_reverse_order() {
     sim.settle();
     let position = |unit: &str| sim.stopped.iter().position(|u| u == unit).unwrap();
     assert!(position("core.jsp@r") < position("core.rsp@r"));
-    assert!(position("core.emulator@r") < position("core.rsp@r"));
+    assert!(position("core.mock@r") < position("core.rsp@r"));
     assert!(sim.states.values().all(|state| *state == State::Inactive));
 }
 
@@ -279,7 +279,7 @@ fn assert_restart(sim: &Sim, root: &str, kept: &[&str], restarted: &[&str]) {
 
 #[test]
 fn the_api_starts_once_the_robot_config_answers() {
-    let (sim, _dir) = real_instance("lucy.emulator@arm", "so_arm101_urdf");
+    let (sim, _dir) = real_instance("lucy.mock@arm", "so_arm101_urdf");
     let config = UnitName::parse("core.config@arm").unwrap();
     assert!(sim.defs["core.api@arm"].after.contains(&config));
     assert!(sim.defs["core.config@arm"].ready.is_some());
@@ -450,16 +450,16 @@ fn restarting_the_hardware_stack_restarts_the_bridges_after_the_urdf() {
 }
 
 #[test]
-fn restarting_the_emulator_stack_keeps_the_infra_up() {
-    let (sim, _dir) = real_instance("lucy.emulator@arm", "so_arm101_urdf");
+fn restarting_the_mock_stack_keeps_the_infra_up() {
+    let (sim, _dir) = real_instance("lucy.mock@arm", "so_arm101_urdf");
     let restarted = [
-        "emulator.stack@arm",
-        "emulator.urdf@arm",
+        "mock.stack@arm",
+        "mock.urdf@arm",
         "core.rsp@arm",
-        "emulator.control@arm",
-        "emulator.controllers@arm",
-        "emulator.robot@arm",
-        "lucy.emulator@arm",
+        "mock.control@arm",
+        "mock.controllers@arm",
+        "mock.robot@arm",
+        "lucy.mock@arm",
     ];
-    assert_restart(&sim, "emulator.stack@arm", &INFRA, &restarted);
+    assert_restart(&sim, "mock.stack@arm", &INFRA, &restarted);
 }

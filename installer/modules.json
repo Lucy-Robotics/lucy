@@ -233,26 +233,6 @@
       "path": "control_panel"
     },
     {
-      "id": "emulator",
-      "name": "emulator",
-      "description": "Robot joints that follow the commands, without hardware.",
-      "module_type": "backend",
-      "requires": [
-        "core"
-      ],
-      "when": {},
-      "default": true,
-      "packages": [
-        "lucy_emulator",
-        "lucy_emulator_control"
-      ],
-      "panel": false,
-      "pixi_feature": false,
-      "e2e": null,
-      "api": {},
-      "path": "modules/backends/emulator"
-    },
-    {
       "id": "gazebo",
       "name": "gazebo",
       "description": "Physics simulation of the robot.",
@@ -297,6 +277,26 @@
       "e2e": null,
       "api": {},
       "path": "modules/backends/hardware"
+    },
+    {
+      "id": "mock",
+      "name": "mock",
+      "description": "Robot joints that follow the commands, without hardware.",
+      "module_type": "backend",
+      "requires": [
+        "core"
+      ],
+      "when": {},
+      "default": true,
+      "packages": [
+        "lucy_mock",
+        "lucy_mock_control"
+      ],
+      "panel": false,
+      "pixi_feature": false,
+      "e2e": null,
+      "api": {},
+      "path": "modules/backends/mock"
     },
     {
       "id": "mujoco",
@@ -971,14 +971,14 @@
   "profiles": {
     "minimal": [
       "core",
-      "emulator",
+      "mock",
       "so_arm101_urdf"
     ],
     "default": [
       "core",
       "lucy",
       "control_panel",
-      "emulator",
+      "mock",
       "cli",
       "poses",
       "random",
@@ -991,7 +991,7 @@
       "core",
       "lucy",
       "control_panel",
-      "emulator",
+      "mock",
       "inmoov_urdf",
       "hardware",
       "reset"
@@ -1000,7 +1000,7 @@
       "core",
       "lucy",
       "control_panel",
-      "emulator",
+      "mock",
       "robocar_urdf",
       "teleop_gamepad",
       "video_stream"
@@ -1009,9 +1009,9 @@
       "core",
       "lucy",
       "control_panel",
-      "emulator",
       "gazebo",
       "hardware",
+      "mock",
       "mujoco",
       "cli",
       "device_camera",

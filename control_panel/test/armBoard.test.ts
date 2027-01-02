@@ -37,7 +37,7 @@ test('only the board plate is the board under the pointer, painted or not', () =
     assert.equal(isBoardMesh(robot, board), true);
 });
 
-test('only a plugged arm with a USB serial counts as a real arm, not the emulator', () => {
+test('only a plugged arm with a USB serial counts as a real arm, not the mock backend', () => {
     assert.equal(isRealArmSerial('5A7A016372'), true);
     assert.equal(isRealArmSerial('SIMULATED'), false);
     assert.equal(isRealArmSerial(''), false);

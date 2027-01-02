@@ -7,14 +7,21 @@ namespace Lucy.Tests;
 
 public class LucydLauncherTests
 {
-    private const string EmulatedArm = "lucy.emulator@so_arm101_urdf";
+    private const string MockArm = "lucy.mock@so_arm101_urdf";
 
     [Fact]
-    public void ByDefault_ThePanelAndTheLastEmulatedRobotStart() => WithLauncher(async (launcher, lucyd) =>
+    public void ByDefault_ThePanelAndTheLastMockRobotStart() => WithLauncher(async (launcher, lucyd) =>
     {
         await launcher.StartAsync();
-        Assert.Equal(new[] { "start control_panel.session", $"start {Catalog.Emulator} inmoov_urdf" }, lucyd.Commands);
-    }, last: new RobotChoice(Catalog.Emulator, "inmoov_urdf"));
+        Assert.Equal(new[] { "start control_panel.session", $"start {Catalog.Mock} inmoov_urdf" }, lucyd.Commands);
+    }, last: new RobotChoice(Catalog.Mock, "inmoov_urdf"));
+
+    [Fact]
+    public void ALastRobotSavedOnTheEmulator_StartsOnTheMock() => WithLauncher(async (launcher, lucyd) =>
+    {
+        await launcher.StartAsync();
+        Assert.Contains($"start {Catalog.Mock} inmoov_urdf", lucyd.Commands);
+    }, last: new RobotChoice("lucy.emulator@", "inmoov_urdf"));
 
     [Fact]
     public void ALastRobotOnHardware_IsNotStartedAndTheReasonIsShown() => WithLauncher(async (launcher, lucyd) =>
@@ -40,17 +47,17 @@ public class LucydLauncherTests
         await launcher.StartAsync();
         Assert.True(launcher.IsConnected);
         Assert.Empty(lucyd.Commands);
-    }, last: new RobotChoice(Catalog.Emulator, "inmoov_urdf"), dev: true);
+    }, last: new RobotChoice(Catalog.Mock, "inmoov_urdf"), dev: true);
 
     [Fact]
     public void ARobotAlreadyRunning_IsKeptAndRemembered() => WithLauncher(async (launcher, lucyd) =>
     {
-        lucyd.Set(EmulatedArm, "active");
+        lucyd.Set(MockArm, "active");
         await launcher.StartAsync();
         Assert.DoesNotContain(lucyd.Commands, command => command.Contains("inmoov_urdf"));
         Assert.True(launcher.Item("so_arm101_urdf")!.On);
         Assert.Equal("so_arm101_urdf", LastRobot.Load(launcher.Ws.Root)!.Robot);
-    }, last: new RobotChoice(Catalog.Emulator, "inmoov_urdf"));
+    }, last: new RobotChoice(Catalog.Mock, "inmoov_urdf"));
 
     [Fact]
     public void ClickingARunningRobot_StopsItAndLeavesThePanel() => WithLauncher(async (launcher, lucyd) =>
@@ -58,7 +65,7 @@ public class LucydLauncherTests
         await launcher.StartAsync();
         await launcher.ToggleAsync(launcher.Item("so_arm101_urdf")!);
         await launcher.ToggleAsync(launcher.Item("so_arm101_urdf")!);
-        Assert.Equal($"stop {EmulatedArm}", lucyd.Commands[^1]);
+        Assert.Equal($"stop {MockArm}", lucyd.Commands[^1]);
         Assert.DoesNotContain(lucyd.Commands, command => command.StartsWith("stop control_panel"));
     });
 

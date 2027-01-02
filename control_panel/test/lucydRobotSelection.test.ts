@@ -7,14 +7,14 @@ import { RobotInstancesProvider, useRobotInstancesContext } from '../src/context
 import { useLucydRobotSelection } from '../src/hooks/useLucydRobotSelection.ts';
 
 test('a backend left just as the old robot goes down is not started', async () => {
-    const lucyd = fakeLucyd(['emulator', 'hardware', 'simulation']);
-    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'active');
+    const lucyd = fakeLucyd(['mock', 'hardware', 'simulation']);
+    await lucyd.setUnit('lucy.mock@inmoov_urdf', 'active');
     let selection: ReturnType<typeof useLucydRobotSelection> = null;
     let hasPickedAgain = false;
     const Probe = () => {
         const { modules } = useRobotInstancesContext();
         selection = useLucydRobotSelection(false);
-        const isOldRobotDown = modules.some(({ units }) => units.some(({ name, state }) => name === 'lucy.emulator@inmoov_urdf' && state === 'inactive'));
+        const isOldRobotDown = modules.some(({ units }) => units.some(({ name, state }) => name === 'lucy.mock@inmoov_urdf' && state === 'inactive'));
         // A layout effect runs where the click fell: after the commit, before the effect that starts the robot.
         React.useLayoutEffect(() => {
             if (!isOldRobotDown || hasPickedAgain) return;
@@ -26,7 +26,7 @@ test('a backend left just as the old robot goes down is not started', async () =
     const page = await render(React.createElement(RobotInstancesProvider, null, React.createElement(Probe)));
     assert.ok(await waitFor(() => selection?.robotPackage === 'inmoov_urdf'));
     await act(async () => selection!.selectBackend('hardware'));
-    await lucyd.setUnit('lucy.emulator@inmoov_urdf', 'inactive');
+    await lucyd.setUnit('lucy.mock@inmoov_urdf', 'inactive');
     assert.ok(hasPickedAgain);
     assert.ok(await waitFor(() => lucyd.commands().some((command) => command.startsWith('start'))));
     const started = lucyd.commands().filter((command) => command.startsWith('start'));

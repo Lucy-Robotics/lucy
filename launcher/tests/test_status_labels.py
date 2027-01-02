@@ -58,14 +58,14 @@ def test_a_stopped_non_core_row_ends_right_after_its_name(state, monkeypatch):
 
 def test_the_chosen_backend_shows_cores_status(state, monkeypatch):
     _statuses(monkeypatch, core="crashed")
-    state.toggle("emulator")
-    state.get_by_id("emulator").is_running = True
-    assert _text(_row(state, "emulator")) == "  [x] Emulator [CRASHED]"
+    state.toggle("mock")
+    state.get_by_id("mock").is_running = True
+    assert _text(_row(state, "mock")) == "  [x] Mock [CRASHED]"
 
 
 def test_with_core_off_no_backend_is_ticked(state, monkeypatch):
     _statuses(monkeypatch)
-    assert _text(_row(state, "emulator")).startswith("  [ ] Emulator")
+    assert _text(_row(state, "mock")).startswith("  [ ] Mock")
 
 
 def test_a_running_non_core_row_still_shows_running(state, monkeypatch):
@@ -80,16 +80,16 @@ def test_a_crashed_non_core_row_still_shows_crashed(state, monkeypatch):
 
 def test_a_backend_core_is_not_running_on_shows_no_status(state, monkeypatch):
     _statuses(monkeypatch, core="running", physics="running")
-    state.toggle("emulator")
+    state.toggle("mock")
     state.get_by_id("physics").is_running = True
-    assert _text(_row(state, "emulator")) == "  [x] Emulator"
+    assert _text(_row(state, "mock")) == "  [x] Mock"
     assert _text(_row(state, "physics")) == "  [ ] Physics [RUNNING]"
 
 
 def test_the_stopped_backend_shows_stopping_until_core_is_down(state, monkeypatch):
     _statuses(monkeypatch, core="stopping")
-    state.toggle("emulator")
-    state.toggle("emulator")
+    state.toggle("mock")
+    state.toggle("mock")
     assert not state.get_by_id("core").selected
-    assert _text(_row(state, "emulator")) == "  [ ] Emulator [STOPPING]"
+    assert _text(_row(state, "mock")) == "  [ ] Mock [STOPPING]"
     assert _text(_row(state, "physics")) == "  [ ] Physics"

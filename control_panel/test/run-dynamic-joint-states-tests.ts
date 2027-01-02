@@ -31,7 +31,7 @@ assert.equal(temperatures[0].size, 0, 'temperatures wait for a full median windo
 unsubscribe();
 
 const description = RobotDescriptionHandler.getInstance() as unknown as { setUrdf: (urdf: string | null) => void };
-const MOCK_URDF = '<robot><ros2_control><hardware><plugin>lucy_emulator_control/EmulatorSystem</plugin></hardware></ros2_control></robot>';
+const MOCK_URDF = '<robot><ros2_control><hardware><plugin>lucy_mock_control/MockSystem</plugin></hardware></ros2_control></robot>';
 const HARDWARE_URDF = '<robot><ros2_control><hardware><plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin></hardware></ros2_control></robot>';
 const heard: Map<string, number>[] = [];
 const emitTemperature = () => fakeRos.emit('/dynamic_joint_states', {
@@ -58,7 +58,7 @@ fakeRos.emit('/dynamic_joint_states', {
     interface_values: [{ interface_names: ['load', 'link_lost'], values: [0.2, 0] }],
 });
 description.setUrdf(MOCK_URDF);
-assert.deepEqual(reporting, [true, false], 'the emulator that replaces a simulator with efforts reports none');
+assert.deepEqual(reporting, [true, false], 'the mock that replaces a simulator with efforts reports none');
 stopReporting();
 description.setUrdf(null);
 

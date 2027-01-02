@@ -13,10 +13,10 @@ from launcher import package  # noqa: E402
 CAT = {
     "modules": [
         {"id": "core", "requires": [], "packages": ["lucy_msgs"], "pixi_feature": True},
-        {"id": "emulator", "requires": ["core"], "packages": [], "pixi_feature": False},
+        {"id": "mock", "requires": ["core"], "packages": [], "pixi_feature": False},
         {"id": "gazebo", "requires": ["core"], "packages": [], "pixi_feature": True},
         {"id": "hardware", "requires": ["core"], "packages": ["lucy_host"], "pixi_feature": True},
-        {"id": "teleop_hand", "requires": ["core", "emulator"], "packages": [], "pixi_feature": False},
+        {"id": "teleop_hand", "requires": ["core", "mock"], "packages": [], "pixi_feature": False},
         {"id": "cli", "requires": ["core"], "packages": ["lucy_cli"], "pixi_feature": False},
     ],
     "environments": [
@@ -29,7 +29,7 @@ CAT = {
 
 
 def test_resolve_adds_core_and_dependencies_in_catalog_order():
-    assert ms.resolve(["teleop_hand"], CAT) == ["core", "emulator", "teleop_hand"]
+    assert ms.resolve(["teleop_hand"], CAT) == ["core", "mock", "teleop_hand"]
     assert ms.resolve([], CAT) == ["core"]
     with pytest.raises(ValueError, match="nope"):
         ms.resolve(["nope"], CAT)
@@ -81,7 +81,7 @@ def test_no_saved_selection_means_every_module_and_a_saved_one_is_kept(tmp_path)
     ms.save(tmp_path, ["teleop_hand", "core"], CAT)
     assert json.loads((tmp_path / ms.CONFIG).read_text()) == {"modules": ["teleop_hand"]}
     installed = json.loads((tmp_path / ms.INSTALLED).read_text())
-    assert installed == {"modules": ["core", "emulator", "teleop_hand"], "environment": "minimal"}
+    assert installed == {"modules": ["core", "mock", "teleop_hand"], "environment": "minimal"}
     (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["gazebo", "gone"]}))
     assert ms.picked(tmp_path, CAT) == ["gazebo"] and ms.selected(tmp_path, CAT) == ["core", "gazebo"]
 
@@ -94,14 +94,22 @@ def test_a_selection_saved_before_teleop_became_teleop_hand_keeps_it(tmp_path):
     assert ms.load(tmp_path) == ["core", "teleop_hand", "cli"]
 
 
-def test_a_selection_saved_when_core_held_the_emulator_and_panel_keeps_them(tmp_path):
+def test_a_selection_saved_before_the_emulator_became_the_mock_keeps_it(tmp_path):
+    (tmp_path / ".lucy").mkdir()
+    (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["emulator", "cli"]}))
+    (tmp_path / ms.INSTALLED).write_text(json.dumps({"modules": ["core", "emulator", "cli"]}))
+    assert ms.picked(tmp_path, CAT) == ["mock", "cli"]
+    assert ms.load(tmp_path) == ["core", "mock", "cli"]
+
+
+def test_a_selection_saved_when_core_held_the_mock_and_panel_keeps_them(tmp_path):
     cat = ms.catalog()
     (tmp_path / ".lucy").mkdir()
     (tmp_path / ms.CONFIG).write_text(json.dumps({"modules": ["so_arm101_urdf"]}))
     (tmp_path / ms.INSTALLED).write_text(json.dumps({"modules": ["core", "so_arm101_urdf"]}))
-    assert {"emulator", "control_panel"} <= set(ms.selected(tmp_path, cat))
+    assert {"mock", "control_panel"} <= set(ms.selected(tmp_path, cat))
     ms.save(tmp_path, ["so_arm101_urdf"], cat)
-    assert not {"emulator", "control_panel"} & set(ms.selected(tmp_path, cat))
+    assert not {"mock", "control_panel"} & set(ms.selected(tmp_path, cat))
 
 
 @pytest.mark.parametrize("text", ['{"modules": "teleop_hand"}', '{"modules": ["teleop_hand",]}', "[]"])
@@ -174,7 +182,7 @@ def test_minimal_build_skips_firmware_and_writes_colcon_defaults(tmp_path, monke
         monkeypatch.setattr(install, name, lambda *a, **k: None)
     monkeypatch.delenv("COLCON_DEFAULTS_FILE", raising=False)
     install.build_workspace(tmp_path, lambda cmd, **k: calls.append(cmd) or 0, log=lambda m: None,
-                            modules=["core", "emulator"])
+                            modules=["core", "mock"])
     assert ["pixi", "run", "-e", "minimal", "ros-build"] in calls
     assert not any("firmware-setup" in c for c in calls)
     assert calls.index(["pixi", "run", "-e", "minimal", "rust-setup"]) < calls.index(["pixi", "run", "-e", "minimal", "ros-build"])

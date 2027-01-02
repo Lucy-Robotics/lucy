@@ -50,7 +50,7 @@ def generated(tmp_path: Path, monkeypatch):
     """Generate the cache from the robot definition, as a launch does."""
     data_dir = pytest.importorskip("lucy_config_generator.data_dir")
     definition = pytest.importorskip("lucy_config_generator.definition")
-    emulator = pytest.importorskip("lucy_emulator.generated")
+    mock = pytest.importorskip("lucy_mock.generated")
     monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
@@ -59,7 +59,7 @@ def generated(tmp_path: Path, monkeypatch):
     # Generating runs xacro too: skip, like run_xacro, when it is not installed.
     run_xacro(["--version"])
     source = definition.generation_source(config_dir, root, _PKG)
-    return root, emulator.ensure_emulator_files(source, config_dir, root).folder
+    return root, mock.ensure_mock_files(source, config_dir, root).folder
 
 
 def test_xacro_bare_description_needs_no_generated_files():
@@ -70,16 +70,16 @@ def test_xacro_bare_description_needs_no_generated_files():
     assert "<ros2_control" not in r.stdout
 
 
-def test_xacro_emulator(generated):
+def test_xacro_mock(generated):
     root, folder = generated
     r = _xacro(
         root,
         f"ros2_control_dir:={folder}",
-        "ros2_control_file:=emulator.xacro",
+        "ros2_control_file:=mock.xacro",
         f"controller_config:={folder / 'controllers.yaml'}",
     )
     assert r.returncode == 0, r.stderr + r.stdout
     assert "<ros2_control" in r.stdout
-    assert "lucy_emulator_control/EmulatorSystem" in r.stdout
+    assert "lucy_mock_control/MockSystem" in r.stdout
     for joint in _JOINTS:
         assert f'name="{joint}"' in r.stdout

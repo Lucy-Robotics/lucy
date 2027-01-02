@@ -30,7 +30,7 @@ To use it:
 - Each unit gets a log tab. Lucy CLI and Console open in their own window, connected to the running robot.
 - **Update** runs `git pull --ff-only` on the clone, then `install.py update`, then downloads the new Lucy.exe when there is one and offers to restart Lucy on it. A line under the workspace path says when a new Lucy.exe is out. **Rebuild** runs `pixi run build` and then `pixi run panel-install`.
 - **Branch** switches the workspace to another branch of the repository, then runs Update. Lucy.exe follows the stable releases on `master` and the `lucy-exe-dev` builds on any other branch.
-- Without a developer install (`DEV` unset), the control panel and the last emulated robot start automatically.
+- Without a developer install (`DEV` unset), the control panel and the last mock robot start automatically.
 
 ### Closing
 Closing the window (✕, Alt+F4) asks what to do:

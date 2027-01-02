@@ -17,12 +17,12 @@ SO_ARM101 = Path(__file__).resolve().parents[4] / "robots" / "so_arm101_urdf"
 
 @pytest.fixture
 def stacks(tmp_path, monkeypatch):
-    emulator = pytest.importorskip("lucy_emulator.stack")
+    mock = pytest.importorskip("lucy_mock.stack")
     gazebo = pytest.importorskip("lucy_gazebo.stack")
     monkeypatch.setattr(gazebo, "ensure_sim_meshes", lambda *_args: None)
     monkeypatch.setenv("LUCY_CONFIG_DIR", str(tmp_path / "config"))
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    return {"emulator": emulator, "gazebo": gazebo, "hardware": stack}
+    return {"mock": mock, "gazebo": gazebo, "hardware": stack}
 
 
 def _run(module, run_dir):
@@ -39,7 +39,7 @@ def test_a_broken_hardware_template_leaves_the_other_backends_working(
 ):
     for name, module in stacks.items():
         assert _run(module, tmp_path / name) == 0
-    others = ("emulator", "gazebo")
+    others = ("mock", "gazebo")
     before = [_stamp(tmp_path, name) for name in others]
     package = tmp_path / "lucy_hardware"
     shutil.copytree(Path(generated.__file__).parent, package)
@@ -52,14 +52,14 @@ def test_a_broken_hardware_template_leaves_the_other_backends_working(
     assert [_stamp(tmp_path, name) for name in others] == before
 
 
-@pytest.mark.parametrize("backend", ["emulator", "gazebo", "hardware"])
+@pytest.mark.parametrize("backend", ["mock", "gazebo", "hardware"])
 def test_a_backend_writes_only_its_own_cache(stacks, tmp_path, backend):
     assert _run(stacks[backend], tmp_path / "run") == 0
     caches = backend_dir_for(tmp_path / "config", backend).parent
     assert [path.name for path in caches.iterdir()] == [backend]
 
 
-@pytest.mark.parametrize("backend", ["emulator", "hardware"])
+@pytest.mark.parametrize("backend", ["mock", "hardware"])
 def test_the_control_backends_render_the_shared_template(
     stacks, tmp_path, monkeypatch, backend
 ):

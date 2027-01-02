@@ -20,30 +20,30 @@ def _launch_args(state):
     )
 
 
-def test_ticking_core_ticks_emulator(state):
+def test_ticking_core_ticks_mock(state):
     state.toggle("core")
-    assert "emulator" in _on(state)
+    assert "mock" in _on(state)
     assert not _on(state) & {"physics"}
 
 
-def test_ticking_a_backend_replaces_the_emulator(state):
+def test_ticking_a_backend_replaces_the_mock(state):
     state.toggle("core")
     state.toggle("physics")
     assert "physics" in _on(state)
-    assert "emulator" not in _on(state)
+    assert "mock" not in _on(state)
 
 
 def test_unticking_the_running_backend_stops_core(state):
-    state.toggle("emulator")
+    state.toggle("mock")
     assert "core" in _on(state)
-    assert state.toggle("emulator") is None
+    assert state.toggle("mock") is None
     assert "core" not in _on(state)
 
 
 def test_ticking_a_backend_starts_core(state):
     state.toggle("physics")
     assert {"core", "physics"} <= _on(state)
-    assert "emulator" not in _on(state)
+    assert "mock" not in _on(state)
 
 
 def test_unticking_a_backend_stops_core_and_its_option(state):
@@ -63,12 +63,12 @@ def test_ticking_it_again_restarts_core_on_the_same_backend(state):
     assert {"core", "physics"} <= _on(state)
 
 
-def test_switching_to_the_emulator_unticks_its_option(state):
+def test_switching_to_the_mock_unticks_its_option(state):
     state.toggle("core")
     state.toggle("physics")
     state.toggle("physics_option")
     assert "physics_option" in _on(state)
-    state.toggle("emulator")
+    state.toggle("mock")
     assert not _on(state) & {"physics", "physics_option"}
 
 
@@ -106,7 +106,7 @@ def test_reticking_core_restores_the_previous_backend(state):
     _core_off_with_physics(state)
     state.toggle("core")
     assert {"core", "physics", "rviz"} <= _on(state)
-    assert "emulator" not in _on(state)
+    assert "mock" not in _on(state)
 
 
 def test_settle_still_drops_an_option_without_its_backend_while_core_is_off(state):
@@ -119,7 +119,7 @@ def test_settle_still_drops_an_option_without_its_backend_while_core_is_off(stat
 
 def test_default_launch_arguments(state):
     state.toggle("core")
-    assert _launch_args(state) == "backend:=emulator"
+    assert _launch_args(state) == "backend:=mock"
 
 
 def test_physics_option_launch_arguments(state):
@@ -129,8 +129,8 @@ def test_physics_option_launch_arguments(state):
     assert _launch_args(state) == "backend:=physics physics_option:=true"
 
 
-def test_enabling_the_emulator_unticks_its_option_without_settling(state):
+def test_enabling_the_mock_unticks_its_option_without_settling(state):
     for pkg_id in ("core", "physics", "physics_option"):
         state.get_by_id(pkg_id).selected = True
-    state._enable(state.get_by_id("emulator"))
+    state._enable(state.get_by_id("mock"))
     assert not state.get_by_id("physics_option").selected

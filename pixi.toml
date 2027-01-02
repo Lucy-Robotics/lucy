@@ -114,7 +114,7 @@ shell = "bash launcher/scripts/pixi_dev_shell.sh"
 
 [feature.launcher.target.unix.tasks]
 # lucy_bringup stacks (launcher/scripts/pixi_lucy_launch.sh; NixOS GL via launcher/scripts/nix_gl_env.sh).
-# lucy.launch.py backend:=emulator (Gazebo and hardware run under lucyd); extra args pass through, e.g. `pixi run core -- domain_id:=3`.
+# lucy.launch.py backend:=mock (Gazebo and hardware run under lucyd); extra args pass through, e.g. `pixi run core -- domain_id:=3`.
 core = { cmd = "bash launcher/scripts/pixi_lucy_launch.sh" }
 
 [feature.launcher.target.win-64.tasks]

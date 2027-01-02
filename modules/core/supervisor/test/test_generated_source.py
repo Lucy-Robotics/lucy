@@ -98,7 +98,7 @@ def test_a_stale_active_yaml_does_not_hide_the_definition_limits(robot):
 @pytest.mark.parametrize(
     "mock, backend, plugin",
     [
-        (True, "emulator", "lucy_emulator_control/EmulatorSystem"),
+        (True, "mock", "lucy_mock_control/MockSystem"),
         (False, "hardware", "lucy_ros2_control_hardware/LucySystemHardware"),
     ],
 )
@@ -116,11 +116,11 @@ def test_each_mode_runs_on_the_files_of_its_backend(robot, mock, backend, plugin
     assert cfg.controllers_yaml.is_file()
 
 
-@pytest.mark.parametrize("mock, other", [(True, "hardware"), (False, "emulator")])
+@pytest.mark.parametrize("mock, other", [(True, "hardware"), (False, "mock")])
 def test_a_mode_does_not_need_the_other_backend(robot, monkeypatch, mock, other):
     config_dir, root = robot
     write_definition(root, definition(calibrated=True))
-    pytest.importorskip("lucy_emulator" if mock else "lucy_hardware")
+    pytest.importorskip("lucy_mock" if mock else "lucy_hardware")
     monkeypatch.setitem(sys.modules, f"lucy_{other}", None)
     monkeypatch.delitem(sys.modules, f"lucy_{other}.generated", raising=False)
     assert Params(config_dir, root, mock=mock)._cfg().source_yaml.is_file()

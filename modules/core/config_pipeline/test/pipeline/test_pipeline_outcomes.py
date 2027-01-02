@@ -88,9 +88,9 @@ def test_runs_without_a_flash_have_only_their_own_effects(
 
 @pytest.fixture
 def without_hardware(rig, monkeypatch):
-    rig.active_backend = "emulator"
+    rig.active_backend = "mock"
     render = {
-        "emulator": render_phase.run_backend_stack,
+        "mock": render_phase.run_backend_stack,
         "hardware": backend_stack.run_backend_stack,
     }
     monkeypatch.setattr(backend_stack, "is_installed", lambda name: name != "hardware")
@@ -105,14 +105,14 @@ def without_hardware(rig, monkeypatch):
 @pytest.mark.parametrize(
     "flags, serials, events",
     [
-        ({"boards_to_flash": ()}, {"a": "", "b": ""}, ["emulator files", "reload"]),
+        ({"boards_to_flash": ()}, {"a": "", "b": ""}, ["mock files", "reload"]),
         (
             {"boards_to_flash": ("b",)},
             {"a": "A", "b": ""},
-            ["emulator files", "reload"],
+            ["mock files", "reload"],
         ),
-        ({"dry_run": True}, {"a": "A", "b": "B"}, ["emulator files"]),
-        ({"dry_run": True}, {"a": "", "b": ""}, ["emulator files"]),
+        ({"dry_run": True}, {"a": "A", "b": "B"}, ["mock files"]),
+        ({"dry_run": True}, {"a": "", "b": ""}, ["mock files"]),
     ],
 )
 def test_a_run_without_firmware_does_not_need_the_hardware_module(
@@ -132,7 +132,7 @@ def test_a_firmware_run_without_the_hardware_module_is_refused_before_the_build(
     result = without_hardware.run(**flags)
     assert not result.success
     assert "lucy_hardware is not installed" in result.message
-    assert without_hardware.events == ["emulator files"]
+    assert without_hardware.events == ["mock files"]
 
 
 def test_an_absent_active_backend_is_refused_even_without_firmware(without_hardware):

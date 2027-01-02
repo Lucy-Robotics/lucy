@@ -67,10 +67,10 @@ def lucy(request, tmp_path):
     (root / ".lucy").mkdir()
     (root / "installer" / "modules.json").write_text(json.dumps({"modules": [
         {"id": name, "module_type": kind, "path": f"modules/{name}", "requires": []}
-        for name, kind in (("core", "core"), ("emulator", "backend"), ("so_arm101_urdf", "robot"), ("inmoov_urdf", "robot"))],
-        "profiles": {"default": ["emulator", "so_arm101_urdf"]}}))
-    (root / ".lucy" / "installed.json").write_text(json.dumps({"modules": ["core", "emulator", "so_arm101_urdf"]}))
-    for name in ("core", "emulator", "so_arm101_urdf"):
+        for name, kind in (("core", "core"), ("mock", "backend"), ("so_arm101_urdf", "robot"), ("inmoov_urdf", "robot"))],
+        "profiles": {"default": ["mock", "so_arm101_urdf"]}}))
+    (root / ".lucy" / "installed.json").write_text(json.dumps({"modules": ["core", "mock", "so_arm101_urdf"]}))
+    for name in ("core", "mock", "so_arm101_urdf"):
         (root / "modules" / name).mkdir(parents=True)
         (root / "modules" / name / "module.toml").touch()
     if request.param == "packages":
@@ -133,7 +133,7 @@ def lucy(request, tmp_path):
 PANEL = "start control_panel.session --wait"
 
 
-ARM = "start lucy.emulator@so_arm101_urdf"
+ARM = "start lucy.mock@so_arm101_urdf"
 
 
 @pytest.mark.parametrize("lucy", ["packages"], indirect=True)
@@ -150,7 +150,7 @@ def test_the_install_starts_lucy_once_on_a_port_of_its_own_and_stops_it(lucy):
 def test_the_install_never_starts_what_was_added_which_may_open_a_device(lucy, added):
     state = lucy.calls.parent / ".lucy" / "installed.json"
     module = {"id": "my_wave", "module_type": "addon", "path": "modules/my_wave", "requires": [], "user": True}
-    state.write_text(json.dumps({"modules": ["core", "emulator", "so_arm101_urdf", "inmoov_urdf" if added == "by its name" else "my_wave"],
+    state.write_text(json.dumps({"modules": ["core", "mock", "so_arm101_urdf", "inmoov_urdf" if added == "by its name" else "my_wave"],
                                  "user": [module] if added == "by the user" else []}))
     lucy.script = "prebuilt/warm_up.py"
     code, out, errors = lucy()
@@ -166,11 +166,11 @@ def test_without_a_terminal_lucy_gives_it_back_and_keeps_running(lucy):
 
 
 @pytest.mark.parametrize("modules, robots, last, terminal, starts", [
-    (["emulator", "so_arm101_urdf"], [], False, True, True),
-    (["emulator", "so_arm101_urdf"], [], True, True, False),
-    (["emulator", "so_arm101_urdf"], [], True, False, True),
-    (["emulator", "so_arm101_urdf"], [{"units": []}], False, False, False),
-    (["emulator", "inmoov_urdf"], [], False, False, False),
+    (["mock", "so_arm101_urdf"], [], False, True, True),
+    (["mock", "so_arm101_urdf"], [], True, True, False),
+    (["mock", "so_arm101_urdf"], [], True, False, True),
+    (["mock", "so_arm101_urdf"], [{"units": []}], False, False, False),
+    (["mock", "inmoov_urdf"], [], False, False, False),
 ])
 def test_the_simulated_arm_starts_unless_another_robot_does(lucy, modules, robots, last, terminal, starts):
     """The TUI starts the last robot again, or says how when it is a real one."""

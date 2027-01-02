@@ -65,22 +65,22 @@ test('the addons window lists the catalog addons and shows a description only on
 
 test('the built-in and the running backends cannot be unticked', async () => {
     const view = await render(React.createElement(ManageModulesModal, {
-        ...backendModules(CATALOG, 'hardware', ['emulator', 'hardware']), onClose: () => {},
+        ...backendModules(CATALOG, 'hardware', ['mock', 'hardware']), onClose: () => {},
     }));
-    const boxes = ['Emulator', 'Gazebo', 'Hardware'].map((label) => box(label).querySelector('input')!);
+    const boxes = ['Mock', 'Gazebo', 'Hardware'].map((label) => box(label).querySelector('input')!);
     assert.deepEqual(boxes.map((input) => [input.checked, input.disabled]), [[true, true], [false, false], [true, true]]);
     await act(async () => box('Gazebo').click());
     assert.equal(command(), 'lucy add gazebo');
     await view.unmount();
 });
 
-test('the emulator stays built in when Lucy runs on it', () => {
-    assert.match(backendModules(CATALOG, 'emulator', ['emulator']).locked!.emulator, /Built into Lucy core/);
+test('the mock stays built in when Lucy runs on it', () => {
+    assert.match(backendModules(CATALOG, 'mock', ['mock']).locked!.mock, /Built into Lucy core/);
 });
 
 for (const [kind, modules, create] of [
     ['robot', robotModules(ROBOTS), ['lucy new robot my_arm']],
-    ['backend', backendModules(CATALOG, 'hardware', ['emulator', 'hardware']), []],
+    ['backend', backendModules(CATALOG, 'hardware', ['mock', 'hardware']), []],
     ['addon', addonModules(CATALOG), ['lucy new addon my_button']],
 ] as const) {
     test(`the ${kind}s window gives the lucy commands that list them and write your own`, async () => {

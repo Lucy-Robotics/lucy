@@ -228,7 +228,7 @@ def test_what_a_real_backend_refuses_stops_the_run(
     assert not (tmp_path / "work" / "run").exists()
 
 
-@pytest.mark.parametrize("backend", ["emulator", "gazebo", "hardware"])
+@pytest.mark.parametrize("backend", ["mock", "gazebo", "hardware"])
 def test_a_real_backend_accepts_a_calibrated_robot(run, tmp_path, monkeypatch, backend):
     pytest.importorskip(f"lucy_{backend}")
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))

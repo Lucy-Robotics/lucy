@@ -31,11 +31,11 @@ public class EndToEndTests
 
             LaunchStatus Status(string id) => launcher.Item(id)?.Status ?? LaunchStatus.Stopped;
             if (Status(Catalog.Panel) == LaunchStatus.Stopped) await launcher.ToggleAsync(launcher.Item(Catalog.Panel)!);
-            if (Status(Catalog.Emulator) == LaunchStatus.Stopped) await launcher.ToggleAsync(launcher.Item(Catalog.DefaultRobot)!);
+            if (Status(Catalog.Mock) == LaunchStatus.Stopped) await launcher.ToggleAsync(launcher.Item(Catalog.DefaultRobot)!);
             var deadline = DateTime.Now.AddMinutes(4);
-            while (DateTime.Now < deadline && (Status(Catalog.Emulator) == LaunchStatus.Loading || Status(Catalog.Panel) == LaunchStatus.Loading))
+            while (DateTime.Now < deadline && (Status(Catalog.Mock) == LaunchStatus.Loading || Status(Catalog.Panel) == LaunchStatus.Loading))
                 await Task.Delay(1000);
-            var (robot, panel) = (Status(Catalog.Emulator), Status(Catalog.Panel));
+            var (robot, panel) = (Status(Catalog.Mock), Status(Catalog.Panel));
             foreach (var session in launcher.Sessions)
             {
                 _out.WriteLine($"---- {session.Title}");

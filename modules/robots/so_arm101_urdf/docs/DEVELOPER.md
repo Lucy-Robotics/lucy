@@ -16,7 +16,7 @@ actuators, pins, servo types, with no physical limits. Each arm's state and deri
 |------|-------|
 | Active preset, the single source of truth (calibration, limits) | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
 | Named presets, backups | `~/.local/share/lucy/robots/so_arm101_urdf/hardware/{configs,backups}/` |
-| ros2_control xacro, controllers, joint limits | `~/.cache/lucy/robots/so_arm101_urdf/{emulator,hardware}/` |
+| ros2_control xacro, controllers, joint limits | `~/.cache/lucy/robots/so_arm101_urdf/{mock,hardware}/` |
 | Gazebo plugin + bridge, its controllers and joint limits | `~/.cache/lucy/robots/so_arm101_urdf/gazebo/` |
 
 Every launch seeds `active.yaml` from the definition when it is missing (or when the definition
@@ -31,7 +31,7 @@ System schematic (do not duplicate here): [`docs/architecture/overview.md`](../.
 | Concern | Lives in |
 |---------|----------|
 | Robot description (xacro, meshes, joint limits, collisions) | `description/` |
-| ros2_control hardware interfaces (hardware, emulator) | generated in `~/.cache/lucy` |
+| ros2_control hardware interfaces (hardware, mock) | generated in `~/.cache/lucy` |
 | Gazebo physics | `gazebo/physics.xacro`, `gazebo/gazebo.yaml` (the plugin + bridge are generated in `~/.cache/lucy`) |
 | Robot definition (board, actuators, encoder placeholders) | `config/robot_definition.yaml`; active: `~/.local/share/lucy/robots/so_arm101_urdf/hardware/active.yaml` |
 | Controller parameters | generated in `~/.cache/lucy/robots/so_arm101_urdf/<backend>/` |
@@ -119,7 +119,7 @@ Mock loops commands back into SHM; Gazebo physics can lag.
 | Launch | Purpose |
 |--------|---------|
 | `joint_preview.launch.py` | RSP + JSP GUI + RViz (no HW) |
-| `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; hardware or emulator). On the hardware backend, an uncalibrated arm starts RSP + bridge only, so the wizard can run |
+| `control.launch.py` | `lucy_control_supervisor` (RSP + CM + spawners; hardware or mock). On the hardware backend, an uncalibrated arm starts RSP + bridge only, so the wizard can run |
 | `rviz.launch.py` / `rviz_standalone.launch.py` | RViz only |
 
 ```bash
@@ -146,8 +146,8 @@ The `stack` command of each backend fills these in. Standalone expand:
 ```bash
 # Bare description
 ros2 run xacro xacro description/urdf/robot.urdf.xacro base_path:=$(pwd)/description
-# With the ros2_control block of the emulator: /tmp/so_arm101/robot.urdf
-python -m lucy_emulator.stack $(pwd) /tmp/so_arm101
+# With the ros2_control block of the mock: /tmp/so_arm101/robot.urdf
+python -m lucy_mock.stack $(pwd) /tmp/so_arm101
 ```
 
 ---

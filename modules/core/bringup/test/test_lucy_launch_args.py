@@ -26,7 +26,7 @@ import pytest
 _LAUNCH_DIR = Path(__file__).resolve().parents[1] / "launch"
 
 DEFAULTS = {
-    "backend": "emulator",
+    "backend": "mock",
     "rviz": "false",
     "web_ros_api": "true",
     "domain_id": "0",
@@ -89,9 +89,9 @@ def _applied(mod, **overrides):
     return context.launch_configurations, context.environment
 
 
-def test_the_emulator_runs_mock_hardware_without_a_bridge(mod, robot):
+def test_the_mock_runs_mock_hardware_without_a_bridge(mod, robot):
     robot("bridge: host\n")
-    configs, env = _applied(mod, backend="emulator")
+    configs, env = _applied(mod, backend="mock")
     assert configs["use_mock_hardware"] == "true"
     assert env["LUCY_BRIDGE"] == ""
 
@@ -99,7 +99,7 @@ def test_the_emulator_runs_mock_hardware_without_a_bridge(mod, robot):
 def test_bridge_argument_is_refused_with_where_it_moved(mod, robot):
     robot("bridge: host\n")
     with pytest.raises(RuntimeError, match="config/control.launch.yaml"):
-        mod.launch_settings(_context(backend="emulator", bridge="mcu_bridge"))
+        mod.launch_settings(_context(backend="mock", bridge="mcu_bridge"))
 
 
 def test_domain_id_is_exported(mod):
@@ -133,13 +133,13 @@ def test_rviz_without_its_module_names_the_module(mod, monkeypatch):
 
 @pytest.mark.parametrize("value", ["mock", "sim", "real", ""])
 def test_the_old_mode_argument_is_refused_with_its_replacement(mod, value):
-    with pytest.raises(RuntimeError, match=r"backend:=emulator\|gazebo\|hardware"):
+    with pytest.raises(RuntimeError, match=r"backend:=mock\|gazebo\|hardware"):
         mod._apply_launch_settings(_context(mode=value))
 
 
-@pytest.mark.parametrize("backend", ["", "real", "mock", "Hardware", " hardware"])
+@pytest.mark.parametrize("backend", ["", "real", "emulator", "Hardware", " hardware"])
 def test_an_unknown_backend_is_refused(mod, backend):
-    with pytest.raises(RuntimeError, match="must be one of emulator, gazebo, hardware"):
+    with pytest.raises(RuntimeError, match="must be one of mock, gazebo, hardware"):
         mod._apply_launch_settings(_context(backend=backend))
 
 
@@ -153,12 +153,12 @@ def _declared(module):
     }
 
 
-def test_backend_defaults_to_the_emulator_and_is_limited_to_its_choices(mod):
+def test_backend_defaults_to_the_mock_and_is_limited_to_its_choices(mod):
     from launch.utilities import perform_substitutions
 
     backend = _declared(mod)["backend"]
-    assert backend.choices == ["emulator", "gazebo", "hardware"]
-    assert perform_substitutions(_context(), backend.default_value) == "emulator"
+    assert backend.choices == ["mock", "gazebo", "hardware"]
+    assert perform_substitutions(_context(), backend.default_value) == "mock"
 
 
 def _web_ros_api_include(module):
@@ -186,7 +186,7 @@ def test_web_ros_api_false_leaves_lucy_api_and_the_config_pipeline_to_lucyd(mod)
 
 def test_web_ros_api_needs_an_explicit_backend(web):
     backend = _declared(web)["backend"]
-    assert backend.choices == ["emulator", "gazebo", "hardware"]
+    assert backend.choices == ["mock", "gazebo", "hardware"]
     assert backend.default_value is None
 
 
@@ -251,16 +251,16 @@ def test_a_lucyd_backend_is_refused_with_its_command(mod, web, backend, start):
         web._refuse_lucyd_backends(_context(backend=backend))
 
 
-def test_the_refusal_does_not_need_the_emulator_module(monkeypatch):
-    monkeypatch.setitem(sys.modules, "lucy_emulator", None)
-    monkeypatch.delitem(sys.modules, "lucy_emulator.generated", raising=False)
+def test_the_refusal_does_not_need_the_mock_module(monkeypatch):
+    monkeypatch.setitem(sys.modules, "lucy_mock", None)
+    monkeypatch.delitem(sys.modules, "lucy_mock.generated", raising=False)
     launch = _load_launch_module("lucy.launch.py")
     with pytest.raises(RuntimeError, match="gazebo is not a lucy_bringup backend"):
         launch.launch_settings(_context(backend="gazebo"))
 
 
-def test_the_emulator_is_not_refused(mod, web):
-    assert mod.launch_settings(_context())["backend"] == "emulator"
+def test_the_mock_is_not_refused(mod, web):
+    assert mod.launch_settings(_context())["backend"] == "mock"
     web._refuse_lucyd_backends(_context())
 
 
@@ -307,7 +307,7 @@ def test_the_config_pipeline_is_told_the_backend(web):
     from launch.utilities import perform_substitutions
     from launch_ros.actions import Node
 
-    context = _context(backend="emulator", config_dir="")
+    context = _context(backend="mock", config_dir="")
 
     def text(value):
         return perform_substitutions(context, normalize_to_list_of_substitutions(value))
@@ -333,4 +333,4 @@ def test_the_config_pipeline_is_told_the_backend(web):
     )
     [parameters] = node._Node__parameters
     values = {text(name): text(value) for name, value in parameters.items()}
-    assert values.get("backend") == "emulator"
+    assert values.get("backend") == "mock"

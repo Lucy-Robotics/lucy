@@ -22,7 +22,7 @@ uncalibrated arm would stay drivable. Gazebo is a set of lucyd units too, from t
 to the controllers. No unit runs these launch files, so the refusal is unconditional.
 """
 
-BACKENDS = ("emulator", "gazebo", "hardware")
+BACKENDS = ("mock", "gazebo", "hardware")
 LUCYD_STARTS = {
     "gazebo": (
         "`pixi run lucyctl -- start lucy.simulation@<robot_package>` (or "

@@ -29,7 +29,7 @@ FEEDBACK_LAG_S = 30.0
 DISCOVERY_LAG_S = 5.0
 STEADY_S = 20.0
 MAX_LAUNCHER_CPU_S = 5.0
-BACKEND = "Emulator"
+BACKEND = "Mock"
 CORE_PATTERN = "bin/[r]os2 launch lucy_bringup"
 STACK_PATTERNS = (CORE_PATTERN, "lucy_api/[l]ucy-api", "[r]obot_state_publisher", "[r]os2_control_node", "[v]ite/bin/vite")
 

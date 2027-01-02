@@ -48,10 +48,10 @@ const ConfigurationTabs = () => {
     const [askedToCalibrate, setAskedToCalibrate] = useState(Boolean(useLocation().state?.calibrate));
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
-    const { simulated, emulated } = useActiveHardwareRos();
+    const { simulated, mocked } = useActiveHardwareRos();
     const { modules } = useRobotInstancesContext();
 
-    if (emulated) {
+    if (mocked) {
         const teaser = askedToCalibrate && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported !== false, true);
         return teaser ? <CalibrationTeaserPage teaser={teaser} /> : <Navigate to={ROUTES.control} replace />;
     }

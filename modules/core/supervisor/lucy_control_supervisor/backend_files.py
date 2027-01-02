@@ -30,7 +30,7 @@ def existing_files(
     return {
         "controllers_yaml": controllers_yaml,
         "ros2_control_file": ros2_control_file
-        or ("emulator.xacro" if mock else "hardware.xacro"),
+        or ("mock.xacro" if mock else "hardware.xacro"),
         "generated_xacro_args": tuple(args),
         "source_yaml": folder / SOURCE_FILE,
     }
@@ -38,8 +38,8 @@ def existing_files(
 
 def backend_files(config_dir: Path, package_root: Path, *, mock: bool) -> dict:
     if mock:
-        from lucy_emulator.generated import EMULATOR_XACRO as xacro
-        from lucy_emulator.generated import ensure_emulator_files as ensure_files
+        from lucy_mock.generated import ensure_mock_files as ensure_files
+        from lucy_mock.generated import MOCK_XACRO as xacro
     else:
         from lucy_hardware.generated import ensure_hardware_files as ensure_files
         from lucy_hardware.generated import HARDWARE_XACRO as xacro

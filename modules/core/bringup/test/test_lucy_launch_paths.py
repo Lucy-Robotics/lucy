@@ -41,8 +41,8 @@ def robot(mod, tmp_path, monkeypatch):
     (root / "config").mkdir(parents=True)
     (root / "config" / "robot_definition.yaml").write_text("robot_name: arm\n")
     monkeypatch.setattr(mod, "_robot_root", lambda _package: root)
-    monkeypatch.setitem(sys.modules, "lucy_emulator", None)
-    monkeypatch.delitem(sys.modules, "lucy_emulator.generated", raising=False)
+    monkeypatch.setitem(sys.modules, "lucy_mock", None)
+    monkeypatch.delitem(sys.modules, "lucy_mock.generated", raising=False)
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
 
 
