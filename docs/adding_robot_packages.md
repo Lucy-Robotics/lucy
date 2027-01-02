@@ -149,7 +149,7 @@ defaults: {deadman: 9, throttle: {axis: 1}, steering: {axis: 0}}
 
 An arm has no `drive`: an action names the joint it moves and its speed with the stick full up or left, times `speed_scale` (0 to 1, which the user changes in GAMEPAD). A trigger counts as down, and a button as full up. With `released_at: max` and no speed, the joint goes straight where the trigger is instead: its upper limit once released, its lower one fully pressed (`min` is the other way round). `stop`, `slow` (an axis) and `fine` (a button) work on any arm.
 
-To move the tool center point in a straight line instead, an action goes `along` an axis of the robot base: `mm_per_s` for a stick, `step_mm` for a button that moves it once per press. The panel then turns the joints of the arm that no other action names. `lowest_mm` is the height, in the frame of the root link, under which these actions never take the point. As in [so_arm101_urdf](../modules/robots/so_arm101_urdf/config/gamepad.yaml):
+To move the tool center point in a straight line instead, an action goes `along` an axis of the robot base: `mm_per_s` for a stick, `step_mm` for a button that moves it once per press. The panel turns these horizontal directions so that `forward`, the action of that name, goes away from the viewer of the 3D view. It then turns the joints of the arm that no other action names. `lowest_mm` is the height, in the frame of the root link, under which these actions never take the point. As in [so_arm101_urdf](../modules/robots/so_arm101_urdf/config/gamepad.yaml):
 
 ```yaml
 speed_scale: 0.667
