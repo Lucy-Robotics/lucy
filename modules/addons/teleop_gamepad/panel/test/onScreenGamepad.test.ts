@@ -120,12 +120,23 @@ function Page({ sending }: { sending: boolean }) {
 
 type Phone = false | 'landscape' | 'portrait';
 let held: Phone = false;
+const orientationListeners = new Set<() => void>();
+
+const turnPhone = (to: Phone) => act(async () => {
+    held = to;
+    orientationListeners.forEach((listener) => listener());
+});
 
 async function openWindow(t: TestContext, sending: boolean, phone: Phone = false, status: object = STATUS, url = 'ws://10.9.8.7:4173/api/ros', path = '/') {
     held = phone;
     const matchMedia = window.matchMedia;
-    const list = { addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
-    window.matchMedia = ((query: string) => ({ ...list, matches: !!held && ['(pointer: coarse)', `(orientation: ${held})`].some((each) => query.includes(each)) })) as unknown as typeof matchMedia;
+    window.matchMedia = ((query: string) => ({
+        addListener() {},
+        removeListener() {},
+        addEventListener: (_: string, listener: () => void) => { if (query.includes('orientation')) orientationListeners.add(listener); },
+        removeEventListener: (_: string, listener: () => void) => { orientationListeners.delete(listener); },
+        get matches() { return !!held && ['(pointer: coarse)', `(orientation: ${held})`].some((each) => query.includes(each)); },
+    })) as unknown as typeof matchMedia;
     const ros = fakeRosConnection();
     Object.assign(ros.bridge, { url });
     await ros.setConnection('connected');
@@ -299,11 +310,12 @@ test('a button turns the gamepad and back, whatever the phone does', async (t) =
     assert.equal(drawing(), '');
 });
 
-test('where the browser turns the screen, the gamepad is not drawn turned', async (t) => {
+test('after the button turned the gamepad, turning the phone for real wins, also where a page can lock the screen', async (t) => {
     await openGamepad(t, true, 'portrait');
-    const asked: string[] = [];
+    let locked: Phone = false;
+    const turnForReal = (to: Phone) => turnPhone(locked || to);
     Object.defineProperty(document.documentElement, 'requestFullscreen', { configurable: true, value: async () => {} });
-    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { lock: async (to: string) => { asked.push(to); held = 'landscape'; } } });
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { lock: async (to: Phone) => { locked = to; await turnPhone(to); } } });
     Object.defineProperty(globalThis, 'screen', { configurable: true, value: window.screen });
     t.after(() => {
         Reflect.deleteProperty(document.documentElement, 'requestFullscreen');
@@ -311,7 +323,12 @@ test('where the browser turns the screen, the gamepad is not drawn turned', asyn
         Reflect.deleteProperty(globalThis, 'screen');
     });
     await turnButton();
-    assert.deepEqual(asked, ['landscape']);
+    assert.match(areas(), /^"lt top/);
+    await turnForReal('landscape');
+    assert.match(areas(), /^"lt top/);
+    assert.equal(drawing(), '');
+    await turnForReal('portrait');
+    assert.match(areas(), /^"bar bar"/);
     assert.equal(drawing(), '');
 });
 
@@ -476,6 +493,25 @@ for (const [how, steps, reached] of [
         near(goals.Jaw, goal);
     });
 }
+
+test('a finger lifted from a stick keeps the grip of the jaw on an object', async (t) => {
+    const { pointer } = await openArm(t);
+    measured = { Jaw: 25 * Math.PI / 180 };
+    t.after(() => { measured = {}; });
+    await pointer('pointerdown', 'RT', 1, 50, 100);
+    await pointer('pointermove', 'RT', 1, 50, 0);
+    await act(() => wait(120));
+    await pointer('pointerup', 'RT', 1);
+    await act(() => wait(120));
+    near(goals.Jaw, 0);
+    await pointer('pointerdown', 'Left stick', 1, 50, 0);
+    await act(() => wait(120));
+    assert.ok(goals.Elbow > 1);
+    near(goals.Jaw, 0);
+    await pointer('pointerup', 'Left stick', 1);
+    await act(() => wait(120));
+    near(goals.Jaw, 0);
+});
 
 test('a jaw on its way stops where it is when the phone is turned', async (t) => {
     const { pointer } = await openArm(t);

@@ -17,6 +17,7 @@ FIRM_CONTACT_IMPEDANCE = 0.995
 SHORTEST_CONTACT_TIME_STEPS = 2
 FRICTION_TO_NORMAL_IMPEDANCE = 10
 NOSLIP_ITERATIONS = 5
+FLOOR_FRICTION = 0.4
 # The viewer of MuJoCo hides this group until its key, 3, is pressed.
 COLLISION_GROUP = 3
 HIDDEN_GROUP = 5
@@ -44,10 +45,13 @@ def add_objects(spec: mujoco.MjSpec, urdf_xml: str) -> None:
         solids = [box]
         if mesh := tag.get("mesh"):
             solids = _shape_as_mesh(spec, body, box, mesh, size)
-        for solid in solids:
+        floor = spec.geom("floor")
+        for solid in [*solids, floor]:
             solid.priority = 1
             solid.solref[0] = SHORTEST_CONTACT_TIME_STEPS * spec.option.timestep
             solid.solimp[:2] = FIRM_CONTACT_IMPEDANCE
+        floor.priority = 2
+        floor.friction[0] = FLOOR_FRICTION
 
 
 def _hold_without_slip(option: mujoco.MjOption) -> None:
