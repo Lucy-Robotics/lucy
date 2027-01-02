@@ -13,6 +13,7 @@ import { MoreOutlined } from '@ant-design/icons';
 import { Grid as AntGrid, Slider, Tooltip, Typography } from 'antd';
 import { RobotFKModel } from '../Components/RobotFKModel';
 import { JointDrag } from '../Components/JointDrag';
+import { JointRotationGizmo } from '../Components/JointRotationGizmo';
 import { JointEffortGauges } from '../Components/JointEffortGauges';
 import { JointTemperatureReadout } from '../Components/JointTemperatureReadout';
 import { JointEffortDebug } from '../Components/JointEffortDebug';
@@ -27,6 +28,7 @@ import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
 import { LoadingBar } from '../Components/LoadingBar';
 import { useTargetPose } from '../hooks/useTargetPose';
 import { useIsJointMoving } from '../hooks/useJointMove';
+import { useGizmoJoint } from '../hooks/useGizmoJoint';
 import { ViewCube } from '../Components/ViewCube';
 import { ViewSettingsButton } from '../Components/ViewSettingsButton';
 import { CameraViewTween, type ViewRequest } from '../Components/CameraViewTween';
@@ -78,6 +80,7 @@ const { Text } = Typography;
 
 const STORAGE_KEY_UNSELECTED_OPACITY = 'lucy_3d_unselected_opacity';
 const STORAGE_KEY_ORTHOGRAPHIC = 'lucy_3d_orthographic';
+const STORAGE_KEY_GIZMO = 'lucy_3d_gizmo';
 
 const getInitialUnselectedOpacity = (): number => {
     try {
@@ -105,8 +108,13 @@ const MOUSE_HINTS = [
     'R-drag · pan',
     'dbl-click part · focus & follow',
     'dbl-click space · unfocus',
-    'drag part · move its joint (control on)',
     'click cube · snap view',
+];
+const GRAB_HINTS = ['drag part · move its joint (control on)'];
+const GIZMO_HINTS = [
+    'click part · joint gizmo (control on)',
+    'click space · hide gizmo',
+    'drag ring · set joint target',
 ];
 
 const savedCamera: { position: Vec3; target: Vec3; zoom?: number } = {
@@ -139,13 +147,14 @@ const SwitchRow: React.FC<{
     label: string;
     /** What the switch does: the label alone is a terse all-caps keyword. */
     tooltip: string;
+    choices?: [string, string];
     value: boolean;
     onChange: (value: boolean) => void;
-}> = ({ label, tooltip, value, onChange }) => (
+}> = ({ label, tooltip, choices, value, onChange }) => (
     <Tooltip title={canHover ? tooltip : undefined} placement="left">
         <div style={SWITCH_ROW}>
             <span style={{ color: UI_TEXT_SECONDARY_MUTED }}>{label}</span>
-            <StreamSwitch value={value} onChange={onChange} />
+            <StreamSwitch labelA={choices?.[0]} labelB={choices?.[1]} value={value} onChange={onChange} />
         </div>
     </Tooltip>
 );
@@ -587,7 +596,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const targetPose = useHeld(useTargetPose(isConnected), isHeld);
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
-    const showGhost = isHandsOn ? isTeleopGhostVisible : isGhostVisible;
+    const [isDraggingPart, setIsDraggingPart] = useState(false);
+    const showGhost = isDraggingPart || (isHandsOn ? isTeleopGhostVisible : isGhostVisible);
     const isMobile = !AntGrid.useBreakpoint().md;
 
     const [hasRosControl, setHasRosControl] = useState<boolean>(() => {
@@ -625,6 +635,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     useEffect(() => () => unfoundMaterial.dispose(), [unfoundMaterial]);
     const showUnfound = !loading && isFollowerMissing;
     const [orthographic, setOrthographic] = usePersistentBoolean(STORAGE_KEY_ORTHOGRAPHIC);
+    const [isGizmoOn, setIsGizmoOn] = usePersistentBoolean(STORAGE_KEY_GIZMO);
     const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null);
 
     const handleSelectView = useCallback((direction: THREE.Vector3, instant = false) => {
@@ -685,6 +696,8 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const actuatedJointNames = useMemo(() => getActuatedJointNames(joints), [joints]);
 
+    const { gizmoJoint, toggleGizmo, hideGizmo } = useGizmoJoint(robot, actuatedJointNames, isGizmoOn && effectiveControlOn);
+
     const availableParts = useMemo(() => {
         if (!robot) return [];
         return Object.keys(robot.links).filter(linkName => {
@@ -737,6 +750,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
 
     const handlePointerMissed = (e: MouseEvent) => {
         if (e.type === 'dblclick') setSelectedPartName(null);
+        else if (e.type === 'click' && e.detail <= 1) hideGizmo();
     };
 
     const handleFollowToggle = () => {
@@ -749,6 +763,31 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
         setSelectedPartName(null);
         handleSelectView(DEFAULT_VIEW_DIRECTION.clone());
     };
+
+    const jointDragOptions = { isControlOn: effectiveControlOn, joints, onJointValueChange, onDraggingChange: setIsDraggingPart };
+    const robotModel = robot && (
+        <RobotFKModel
+            key={robot.uuid}
+            robot={robot}
+            jointAngles={jointAngles}
+            arm={connectedArm}
+            wireframe={wireframe}
+            selectedPartName={selectedPartName}
+            unselectedOpacity={unselectedOpacity}
+            focusColor={themeColors.accent}
+            onPartClick={toggleGizmo}
+            onPartDoubleClick={handlePartDoubleClick}
+            onPartHover={setHoveredPartName}
+            hoveredPartName={hoveredPartName}
+            partCursor={!effectiveControlOn ? 'auto' : isGizmoOn ? 'pointer' : 'grab'}
+            actuatedJointNames={actuatedJointNames}
+            overheatedJointNames={motorOverheat?.trippedJoints}
+            heatMaterial={heatMapOn ? heatMap.material : showUnfound ? unfoundMaterial : undefined}
+            motorTemperatures={heatMapOn ? motorOverheat?.temperatures : undefined}
+        >
+            {ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} opacity={ghostOpacity} isDragged={isDraggingPart} />}
+        </RobotFKModel>
+    );
 
     return (
         <div
@@ -786,38 +825,16 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     />
                 )}
 
-                {robot && (
-                    <JointDrag
-                        robot={robot}
-                        ghost={ghost}
-                        isControlOn={effectiveControlOn}
-                        joints={joints}
-                        actuatedJointNames={actuatedJointNames}
-                        onJointValueChange={onJointValueChange}
-                        color={themeColors.ghost}
-                    >
-                        <RobotFKModel
-                            key={robot.uuid}
-                            robot={robot}
-                            jointAngles={jointAngles}
-                            arm={connectedArm}
-                            wireframe={wireframe}
-                            selectedPartName={selectedPartName}
-                            unselectedOpacity={unselectedOpacity}
-                            focusColor={themeColors.accent}
-                            onPartDoubleClick={handlePartDoubleClick}
-                            onPartHover={setHoveredPartName}
-                            hoveredPartName={hoveredPartName}
-                            partsDraggable={effectiveControlOn}
-                            actuatedJointNames={actuatedJointNames}
-                            overheatedJointNames={motorOverheat?.trippedJoints}
-                            heatMaterial={heatMapOn ? heatMap.material : showUnfound ? unfoundMaterial : undefined}
-                            motorTemperatures={heatMapOn ? motorOverheat?.temperatures : undefined}
-                        >
-                            {ghost && showGhost && <RobotGhost ghost={ghost} robot={robot} pose={targetPose} opacity={ghostOpacity} />}
-                        </RobotFKModel>
+                {robot && (isGizmoOn ? (
+                    <>
+                        {robotModel}
+                        <JointRotationGizmo {...jointDragOptions} joint={gizmoJoint} colors={themeColors} />
+                    </>
+                ) : (
+                    <JointDrag {...jointDragOptions} robot={robot} ghost={ghost} actuatedJointNames={actuatedJointNames}>
+                        {robotModel}
                     </JointDrag>
-                )}
+                ))}
 
                 {robot && showEffort && <JointEffortGauges robot={robot} efforts={efforts} heatSources={heatMap.sources} showArrows={arrowsOn} />}
 
@@ -896,7 +913,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
             {!isMobile && robot && (
                 <CollapsibleOverlay title="HELP" style={{ userSelect: 'none' }}>
                     <div style={{ color: UI_TEXT_SECONDARY_MUTED, fontSize: 10, lineHeight: 1.6 }}>
-                        {MOUSE_HINTS.map(hint => <div key={hint}>• {hint}</div>)}
+                        {[...MOUSE_HINTS, ...(isGizmoOn ? GIZMO_HINTS : GRAB_HINTS)].map(hint => <div key={hint}>• {hint}</div>)}
                     </div>
                 </CollapsibleOverlay>
             )}
@@ -972,6 +989,13 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     </div>
                 )}
 
+                <SwitchRow
+                    label="MOVE"
+                    tooltip="Grab: drag a part. Gizmo: click a part, then drag its ring."
+                    choices={['GRAB', 'GIZMO']}
+                    value={isGizmoOn}
+                    onChange={setIsGizmoOn}
+                />
                 <SwitchRow label="GHOST" tooltip="Show where the robot is heading" value={isGhostVisible} onChange={setGhostVisible} />
                 <GhostOpacitySlider enabled={isGhostVisible} />
                 <SwitchRow label="WIRE" tooltip="Show the robot as a wireframe" value={wireframe} onChange={setWireframe} />

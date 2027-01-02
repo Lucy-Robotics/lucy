@@ -9,8 +9,9 @@ import * as THREE from 'three';
 import type { URDFJoint, URDFRobot } from 'urdf-loader';
 import { effortHeat } from '../Utils/jointEffort.utils';
 import { effortArcRad, effortColor, effortSweepSign, isEffortVisible } from '../Utils/effortArrow.utils';
-import { jointGaugeRadius, jointZeroBasis, placeAtJoint } from '../Utils/jointFrame.utils';
+import { jointRingRadius, jointZeroBasis, placeAtJoint } from '../Utils/jointFrame.utils';
 
+const GAUGE_TO_GIZMO_RADIUS = 0.4;
 const TUBE_TO_GAUGE_RADIUS = 0.06;
 const HEAD_TO_GAUGE_RADIUS = 0.18;
 const HEAD_LENGTH_TO_GAUGE_RADIUS = 0.5;
@@ -33,7 +34,7 @@ const JointEffortGauge: React.FC<{
     const headRef = useRef<THREE.Mesh>(null);
     const capRef = useRef<THREE.Mesh>(null);
     const shownLoadRef = useRef<number | null>(null);
-    const radius = useMemo(() => jointGaugeRadius(joint), [joint]);
+    const radius = useMemo(() => jointRingRadius(joint) * GAUGE_TO_GIZMO_RADIUS, [joint]);
     const zeroBasis = useMemo(() => jointZeroBasis(joint), [joint]);
     const jointPosition = useMemo(() => new THREE.Vector3(), []);
     const material = useMemo(() => new THREE.MeshBasicMaterial({

@@ -55,6 +55,7 @@ export interface RobotFKModelProps {
     selectedPartName?: string | null;
     unselectedOpacity?: number;
     focusColor: string;
+    onPartClick?: (partName: string) => void;
     onPartDoubleClick?: (partName: string) => void;
     onPartHover?: (partName: string | null) => void;
     actuatedJointNames?: ActuatedJointNames;
@@ -62,7 +63,7 @@ export interface RobotFKModelProps {
     heatMaterial?: THREE.Material;
     motorTemperatures?: ReadonlyMap<string, number>;
     hoveredPartName?: string | null;
-    partsDraggable?: boolean;
+    partCursor?: 'grab' | 'pointer' | 'auto';
     arm?: ArmIdentity | null;
     children?: React.ReactNode;
 }
@@ -74,6 +75,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     selectedPartName = null,
     unselectedOpacity = 0.25,
     focusColor,
+    onPartClick,
     onPartDoubleClick,
     onPartHover,
     actuatedJointNames,
@@ -81,7 +83,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
     heatMaterial,
     motorTemperatures,
     hoveredPartName = null,
-    partsDraggable = false,
+    partCursor,
     arm = null,
     children,
 }) => {
@@ -212,6 +214,8 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
             return;
         }
         setHoveredBoard(null);
+        const name = partNameOf(e.object);
+        if (name) onPartClick?.(name);
     };
 
     const handleDoubleClick = (e: ThreeEvent<MouseEvent>) => {
@@ -220,8 +224,8 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         if (name) onPartDoubleClick?.(name);
     };
 
-    const { handlePointerMove, handlePointerOut } = useRobotHover(gl.domElement, robot, partNameOf, onPartHover, partsDraggable);
-    useHoverGlow(robot, hoveredPartName, partNameOf, focusColor);
+    const { handlePointerMove, handlePointerOut, gizmoUnderPointer } = useRobotHover(gl.domElement, robot, partNameOf, onPartHover, partCursor);
+    useHoverGlow(robot, hoveredPartName, partNameOf, focusColor, gizmoUnderPointer);
     const groupRef = useRef<THREE.Group>(null);
     const [hoveredBoard, setHoveredBoard] = useState<THREE.Mesh | null>(null);
     const { state: copyState, copy } = useCopy();

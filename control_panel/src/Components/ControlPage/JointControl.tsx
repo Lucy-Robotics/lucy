@@ -13,6 +13,7 @@ import { useHeldArrow } from '../../hooks/useHeldArrow.ts';
 import { JointMoveContext, useMovingValue } from '../../hooks/useJointMove.ts';
 
 import { radianToDegree, degreeToRadian } from "../../Utils/math.utils.ts";
+import { shownAngleText, toShownAngle } from '../../Utils/jointAngleText.ts';
 import { clampRad, restValueOf } from '../../Utils/actuatorJointMapping.ts';
 import {
   UI_ACCENT_BLUE,
@@ -131,10 +132,7 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
   const actuatorValue = Boolean(joint.valueInActuatorDegrees);
 
   const toDisplayValue = useCallback((value: number): number => {
-    if (showDegrees) {
-      return Math.round((actuatorValue ? value : radianToDegree(value)) * 10) / 10;
-    }
-    return Math.round((actuatorValue ? degreeToRadian(value) : value) * 1000) / 1000;
+    return toShownAngle(actuatorValue ? degreeToRadian(value) : value, showDegrees);
   }, [showDegrees, actuatorValue]);
 
   const minDisplay = toDisplayValue(joint.minValue);
@@ -211,19 +209,14 @@ export const JointControl: React.FC<JointControlProps> = React.memo(({
     if (isSliderHeld) cancelHold();
   }, [disabled, isSliderHeld, cancelHold, forgetHeldArrow]);
 
-  const formatSliderValue = (value: number) => {
-    const digits = showDegrees ? 1 : 3;
-    // Adding 0 turns -0 into 0, which would show as "-0.0".
-    const rounded = (Number(value.toFixed(digits)) + 0).toFixed(digits);
-    return `${rounded}${showDegrees ? '°' : ' rad'}`;
-  };
+  const formatSliderValue = (value: number) => shownAngleText(value, showDegrees);
 
   const restText = formatSliderValue(restDisplay);
   const defaultText = `Default: ${restText}`;
 
   const handleFraction = toFraction(shownValue);
   // One bubble for the rail, the handle and the drag: it never closes between two of them.
-  const bubbleAt = isSliderHeld || hovered === 'handle' ? handleFraction : hovered;
+  const bubbleAt = isSliderHeld || movingValue !== undefined || hovered === 'handle' ? handleFraction : hovered;
   const bubbleText = (fraction: number) => {
     if (fraction === handleFraction) return formatSliderValue(currentDisplay);
     if (fraction === restFraction) return defaultText;

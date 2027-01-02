@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { act } from './react-harness.ts';
+import { act, renderHook } from './react-harness.ts';
 import { renderScene } from './r3f-harness.ts';
 import { createInvalidateSpy, scene } from './invalidateSpy.ts';
 import { test, type TestContext } from 'node:test';
@@ -13,6 +13,8 @@ import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { URDFJoint, URDFLink, URDFRobot, URDFVisual } from 'urdf-loader/src/URDFClasses.js';
 import { JointDrag, type JointDragProps } from '../src/Components/JointDrag.tsx';
+import { JointRotationGizmo } from '../src/Components/JointRotationGizmo.tsx';
+import { useGizmoJoint } from '../src/hooks/useGizmoJoint.ts';
 import type { JointControlState } from '../src/Constants/robotTypes.ts';
 import { JointMoveContext, createJointMoveStore } from '../src/hooks/useJointMove.ts';
 import { jointTurnOf } from '../src/Utils/jointTurn.ts';
@@ -54,10 +56,13 @@ const pitch = (limits: Partial<JointControlState> = {}): JointControlState => ({
     name: 'Pitch', displayName: 'Pitch', currentValue: 0, targetValue: 0, minValue: -Math.PI, maxValue: Math.PI, type: 'revolute', category: '', ...limits,
 } as JointControlState);
 
-async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}) {
+const colors = { accent: '#00ff00', active: '#ffffff', ghost: '#ffffff', warning: '#ffaa00', text: '#ffffff', surface: '#111111', border: '#333333' };
+
+async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}, isGizmo = false) {
     const model = arm();
     const store = createJointMoveStore();
     const sent: [string, number][] = [];
+    const dragging: boolean[] = [];
     const { spy, probe } = createInvalidateSpy();
     const controls = Object.assign(new THREE.EventDispatcher(), { enableRotate: true });
     const Camera: React.FC = () => {
@@ -73,16 +78,22 @@ async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}) {
         }, [camera, gl, set]);
         return null;
     };
-    const element = (next: Partial<JointDragProps>) => scene(probe, React.createElement(Camera), React.createElement(
-        JointMoveContext.Provider, { value: store }, React.createElement(JointDrag, {
-            robot: model.robot, ghost: null, isControlOn: true, joints: [pitch()], color: '#fff',
-            onJointValueChange: (name, value) => sent.push([name, value]),
-            children: React.createElement('primitive', { object: model.robot }), ...next,
-        } as JointDragProps),
-    ));
+    const element = (next: Partial<JointDragProps>) => {
+        const options = {
+            isControlOn: true, joints: [pitch()],
+            onJointValueChange: (name: string, value: number) => sent.push([name, value]),
+            onDraggingChange: (isDragging: boolean) => dragging.push(isDragging), ...next,
+        };
+        return scene(probe, React.createElement(Camera), React.createElement(
+            JointMoveContext.Provider, { value: store }, isGizmo
+                ? React.createElement(JointRotationGizmo, { ...options, joint: model.joint, colors })
+                : React.createElement(JointDrag, { robot: model.robot, ghost: null, ...options }, React.createElement('primitive', { object: model.robot })),
+        ));
+    };
     const view = await renderScene(element(props));
     t.after(() => view.unmount());
-    const group = view.scene.children[0];
+    await view.advanceFrames(1, 0.016);
+    const group = isGizmo ? view.scene.find(({ instance }) => instance.userData.isGizmoHit) : view.scene.children[0];
     const press = (object: THREE.Object3D, x: number, y: number, event: object = {}) => view.fireEvent(group, 'onPointerDown', {
         object, intersections: [{ object }], point: new THREE.Vector3(x, y, 0), pointerId: 1, isPrimary: true, button: 0, ...px(x, y),
         ray: new THREE.Ray(new THREE.Vector3(0, 0, CAMERA_DISTANCE), new THREE.Vector3(x, y, -CAMERA_DISTANCE).normalize()), ...event,
@@ -91,7 +102,7 @@ async function openDrag(t: TestContext, props: Partial<JointDragProps> = {}) {
         window.dispatchEvent(Object.assign(new window.Event(type), { pointerId: 1, isPrimary: true, ...event }));
     });
     return {
-        ...model, store, sent, controls, spy, view, press, fire,
+        ...model, store, sent, dragging, controls, spy, view, press, fire,
         update: (next: Partial<JointDragProps>) => view.update(element(next)),
         moveTo: (x: number, y: number) => fire('pointermove', px(x, y)),
     };
@@ -113,6 +124,46 @@ test('dragging a part turns its joint under the pointer and sends the command on
     assert.equal(drag.controls.enableRotate, true, 'the camera turns again');
     await drag.moveTo(1, 1);
     assert.equal(drag.store.get(), null, 'a move after the release does nothing');
+});
+
+test('the ring turns its joint like a grabbed part: only on release, never without control', async (t) => {
+    const drag = await openDrag(t, { joints: [pitch({ maxValue: 2 })] }, true);
+    await drag.press(drag.armMesh, 1, 0);
+    await drag.moveTo(Math.SQRT1_2, Math.SQRT1_2);
+    close(drag.store.get()?.value, Math.PI / 4, 'an eighth of a turn');
+    assert.equal(drag.controls.enableRotate, false, 'the camera stays still');
+    await drag.moveTo(-1, 0.1);
+    assert.equal(drag.store.get()?.value, 2, 'it stops at the limit');
+    assert.deepEqual(drag.sent, [], 'nothing is sent during the drag');
+    assert.deepEqual(drag.dragging, [true], 'the view is told, to show the ghost');
+    await drag.fire('pointerup');
+    assert.deepEqual(drag.sent, [['Pitch', 2]]);
+    assert.deepEqual(drag.dragging, [true, false]);
+
+    await drag.press(drag.armMesh, 1, 0);
+    await drag.moveTo(0, 1);
+    await drag.update({ isControlOn: false });
+    await drag.fire('pointerup');
+    assert.equal(drag.store.get(), null, 'the loss of the control cancels the drag');
+    assert.equal(drag.sent.length, 1, 'and sends nothing');
+});
+
+test('a click on a part shows its ring, a second one or the loss of the control hides it', async () => {
+    const { robot, joint } = arm();
+    const hook = await renderHook(({ isOn }: { isOn: boolean }) => useGizmoJoint(robot, undefined, isOn), { isOn: true });
+    const click = (name: string) => act(async () => hook.result.current.toggleGizmo(name));
+    await click('upper_arm');
+    assert.equal(hook.result.current.gizmoJoint, joint);
+    await click('upper_arm');
+    assert.equal(hook.result.current.gizmoJoint, null);
+    await click('base');
+    assert.equal(hook.result.current.gizmoJoint, null, 'a part that no joint moves has no ring');
+    await click('upper_arm');
+    await hook.rerender({ isOn: false });
+    await click('upper_arm');
+    await hook.rerender({ isOn: true });
+    assert.equal(hook.result.current.gizmoJoint, null, 'it does not come back by itself');
+    await hook.unmount();
 });
 
 test('a part fixed on a moving part turns the joint that carries it', async (t) => {

@@ -10,7 +10,7 @@ import React from 'react';
 import type { JointControlState } from '../src/Constants/robotTypes.ts';
 import { JointCategory } from '../src/Components/ControlPage/JointCategory.tsx';
 import { JointControl } from '../src/Components/ControlPage/JointControl.tsx';
-import { JointMoveContext } from '../src/hooks/useJointMove.ts';
+import { createJointMoveStore, JointMoveContext } from '../src/hooks/useJointMove.ts';
 import { ToggleSwitch } from '../src/Components/ToggleSwitch.tsx';
 import { MovableModal } from '../src/Components/MovableModal.tsx';
 
@@ -417,6 +417,23 @@ test('the bubble of the handle shows while an arrow key is held, and never stays
         await view.rerender(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true, disabled: true }));
         await view.rerender(React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true }));
         assert.ok(await waitFor(() => bubble() === null), 'losing control while a key is held hides it for good');
+    } finally {
+        await view.unmount();
+    }
+});
+
+test('the slider shows its bubble while its joint is moved from the 3D view', async () => {
+    const store = createJointMoveStore();
+    const view = await render(React.createElement(JointMoveContext.Provider, { value: store },
+        React.createElement(JointControl, { joint: jaw, onValueChange: () => {}, showDegrees: true })));
+    const bubble = () => view.container.querySelector('.slider-hover-value:not(.joint-rest-value > *)');
+    try {
+        await act(async () => store.move('neck', 1));
+        assert.equal(bubble(), null, 'another joint moves');
+        await act(async () => store.move('jaw', 2));
+        assert.equal(bubble()?.textContent, '114.6°');
+        await act(async () => store.release());
+        assert.equal(bubble(), null);
     } finally {
         await view.unmount();
     }
