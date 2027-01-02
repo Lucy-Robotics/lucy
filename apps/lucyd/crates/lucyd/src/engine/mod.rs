@@ -9,7 +9,6 @@ mod timers;
 mod windows_session;
 
 use std::collections::BTreeMap;
-use std::future::Future;
 use std::time::Duration;
 
 use lucyd_proto::{Command, DaemonPhase, Event, JobKind, Reply, PROTO_VERSION};
@@ -25,7 +24,25 @@ use runtime::UnitRuntime;
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const EVENT_BACKLOG: usize = 1024;
 
-type ReplySender = oneshot::Sender<Result<Reply, String>>;
+type Answer = Result<Reply, String>;
+
+pub struct ReplySender(Option<Box<dyn FnOnce(Answer) + Send>>);
+
+impl ReplySender {
+    fn send(mut self, answer: Answer) {
+        if let Some(reply) = self.0.take() {
+            reply(answer);
+        }
+    }
+}
+
+impl Drop for ReplySender {
+    fn drop(&mut self) {
+        if let Some(reply) = self.0.take() {
+            reply(Err("lucyd is shutting down".to_string()));
+        }
+    }
+}
 
 /// Runtime state of one instance: arguments (`%1`, `%2`, ...), allocated resources. Released
 /// when every unit `@<instance>` is down.
@@ -73,18 +90,17 @@ pub struct EngineHandle {
 }
 
 impl EngineHandle {
-    pub fn submit(&self, command: Command) -> impl Future<Output = Result<Reply, String>> {
-        let (reply, answer) = oneshot::channel();
+    pub fn submit(&self, command: Command, reply: impl FnOnce(Answer) + Send + 'static) {
+        let reply = ReplySender(Some(Box::new(reply)));
         let _ = self.inputs.send(Input::Request { command, reply });
-        async move {
-            answer
-                .await
-                .map_err(|_| "lucyd is shutting down".to_string())?
-        }
     }
 
-    pub async fn request(&self, command: Command) -> Result<Reply, String> {
-        self.submit(command).await
+    pub async fn request(&self, command: Command) -> Answer {
+        let (reply, answer) = oneshot::channel();
+        self.submit(command, |result| {
+            let _ = reply.send(result);
+        });
+        answer.await.expect("a dropped ReplySender answers")
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
@@ -143,7 +159,7 @@ impl Engine {
             if self.finished_shutdown() {
                 snapshot::clear(&self.registry.runtime);
                 for waiter in self.shutdown_waiters.drain(..) {
-                    let _ = waiter.send(Ok(Reply::Done));
+                    waiter.send(Ok(Reply::Done));
                 }
                 return;
             }
@@ -182,7 +198,7 @@ impl Engine {
                 }
             }
             Input::Reload { environment, reply } => {
-                let _ = reply.send(self.reload(environment).map(|_| Reply::Done));
+                reply.send(self.reload(environment).map(|_| Reply::Done));
             }
             Input::ShutdownDeadline => {
                 let up: Vec<String> = self
@@ -235,7 +251,7 @@ impl Engine {
                 return;
             }
         };
-        let _ = reply.send(result);
+        reply.send(result);
     }
 
     fn begin_shutdown(&mut self) {

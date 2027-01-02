@@ -62,6 +62,10 @@ struct Session {
 }
 
 fn start_session(policy: CommandPolicy) -> Session {
+    start_session_with(Registry::new(Path::new("/nowhere"), vec![]), policy)
+}
+
+fn start_session_with(registry: Registry, policy: CommandPolicy) -> Session {
     let (to_session, incoming) = mpsc::unbounded_channel();
     let (outgoing, from_session) = mpsc::unbounded_channel();
     let connection = FakeConnection {
@@ -69,8 +73,7 @@ fn start_session(policy: CommandPolicy) -> Session {
         outgoing,
         write_delay: Duration::ZERO,
     };
-    let (engine, engine_task) =
-        engine::spawn(Registry::new(Path::new("/nowhere"), vec![])).unwrap();
+    let (engine, engine_task) = engine::spawn(registry).unwrap();
     let (stop, stopped) = watch::channel(false);
     tokio::spawn(async move {
         run(connection, engine, policy, stopped).await;
@@ -241,4 +244,28 @@ async fn a_stopped_session_sends_the_shutdown_answer_before_returning() {
         }
         other => panic!("expected the shutdown answer, got {other:?}"),
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn a_list_is_sent_before_the_events_that_outdate_it() {
+    let workspace = tempfile::tempdir().unwrap();
+    let catalog = r#"{"modules":[{"id":"demo","module_type":"core","path":"demo"}]}"#;
+    for (folder, file, content) in [
+        ("installer", "modules.json", catalog),
+        ("demo", "module.toml", "[units.group]\ntype = \"target\""),
+    ] {
+        let folder = workspace.path().join(folder);
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join(file), content).unwrap();
+    }
+    let registry = Registry::load(workspace.path()).unwrap();
+    let mut session = start_session_with(registry, CommandPolicy::Full);
+    session.send(1, Command::Subscribe);
+    session.recv_response(1).await;
+
+    session.send(2, Command::List);
+    let unit = "demo.group".to_string();
+    session.send(3, Command::Start { unit, args: vec![] });
+    let (reply, _) = session.recv_response(2).await;
+    assert!(matches!(reply, Some(Reply::Modules { .. })), "{reply:?}");
 }
