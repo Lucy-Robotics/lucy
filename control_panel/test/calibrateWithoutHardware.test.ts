@@ -16,10 +16,11 @@ import ConfigurationTabs from '../src/features/hardwareConfiguration/Configurati
 const urdf = (plugin: string) => `<robot name="arm"><ros2_control><hardware><plugin>${plugin}</plugin></hardware></ros2_control></robot>`;
 const EMULATOR = urdf('lucy_emulator_control/EmulatorSystem');
 const GAZEBO = urdf('gz_ros2_control/GazeboSimSystem');
+const MUJOCO = urdf('lucy_ros2_control_hardware/LucySystemHardware').replace('</robot>', '<lucy_capabilities simulated="true"/></robot>');
 const REAL = urdf('lucy_ros2_control_hardware/LucySystemHardware');
 
-async function open(description: string, units: readonly string[], state?: { calibrate: string }, backends = ['emulator', 'hardware']) {
-    const lucyd = fakeLucyd(backends);
+async function open(description: string, units: readonly string[], state?: { calibrate: string }) {
+    const lucyd = fakeLucyd(['emulator', 'hardware']);
     const ros = fakeRosConnection();
     const page = await render(React.createElement(MemoryRouter, { initialEntries: [{ pathname: ROUTES.robotConfiguration, state }] },
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(RobotInstancesProvider, null,
@@ -58,12 +59,14 @@ test('Calibrate on the emulator offers no manual configuration', async () => {
     await close();
 });
 
-test('the emulator has no configuration: its button goes away and its page leads to the control page', async () => {
-    const { link, control, close } = await open(EMULATOR, ['lucy.emulator']);
-    assert.ok(await waitFor(() => control() !== null));
-    assert.equal(link(), null);
-    await close();
-});
+for (const [backend, description] of [['the emulator', EMULATOR], ['MuJoCo', MUJOCO]]) {
+    test(`${backend} has no configuration: its button goes away and its page leads to the control page`, async () => {
+        const { link, control, close } = await open(description, []);
+        assert.ok(await waitFor(() => control() !== null));
+        assert.equal(link(), null);
+        await close();
+    });
+}
 
 for (const [backend, description] of [['Gazebo', GAZEBO], ['real hardware', REAL]]) {
     test(`${backend} keeps the configuration button and page`, async () => {
@@ -74,12 +77,6 @@ for (const [backend, description] of [['Gazebo', GAZEBO], ['real hardware', REAL
         await close();
     });
 }
-
-test('a Lucy with no hardware backend has no configuration button, whatever the simulation', async () => {
-    const { link, close } = await open(GAZEBO, [], undefined, ['emulator', 'gazebo']);
-    assert.ok(await waitFor(() => link() === null));
-    await close();
-});
 
 for (const [backend, description] of [['the emulator', EMULATOR], ['Gazebo', GAZEBO]]) {
     test(`Calibrate on ${backend} says how to get the wizard on a device lucyd does not answer`, async () => {

@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { RobotDescriptionHandler } from '../Services/ros/handlers/RobotDescription.handler';
-import { isMockHardware, isSimulated } from '../Utils/jointSpace';
+import { isEmulated, isSimulated } from '../Utils/jointSpace';
 
 export interface UrdfJointLimitRad {
   lowerRad: number;
@@ -62,6 +62,7 @@ export interface RobotDescription {
   /** False until /robot_description arrives. */
   simulated: boolean;
   emulated: boolean;
+  described: boolean;
 }
 
 /**
@@ -83,6 +84,7 @@ export function useRobotDescription(isConnected: boolean): RobotDescription {
     jointLimits: parseUrdfJointLimits(urdf),
     runningOffsets: parseRunningOffsets(urdf),
     simulated: isSimulated(urdf),
-    emulated: isMockHardware(urdf),
+    emulated: isEmulated(urdf),
+    described: urdf !== '',
   }), [urdf]);
 }

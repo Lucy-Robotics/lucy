@@ -11,6 +11,7 @@ import subprocess
 from typing import Any
 
 from lucy_config_generator.file_lock import LockBusy
+from lucy_config_pipeline.core.pipeline import backend_stack
 from lucy_config_pipeline.core.pipeline import build
 from lucy_config_pipeline.core.pipeline import execute
 from lucy_config_pipeline.core.pipeline import flash
@@ -26,6 +27,7 @@ import pytest
 class Rig:
     def __init__(self, root: Path, config: str = "hardware", source: str = "fw"):
         self.source = source
+        self.active_backend: str | None = "hardware"
         self.during: dict[str, Callable[[], object]] = {}
         self.seen: list[object] = []
         self.serials = {"a": "SERA", "b": "SERB"}
@@ -106,6 +108,7 @@ class Rig:
             build_timeout_seconds=1,
             log_error=lambda _msg: None,
             cancelled=lambda: self.cancel_on in self.events,
+            active_backend=self.active_backend,
         )
 
 
@@ -118,9 +121,12 @@ def install_fakes(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(execute, "validate_schema", lambda _text: rig.data())
     monkeypatch.setattr(execute, "urdf_crosscheck", lambda *a: ValidationReport([], []))
     monkeypatch.setattr(execute, "require_firmware_limits", lambda *a: None)
-    monkeypatch.setattr(render_phase, "generate_to_dir", lambda *a, **k: None)
+    monkeypatch.setattr(backend_stack, "is_installed", lambda _backend: True)
+    monkeypatch.setattr(render_phase, "generate_firmware", lambda *a, **k: None)
     monkeypatch.setattr(
-        render_phase, "ensure_generated_from", lambda *a: rig.record("cache")
+        render_phase,
+        "run_backend_stack",
+        lambda backend, *a, **k: rig.record(f"{backend} files"),
     )
     monkeypatch.setattr(
         render_phase, "install_firmware_outputs", lambda *a: rig.record("tables")
