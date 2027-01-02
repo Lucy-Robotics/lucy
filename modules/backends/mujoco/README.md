@@ -34,6 +34,7 @@ meshes, collision shapes, masses or motors.
 Limits:
 
 - Simulated time follows the wall clock, as the controllers do; there is no `/clock`.
-- The speed and acceleration commands of the controllers are ignored, only the position is used.
+- The speed command limits the servos whose driver gives their `goal_speed`, such as the STS3215. The
+  others ignore it, and all ignore the acceleration command.
 - The servos report a torque, a current and a load, but no temperature: nothing simulates it.
 - Meshes are STL, OBJ or `.dae` files, the last ones exported as triangles.

@@ -46,7 +46,10 @@ class Simulation:
         self._goal_speed, self._goal_acceleration, self._load_per_rad = (
             np.array([firmware_figures(*servo) for servo in servos]).reshape(-1, 3).T
         )
+        self._full_drive_errors = np.nan_to_num(1 / self._load_per_rad, nan=np.inf)
         self._goals = np.zeros(self.model.nu)
+        self._ramped_goals = np.zeros(self.model.nu)
+        self._speed_limits = self._goal_speed.copy()
         self._ramp_speeds = np.zeros(self.model.nu)
         self._torques = np.zeros(self.model.nu)
         self._released = np.ones(self.model.nu, dtype=bool)
@@ -70,14 +73,26 @@ class Simulation:
         return self.data.time
 
     def command(
-        self, group: ServoGroup, servo_angles: np.ndarray, torque_on: np.ndarray
+        self,
+        group: ServoGroup,
+        servo_angles: np.ndarray,
+        torque_on: np.ndarray,
+        servo_speeds: np.ndarray | float = 0.0,
     ) -> None:
+        """Move to the angles, at the speeds for a servo of known firmware: 0 sets no limit."""
         servos = self._servos[group.node]
         waking = self._released[servos] & torque_on
         angles = self.data.qpos[self._angle_index[servos]]
-        self.data.ctrl[servos] = np.where(waking, angles, self.data.ctrl[servos])
+        self._ramped_goals[servos] = np.where(
+            waking, angles, self._ramped_goals[servos]
+        )
         self._ramp_speeds[servos] *= ~waking
         self._goals[servos] = group.joint_angles(servo_angles)
+        is_limited = (servo_speeds > 0) & ~np.isnan(self._load_per_rad[servos])
+        self._speed_limits[servos] = np.minimum(
+            self._goal_speed[servos],
+            np.where(is_limited, servo_speeds * np.abs(group.gain), np.inf),
+        )
         self.model.actuator_gainprm[servos] = self._gains[servos] * torque_on[:, None]
         self.model.actuator_biasprm[servos] = self._biases[servos] * torque_on[:, None]
         self._torques[servos] *= torque_on
@@ -91,6 +106,7 @@ class Simulation:
         while self.data.time < time_s:
             self._ease_released_gears()
             self._ramp_goals()
+            self.data.ctrl = self.data.qpos[self._angle_index] + self._drive_errors()
             mujoco.mj_step(self.model, self.data)
             self._torques += (self.data.actuator_force - self._torques) * share
 
@@ -105,14 +121,19 @@ class Simulation:
         """Move each servo's own goal to the one it received, braking in time to stop on it."""
         step_s = self.model.opt.timestep
         speed_step = self._goal_acceleration * step_s
-        error = self._goals - self.data.ctrl
+        error = self._goals - self._ramped_goals
         steps = np.abs(error) / (speed_step * step_s)
         braking_steps = np.floor(np.sqrt(0.25 + 2 * steps) - 0.5)
         speed = (steps / (braking_steps + 1) + braking_steps / 2) * speed_step
-        wanted = np.copysign(np.minimum(speed, self._goal_speed), error)
+        wanted = np.copysign(np.minimum(speed, self._speed_limits), error)
         change = wanted - self._ramp_speeds
         self._ramp_speeds += np.minimum(np.maximum(change, -speed_step), speed_step)
-        self.data.ctrl += self._ramp_speeds * step_s
+        self._ramped_goals += self._ramp_speeds * step_s
+
+    def _drive_errors(self) -> np.ndarray:
+        """Return how far each ramped goal is, up to the error that drives the motor fully."""
+        errors = self._ramped_goals - self.data.qpos[self._angle_index]
+        return np.clip(errors, -self._full_drive_errors, self._full_drive_errors)
 
     def servo_angles(self, group: ServoGroup) -> np.ndarray:
         index = self._angle_index[self._servos[group.node]]
@@ -128,8 +149,7 @@ class Simulation:
         A servo of known firmware drives its motor by its error, whatever torque comes out.
         """
         servos = self._servos[group.node]
-        errors = self.data.ctrl[servos] - self.data.qpos[self._angle_index[servos]]
-        drives = np.clip(errors * self._load_per_rad[servos], -1, 1)
+        drives = (self._drive_errors() * self._load_per_rad)[servos]
         loads = np.where(
             np.isnan(drives), self._torque_shares(group), drives * ~self._released[servos]
         )

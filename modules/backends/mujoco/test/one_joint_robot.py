@@ -12,7 +12,10 @@ from lucy_mujoco.shared_table import open_segment
 from lucy_mujoco.shared_table import table_layout
 from lucy_mujoco.shared_table import windows_name
 import numpy as np
+import yaml
 
+FEETECH = Path(__file__).resolve().parents[2] / "hardware/drivers/feetech"
+ACTUATOR_MODEL = "fictional/strong"
 NODE = "pendulum"
 OFFSET = 3.0
 DIRECTION = -1
@@ -53,6 +56,11 @@ URDF = f"""
   </ros2_control>
 </robot>
 """
+
+
+def sts3215(variant: str) -> dict:
+    servos = yaml.safe_load((FEETECH / "actuators.yaml").read_text(encoding="utf-8"))
+    return servos["sts3215"]["variants"][variant]
 
 
 class HardwareInterface:
@@ -103,10 +111,13 @@ class HardwareInterface:
             with self._writing:
                 self.table["command_seq"] += 2
 
-    def command(self, joint_angle: float, torque_on: bool) -> None:
+    def command(
+        self, joint_angle: float, torque_on: bool, servo_speed: float = 0.0
+    ) -> None:
         with self._writing:
             self.table["command_seq"] += 1
             self.table["commands"] = joint_angle / DIRECTION + OFFSET
+            self.table["velocities"] = servo_speed
             self.table["torque_enabled"] = float(torque_on)
             self.table["command_seq"] += 1
 

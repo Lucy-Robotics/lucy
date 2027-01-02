@@ -2,22 +2,19 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-from pathlib import Path
 import re
 
-from lucy_mujoco import scene
 from lucy_mujoco.simulation import Simulation
 import numpy as np
 from one_joint_robot import DEFAULT
 from one_joint_robot import DIRECTION
 from one_joint_robot import EFFORT
+from one_joint_robot import FEETECH
 from one_joint_robot import OFFSET
+from one_joint_robot import sts3215
 from one_joint_robot import URDF
 import pytest
-import yaml
 
-DRIVER = Path(__file__).resolve().parents[2] / "hardware/drivers/feetech"
-FEETECH = DRIVER / "actuators.yaml"
 GRAVITY = 9.81
 ARM_M = 0.2
 
@@ -107,7 +104,6 @@ def test_a_link_on_the_floor_at_the_default_pose_still_touches_it():
     assert Simulation(with_a_hand("0 0 -1.2")).data.ncon > 0
 
 
-ACTUATOR_MODEL = "fictional/strong"
 DYNAMICS = {
     "damping": 0.3,
     "friction": 0.1,
@@ -127,20 +123,6 @@ def pushing(urdf_xml: str) -> Simulation:
 
 def torque(simulation: Simulation) -> float:
     return abs(simulation.data.actuator_force[0])
-
-
-@pytest.fixture
-def declare_actuator_model(monkeypatch):
-    def declare(**figures) -> str:
-        monkeypatch.setattr(
-            scene, "actuator_spec", {ACTUATOR_MODEL: figures}.__getitem__
-        )
-        return URDF.replace(
-            '<param name="offset">',
-            f'<param name="actuator_model">{ACTUATOR_MODEL}</param><param name="offset">',
-        )
-
-    return declare
 
 
 def test_a_joint_without_a_declared_actuator_model_pushes_up_to_its_urdf_effort():
@@ -193,8 +175,7 @@ def test_an_actuator_model_of_unknown_dynamics_still_gives_its_torque(
 def test_a_released_12_v_servo_moves_only_when_the_load_overcomes_its_gears(
     declare_actuator_model, load_nm, falls
 ):
-    servo = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))["sts3215"]
-    urdf = declare_actuator_model(**servo["variants"]["12v_345"])
+    urdf = declare_actuator_model(**sts3215("12v_345"))
     level_load_nm = load_nm / np.cos(DEFAULT - OFFSET)
     arm_kg = level_load_nm / (GRAVITY * ARM_M)
     simulation = Simulation(
@@ -207,11 +188,6 @@ def test_a_released_12_v_servo_moves_only_when_the_load_overcomes_its_gears(
     assert moved_deg > 1 if falls else moved_deg < 0.1
 
 
-def sts3215(variant: str) -> dict:
-    servos = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))
-    return servos["sts3215"]["variants"][variant]
-
-
 @pytest.mark.parametrize(
     ("variant", "volts", "kt", "ohms", "error_gain_ratio"),
     [("12v_345", 12, 2.2617, 4.1581, 1.0737), ("7v4_345", 7.4, 1.2753, 2.7534, 1.1617)],
@@ -219,7 +195,7 @@ def sts3215(variant: str) -> dict:
 def test_the_figures_of_a_servo_follow_the_registers_that_lucy_writes(
     variant, volts, kt, ohms, error_gain_ratio
 ):
-    gains = (DRIVER / "src/feetech/gains.rs").read_text(encoding="utf-8")
+    gains = (FEETECH / "src/feetech/gains.rs").read_text(encoding="utf-8")
     p_gain = int(re.search(r"SO101: Self = Self \{ p: (\d+)", gains)[1])
     acceleration = int(re.search(r"pub const MAXIMUM_ACCELERATION: u8 = (\d+)", gains)[1])
     load_per_rad = 0.166 * error_gain_ratio * p_gain
@@ -253,6 +229,26 @@ def test_the_load_grows_with_how_far_the_goal_is_behind_an_obstacle(
     assert np.abs(simulation.servo_loads(group)) == pytest.approx(load, abs=0.02)
 
 
+def test_a_servo_freed_from_an_obstacle_goes_no_faster_than_it_can(
+    declare_actuator_model,
+):
+    figures = sts3215("12v_345")
+    simulation = Simulation(declare_actuator_model(**figures))
+    (group,) = simulation.groups
+    free = simulation.model.jnt_range[0].copy()
+    simulation.model.jnt_range[0] = np.radians([0, 1]) + simulation.data.qpos[0]
+    goal = group.default - DIRECTION * np.radians(90)
+    simulation.command(group, goal, np.array([True]))
+    simulation.advance_to(1.0)
+    simulation.model.jnt_range[0] = free
+    speeds = []
+    for tick in range(200):
+        simulation.advance_to(1.0 + tick * 0.005)
+        speeds.append(abs(simulation.data.qvel[0]))
+    goal_speed = figures["dynamics"]["goal_speed"]
+    assert 0.5 * goal_speed < max(speeds) < 1.05 * goal_speed
+
+
 @pytest.mark.parametrize("gain", [1, 0.5])
 def test_a_servo_ramps_its_goal_and_brakes_to_stop_on_it(declare_actuator_model, gain):
     figures = sts3215("12v_345")
@@ -278,8 +274,7 @@ def test_a_servo_ramps_its_goal_and_brakes_to_stop_on_it(declare_actuator_model,
 
 
 def test_a_released_servo_that_starts_to_move_drops_fast(declare_actuator_model):
-    servo = yaml.safe_load(FEETECH.read_text(encoding="utf-8"))["sts3215"]
-    simulation = Simulation(declare_actuator_model(**servo["variants"]["12v_345"]))
+    simulation = Simulation(declare_actuator_model(**sts3215("12v_345")))
     (group,) = simulation.groups
     simulation.command(group, group.default, np.array([False]))
     simulation.advance_to(0.4)
