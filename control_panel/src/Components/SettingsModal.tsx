@@ -19,6 +19,7 @@ import {
 } from '@ant-design/icons';
 import { ThemeModal } from './ThemeModal';
 import { useRosConnection } from '../hooks/useRosConnection.hook';
+import { setShowDegrees, useShowDegrees } from '../hooks/useShowDegrees';
 import { getOriginRosUrl, ROS_URL_KEY } from '../Services/ros/ros.service';
 import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
 import {
@@ -48,11 +49,6 @@ export const AUTO_CONNECT_SETTING = 'autoConnectEnabled';
 export const isAutoConnectEnabled = () =>
     localStorage.getItem(AUTO_CONNECT_SETTING) !== 'false';
 
-export const SHOW_DEGREES_SETTING = 'showDegreesEnabled';
-
-export const isShowDegreesEnabled = () =>
-    localStorage.getItem(SHOW_DEGREES_SETTING) !== 'false';
-
 /** Fixed hint for the URL field: the bridge served alongside this page. */
 const originRosUrl = getOriginRosUrl();
 
@@ -77,9 +73,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const [autoConnect, setAutoConnect] = useState(
         isAutoConnectEnabled
     );
-    const [showDegrees, setShowDegrees] = useState(
-        isShowDegreesEnabled
-    );
+    const showDegrees = useShowDegrees();
     const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
     const { categoriesPerPage, setCategoriesPerPage } = usePaginatedCategories();
 
@@ -98,14 +92,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         );
         window.dispatchEvent(new Event('autoConnectChanged'));
     }, [autoConnect]);
-
-    useEffect(() => {
-        localStorage.setItem(
-            SHOW_DEGREES_SETTING,
-            String(showDegrees)
-        );
-        window.dispatchEvent(new Event('showDegreesChanged'));
-    }, [showDegrees]);
 
     const handleConnectionChange = () => {
         if (isConnected) {
