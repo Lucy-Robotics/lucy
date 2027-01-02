@@ -32,6 +32,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         panel = WebView(this).apply {
+            setBackgroundColor(getColor(R.color.background))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.userAgentString += " LucyAndroid"
