@@ -29,7 +29,8 @@ class LucyService : Service() {
     override fun onCreate() {
         image = UbuntuImage(
             filesDir,
-            version = ZipFile(applicationInfo.sourceDir).use { it.getEntry("assets/$IMAGE").crc.toString() },
+            version = ZipFile(applicationInfo.sourceDir).use { it.getEntry("assets/$IMAGE").crc.toString() } +
+                if (BuildConfig.SIMULATION_ONLY) " simulation" else "",
             packedSize = assets.openFd(IMAGE).use { it.length },
             open = { assets.open(IMAGE) },
         )
