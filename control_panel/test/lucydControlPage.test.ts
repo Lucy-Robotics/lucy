@@ -566,6 +566,15 @@ test('with no robot running, the installed backends and addons can be managed', 
     await close();
 });
 
+test('a Lucy whose modules are fixed offers no change of them', async () => {
+    const { pick, close } = await renderPage(['emulator', 'simulation'], undefined, {}, (lucyd) => lucyd.fixModules());
+    await pick('Robot', 'InMoov');
+    await pick('Backend', 'Emulator');
+    assert.ok(await waitFor(() => !document.querySelector('[aria-label="Manage addons"]')));
+    assert.ok(![...document.querySelectorAll('.ant-dropdown-menu-item')].some((item) => item.textContent?.startsWith('Manage')));
+    await close();
+});
+
 test('the backend Lucy runs on cannot be removed', async () => {
     const { pick, close } = await renderRunningInMoov();
     await pick('Backend', 'Manage backends…');

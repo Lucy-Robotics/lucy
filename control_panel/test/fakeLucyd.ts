@@ -71,6 +71,7 @@ export function fakeLucyd(backends: string[]) {
         isAskedToShutDown: () => sent.some(({ cmd }) => cmd === 'shutdown'),
         printed: (unit: string, logs: string[], reason?: string) => { details[unit] = { logs, reason }; },
         refuse: (cmd: ClientRequest['cmd'], reason: string) => { refusals[cmd] = reason; },
+        fixModules: () => { lucy.units = lucy.units.filter(({ name }) => name !== 'lucy.change@'); },
         refuseRobot: (template: string, robot: string) => {
             lucy.units.find(({ name }) => name === template)!.args![0].refused = [robot];
         },

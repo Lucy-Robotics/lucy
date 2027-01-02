@@ -78,7 +78,7 @@ import { ControlToggleButton } from '../Components/ControlPage/ControlToggleButt
 import { FailedStartNotice } from '../Components/ControlPage/FailedStartNotice.tsx';
 import { LaunchToolbar } from '../Components/ControlPage/LaunchToolbar.tsx';
 import { switchBlockedReason } from '../Utils/robotSwitchRules.ts';
-import { robotLabel } from '../Utils/robotPackages.ts';
+import { robotChoices, robotLabel } from '../Utils/robotPackages.ts';
 import { ChangeBackendModal } from '../Components/ControlPage/ChangeBackendModal.tsx';
 import { ManageModulesModal } from '../Components/ControlPage/ManageModulesModal.tsx';
 import { addonModules, backendModules, robotModules } from '../Utils/manageModules.ts';
@@ -904,7 +904,7 @@ export const RobotControlPanel: React.FC = () => {
                 jointMoves={jointMoves}
                 robot={menus.robotPackage ?? ''}
                 backend={menus.backend ?? ''}
-                robotChoices={menus.robots?.available.length ?? 0}
+                robotChoices={menus.robots ? robotChoices(menus.robots) : 0}
                 backendChoices={(menus.backends ?? []).filter((id) => !lucyd?.refusedBackends.includes(id)).length}
                 isPaused={isHeld || isWaiting || isAskingUser || cannotDrive}
             />

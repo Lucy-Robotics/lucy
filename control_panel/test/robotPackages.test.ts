@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moduleNames, parseRobotList, robotLabel } from '../src/Utils/robotPackages.ts';
+import { moduleNames, parseRobotList, robotChoices, robotLabel } from '../src/Utils/robotPackages.ts';
 
 const list = (names?: unknown) => JSON.stringify({ active: 'inmoov_urdf', available: ['inmoov_urdf'], names });
 
@@ -25,4 +25,11 @@ test('missing or malformed names never reject the robot list', () => {
 
 test('a lucyd too old to send names gives none', () => {
     assert.deepEqual(moduleNames([{ id: 'inmoov_urdf' }, { id: 'marty_urdf', name: 'Marty' }]), { marty_urdf: 'Marty' });
+});
+
+test('a single robot is a choice only when others can be added', () => {
+    const list = { active: 'marty_urdf', available: ['marty_urdf'], supported: [], names: {} };
+    assert.equal(robotChoices(list), 0);
+    assert.equal(robotChoices({ ...list, supported: ['inmoov_urdf'] }), 1);
+    assert.equal(robotChoices({ ...list, available: ['marty_urdf', 'inmoov_urdf'] }), 2);
 });
