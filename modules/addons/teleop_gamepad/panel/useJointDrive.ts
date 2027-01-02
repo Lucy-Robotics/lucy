@@ -16,6 +16,7 @@ import { jointTarget, triggerGoals, type Angles } from './jointTarget.ts';
 import { readBrowserGamepad } from './useBrowserGamepad.ts';
 import { useGripFeel } from './useGripFeel.ts';
 import { usePageVisible } from './usePageVisible.ts';
+import { viewTurn } from './viewTurn.ts';
 
 export const TICK_MS = 50;
 const REACH_MS = 2 * TICK_MS;
@@ -65,6 +66,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
         measured.current.clear();
         const target = jointTarget();
         const triggers = triggerGoals();
+        const view = viewTurn();
         let armed = { robot: false, browser: false };
         let stepped: string[] = [];
         let previous: JoyState | null = null;
@@ -106,13 +108,14 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             previous = joy;
             if (!joy || !drives) {
                 feel(0);
+                view.release();
                 stop(joints);
                 return;
             }
             const { velocity, isStep } = gripperVelocity(joy, before, controls, actions, seconds, isFine, speed_scale);
             const own = jointSpeeds(joy, controls, actions, isFine, speed_scale);
             const ownJoints = new Set(actions.flatMap(({ joint }) => joint ?? []));
-            const reach = arm.current?.speeds(velocity, own, ownJoints, joints, target.of, seconds) ?? {};
+            const reach = arm.current?.speeds(view.apply(velocity, actions), own, ownJoints, joints, target.of, seconds) ?? {};
             const speeds = { ...own, ...reach };
             const moved = target.advance(speeds, joints, seconds, stepped);
             stepped = isStep ? Object.keys(reach) : [];
