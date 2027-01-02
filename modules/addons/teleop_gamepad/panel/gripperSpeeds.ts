@@ -14,6 +14,7 @@ const FASTEST_RAD_PER_S = Math.PI / 2;
 const AT_LIMIT_RAD = 1e-3;
 const LIFT_M_PER_S = 0.05;
 const FLOOR_SLACK_M = 0.001;
+const BRAKE_PER_S = 2;
 const HALVINGS = 6;
 const KEPT_STILL = 1e-6;
 const OFF_LINE_WEIGHT = 5;
@@ -91,7 +92,7 @@ export function gripperArm(urdf: string, lowestM: number) {
                 (speed > 0 ? states[i]!.maxValue - angle : angle - states[i]!.minValue) < AT_LIMIT_RAD;
             const otherSpeeds = turning.map(({ urdfName }, i) => {
                 const speed = others[urdfName] ?? 0;
-                return isAtLimit(i, angles[i], speed) ? 0 : speed;
+                return isAtLimit(i, angles[i], speed) ? speed * KEPT_STILL : speed;
             });
             if (velocity.lengthSq() === 0 && otherSpeeds.every((speed) => speed === 0)) return {};
 
@@ -100,7 +101,8 @@ export function gripperArm(urdf: string, lowestM: number) {
             const height = Math.min(point.z, measured.point.z);
             const lowering = moved(columns, otherSpeeds).z;
             const wanted = velocity.clone();
-            wanted.z = Math.max(wanted.z, Math.min(LIFT_M_PER_S, (lowestM - height) / Math.max(seconds, 1e-3)) - lowering);
+            const climb = (lowestM - height) * (height > lowestM ? BRAKE_PER_S : 1 / Math.max(seconds, 1e-3));
+            wanted.z = Math.max(wanted.z, Math.min(LIFT_M_PER_S, climb) - lowering);
             const angleAfter = (speed: number, i: number) =>
                 Math.min(states[i]!.maxValue, Math.max(states[i]!.minValue, angles[i] + speed * seconds));
 
@@ -130,7 +132,7 @@ export function gripperArm(urdf: string, lowestM: number) {
             const arm = armSpeeds();
             const isOwn = turning.map(({ urdfName }) => ownJoints.has(urdfName));
             const all = arm.map((speed, i) => (isOwn[i] ? otherSpeeds[i] : speed));
-            const lowest = Math.min(lowestM - FLOOR_SLACK_M, height) + point.z - height;
+            const lowest = point.z - Math.max(0, height - lowestM + FLOOR_SLACK_M) * Math.min(1, BRAKE_PER_S * seconds);
             const staysAbove = (speeds: number[]) => tipAt(speeds.map(angleAfter)).point.z >= lowest;
             const slowed = (share: number) => all.map((speed, i) => (columns[i].z * speed < 0 ? speed * share : speed));
             const share = largestShare((each) => staysAbove(slowed(each)));

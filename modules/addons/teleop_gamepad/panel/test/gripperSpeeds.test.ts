@@ -114,6 +114,21 @@ test('an arm that hangs under its target stops on its measured height', () => {
     assert.ok(sagging.lowest > LOWEST_M - 0.002, `${sagging.lowest}`);
 });
 
+test('the tool goes down more slowly as its measured height gets near the lowest one', () => {
+    const from = drive(ABOVE_THE_TABLE, new Vector3(0, 0, 0.1), 0.2).angles;
+    const before = tipOf(from).z;
+    const after = drive(from, new Vector3(0, 0, -0.225), TICK_S).tip.z;
+    assert.ok(before - LOWEST_M < 0.03 && after < before, `${before} ${after}`);
+    assert.ok(before - after < (before - LOWEST_M) * 0.11, `${before - after}`);
+});
+
+test('a joint of the wrist pushed against its limit is held there, not let go', () => {
+    const own = new Set(['Elbow', 'Wrist']);
+    const pushed = { Elbow: 90 * DEGREE, Wrist: 1 };
+    const { Wrist } = gripperArm(ARM_URDF, LOWEST_M)!.speeds(new Vector3(), pushed, own, joints(0, -LIMIT, 1.5, LIMIT), at, TICK_S);
+    assert.ok(Wrist > 0 && Wrist < 1e-5, `${Wrist}`);
+});
+
 test('a joint at its limit stays pushed against it, and the others do not take the tool off its line', () => {
     const arm = gripperArm(ARM_URDF, 0)!;
     const states = joints(0, 0.5, 0.5, 0);
