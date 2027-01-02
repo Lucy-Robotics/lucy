@@ -138,7 +138,7 @@ You can pick the backend in the **Backend** section of the Lucy TUI (`lucy`). He
 
 | Backend | Linux | macOS | Windows | Android (experimental) |
 |---------|-------|-------|---------|---------|
-| **Emulator**: no physics, no hardware needed | ✓ | ✓ | ✓ | ✓ |
+| **[Emulator](modules/backends/emulator/README.md)**: no physics, no hardware needed | ✓ | ✓ | ✓ | ✓ |
 | **Hardware**: the real robot | ✓ | ✓ | ✓ | ✓ SO-101 |
 | **Gazebo**: physics simulation | ✓ | ✓ | ✗ | ✗ |
 | **MuJoCo**: physics simulation, with the control chain of the real robot | ✓ | ✓ | not tested yet | ✗ |
