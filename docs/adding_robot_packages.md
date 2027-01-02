@@ -39,7 +39,7 @@ Recommended: `gazebo/` (to run in Gazebo), `joint_preview.launch.py`, `rviz.laun
 
 `control`, `rviz`, `rviz_standalone` and `joint_preview` each call the function of the same name in `lucy_control_supervisor.robot_launch` (`modules/core/supervisor`). Copy them from `so_arm101_urdf`.
 
-Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and generates the ros2_control xacro and `controllers.yaml` into `~/.cache/lucy/robots/<package>/generated/`. The Gazebo backend writes its own files into `~/.cache/lucy/robots/<package>/gazebo/`.
+Nothing generated is committed. At launch, Lucy seeds `~/.local/share/lucy/robots/<package>/hardware/active.yaml` from `robot_definition.yaml` (calibration then writes the limits there) and each backend generates its ros2_control xacro and `controllers.yaml` into `~/.cache/lucy/robots/<package>/<backend>/` (`emulator`, `hardware` or `gazebo`; MuJoCo shares the `hardware` one).
 
 ## 2. Layout
 
@@ -114,14 +114,14 @@ Check it without launching:
 
 ```bash
 pixi run shell
-generate_config --help
+python -m lucy_emulator.stack modules/robots/my_robot_urdf /tmp/my_robot   # robot.urdf, controllers.yaml
 ```
 
 or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot selected.
 
 ### 3.4 Launch files
 
-Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. `control.launch.py` forwards `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` and `ros2_control_file` to `lucy_control_supervisor`.
+Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. `control.launch.py` forwards `urdf_path`, `base_path` and `use_mock_hardware` to `lucy_control_supervisor`.
 
 ### 3.5 Gamepad
 
@@ -205,7 +205,7 @@ pixi run shell              # then: ros2 launch my_robot_urdf joint_preview.laun
 - [ ] `joint_preview` and `pixi run core` work with the new robot
 - [ ] Control Center entry and `conflicts` updated
 - [ ] Xacro smoke test passes (`pixi run test`)
-- [ ] Reference files of the robot written with `LUCY_UPDATE_REFERENCES=1` by both `test_reference_files.py` (`config_generator` and `gazebo`), then read and committed
+- [ ] Reference files of the robot written with `LUCY_UPDATE_REFERENCES=1` by the tests of the `emulator`, `gazebo` and `hardware` backends, then read and committed
 - [ ] No dependency on `lucy_ros2_control_hardware`
 
 ## 6. Troubleshooting

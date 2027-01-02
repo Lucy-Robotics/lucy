@@ -9,8 +9,8 @@ from typing import Any
 from typing import Sequence
 
 import jinja2
+from lucy_config_generator.control_files import CONTROLLERS_YAML
 from lucy_config_generator.data_dir import backend_dir_for
-from lucy_config_generator.definition import generation_source
 from lucy_config_generator.generate import load_control_inputs
 from lucy_config_generator.generate import render_controllers_yaml
 from lucy_config_generator.publish import publish
@@ -19,10 +19,11 @@ from lucy_config_generator.rendering import jinja_env
 from lucy_config_generator.robot_paths import robot_description_paths
 from lucy_config_generator.v1_hardware import control_system
 from lucy_config_generator.v1_hardware import JointLayout
+import yaml
 
 GAZEBO_XACRO = "gazebo.xacro"
 BRIDGE_YAML = "gazebo_bridge.yaml"
-CONTROLLERS_YAML = "controllers.yaml"
+CAMERAS_YAML = "cameras.yaml"
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _GAZEBO_JOINTS = JointLayout(
@@ -146,7 +147,18 @@ def render_gazebo_bridge(
     )
 
 
-def ensure_gazebo_files(config_dir: Path, package_root: Path) -> PublishedFiles:
+def render_cameras(data: dict[str, Any]) -> str:
+    return yaml.safe_dump(
+        [
+            [camera["topic"], camera["compressed_topic"]]
+            for camera in gazebo_bridge_cameras(data)
+        ]
+    )
+
+
+def ensure_gazebo_files(
+    source_text: str, config_dir: Path, package_root: Path
+) -> PublishedFiles:
     urdf_xacro, base_path = robot_description_paths(package_root)
 
     def render(source: Path, output_dir: Path, xacro_args: Sequence[str]) -> None:
@@ -157,6 +169,7 @@ def ensure_gazebo_files(config_dir: Path, package_root: Path) -> PublishedFiles:
                 inputs.data, inputs.board_ids, inputs.urdf_limits, env
             ),
             BRIDGE_YAML: render_gazebo_bridge(inputs.data, env),
+            CAMERAS_YAML: render_cameras(inputs.data),
             CONTROLLERS_YAML: render_controllers_yaml(
                 inputs.data, inputs.board_ids, inputs.extra_joints, env
             ),
@@ -166,9 +179,9 @@ def ensure_gazebo_files(config_dir: Path, package_root: Path) -> PublishedFiles:
 
     return publish(
         backend_dir_for(config_dir, "gazebo"),
-        source_text=generation_source(config_dir, package_root, package_root.name),
+        source_text=source_text,
         package_root=package_root,
         provider_dir=_PACKAGE_DIR,
-        outputs=(GAZEBO_XACRO, BRIDGE_YAML, CONTROLLERS_YAML),
+        outputs=(GAZEBO_XACRO, BRIDGE_YAML, CAMERAS_YAML, CONTROLLERS_YAML),
         render=render,
     )
