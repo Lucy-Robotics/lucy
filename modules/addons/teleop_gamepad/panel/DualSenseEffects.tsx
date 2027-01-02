@@ -19,7 +19,7 @@ const toHex = (colour: Rgb) => `#${colour.map((part) => part.toString(16).padSta
 const toRgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as unknown as Rgb;
 
 const Setting = ({ label, children }: { label: string; children: ReactNode }) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 12px' }}>
         <Text strong style={{ width: 120 }}>{label}</Text>
         {children}
     </div>
