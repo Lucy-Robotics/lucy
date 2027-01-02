@@ -11,6 +11,7 @@ import ROSLIB from 'roslib';
 import { storedVisibility } from '../src/hooks/storedVisibility.ts';
 import { setGhostOpacity, useGhostOpacity } from '../src/hooks/useGhostOpacity.ts';
 import { createJointMoveStore } from '../src/hooks/useJointMove.ts';
+import { setLiveDrag } from '../src/hooks/useLiveDrag.ts';
 import { QuickColorsTab } from '../src/Components/ThemeModal/QuickColorsTab.tsx';
 import { themeService, type QuickColors } from '../src/Services/theme.service.ts';
 import { TEXT_PRIMARY } from '../src/Constants/theme.ts';
@@ -162,7 +163,11 @@ test('moving a joint slider shares the move for the ghost, and letting go commit
         assert.equal(store.get(), null, 'letting go ends the move');
         assert.equal(committed.at(-1)?.[0], 'Elbow', 'letting go commits the value');
         assert.equal(view.container.querySelector('.joint-slider-moving'), null);
+        await act(async () => { setLiveDrag(true); store.move('Elbow', 1.5); });
+        assert.ok(view.container.querySelector('.joint-slider-live'), 'a live slider keeps the colour of a sent goal');
+        assert.equal(view.container.querySelector('.joint-slider-moving'), null);
     } finally {
+        setLiveDrag(false);
         await view.unmount();
     }
 });

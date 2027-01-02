@@ -1029,6 +1029,10 @@ h6 {
   box-shadow: 0 0 0 2px var(--color-ghost, var(--color-text-primary)) !important;
 }
 
+.joint-control-card:has(.joint-slider-live) .slider-hover-value > span {
+  color: var(--color-highlight) !important;
+}
+
 .ant-slider-disabled .ant-slider-handle::after {
   background-color: var(--color-surface-3) !important;
   box-shadow: 0 0 0 2px var(--color-text-muted) !important;

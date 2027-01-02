@@ -22,6 +22,7 @@ import { RobotGhost } from '../Components/RobotGhost';
 import { useGhostRobot } from '../hooks/useGhostRobot';
 import { setGhostVisible, useGhostVisible } from '../hooks/useGhostVisible';
 import { useTeleopGhostVisible } from '../hooks/useTeleopGhostVisible';
+import { setLiveDrag, useLiveDrag } from '../hooks/useLiveDrag';
 import { useGhostOpacity } from '../hooks/useGhostOpacity';
 import { GhostOpacitySlider } from '../Components/GhostOpacitySlider';
 import { LoadingBar } from '../Components/LoadingBar';
@@ -141,13 +142,14 @@ const SwitchRow: React.FC<{
     label: string;
     /** What the switch does: the label alone is a terse all-caps keyword. */
     tooltip: string;
+    choices?: [string, string];
     value: boolean;
     onChange: (value: boolean) => void;
-}> = ({ label, tooltip, value, onChange }) => (
+}> = ({ label, tooltip, choices, value, onChange }) => (
     <Tooltip title={canHover ? tooltip : undefined} placement="left">
         <div style={SWITCH_ROW}>
             <span style={{ color: UI_TEXT_SECONDARY_MUTED }}>{label}</span>
-            <StreamSwitch value={value} onChange={onChange} />
+            <StreamSwitch labelA={choices?.[0]} labelB={choices?.[1]} value={value} onChange={onChange} />
         </div>
     </Tooltip>
 );
@@ -583,13 +585,14 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
     const jointAngles = useHeld(useThrottledJointAngles(isConnected), isHeld);
     const themeColors = useThemeColors3D();
     const motorOverheat = useHeld(useContext(MotorOverheatContext), isHeld);
-    const isAiming = useIsJointMoving();
+    const isLive = useLiveDrag();
+    const isAiming = useIsJointMoving() && !isLive;
     const ghost = useGhostRobot(loading ? null : robot, isAiming ? themeColors.ghost : themeColors.accent);
     const ghostOpacity = useGhostOpacity();
     const targetPose = useHeld(useTargetPose(isConnected), isHeld);
     const isGhostVisible = useGhostVisible();
     const isTeleopGhostVisible = useTeleopGhostVisible();
-    const showGhost = isHandsOn ? isTeleopGhostVisible : isGhostVisible;
+    const showGhost = isAiming || (isHandsOn ? isTeleopGhostVisible : isGhostVisible);
     const isMobile = !AntGrid.useBreakpoint().md;
 
     const [hasRosControl, setHasRosControl] = useState<boolean>(() => {
@@ -844,7 +847,7 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     joints={joints}
                     onJointValueChange={onJointValueChange}
                     controlsRef={controlsRef}
-                    colors={themeColors}
+                    colors={isLive ? { ...themeColors, ghost: themeColors.accent } : themeColors}
                 />
 
                 <CameraFollowController
@@ -998,7 +1001,14 @@ const Robot3DViewer: React.FC<Robot3DViewerProps> = ({
                     </div>
                 )}
 
-                <SwitchRow label="GHOST" tooltip="Show where the robot is heading. Off: the robot moves while you drag." value={isGhostVisible} onChange={setGhostVisible} />
+                <SwitchRow
+                    label="SEND"
+                    tooltip="Release: the robot moves when you let go. Live: it follows your drag."
+                    choices={['RELEASE', 'LIVE']}
+                    value={isLive}
+                    onChange={setLiveDrag}
+                />
+                <SwitchRow label="GHOST" tooltip="Show where the robot is heading" value={isGhostVisible} onChange={setGhostVisible} />
                 <GhostOpacitySlider enabled={isGhostVisible} />
                 <SwitchRow label="WIRE" tooltip="Show the robot as a wireframe" value={wireframe} onChange={setWireframe} />
                 <SwitchRow label="GRID" tooltip="Show the floor grid" value={showGrid} onChange={setShowGrid} />

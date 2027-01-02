@@ -12,7 +12,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { fakeRosConnection } from './fakeRosConnection.ts';
 import { createJointMoveStore } from '../src/hooks/useJointMove.ts';
 import { LIVE_STEP_MS, useLiveJointMove } from '../src/hooks/useLiveJointMove.ts';
-import { setGhostVisible } from '../src/hooks/useGhostVisible.ts';
+import { setLiveDrag } from '../src/hooks/useLiveDrag.ts';
 import { ControlModeHandler } from '../src/Services/ros/handlers/ControlMode.handler.ts';
 import { COMMAND_DURATION_MS } from '../src/Services/ros/handlers/JointState.handler.ts';
 import { overheatMock } from '../src/Services/overheatMock.ts';
@@ -106,12 +106,12 @@ async function renderPage() {
         await page.unmount();
         await ros.setConnection('disconnected');
         overheatMock.clear();
-        setGhostVisible(true);
+        setLiveDrag(false);
     };
     return { page, slider, mouse, give, commands, close };
 }
 
-test('with the ghost on, the robot waits for the release', async () => {
+test('on release, the robot waits for the end of the drag', async () => {
     const { slider, mouse, commands, close } = await renderPage();
     try {
         await mouse('mousedown', slider('Elbow').querySelector('.ant-slider-handle')!, 100);
@@ -125,10 +125,10 @@ test('with the ghost on, the robot waits for the release', async () => {
     }
 });
 
-test('with the ghost off, the dragged joint follows, as a release would, and the others keep their target', async () => {
+test('live, the dragged joint follows, as a release would, and the others keep their target', async () => {
     const { slider, mouse, commands, close } = await renderPage();
     try {
-        await act(async () => setGhostVisible(false));
+        await act(async () => setLiveDrag(true));
         await mouse('mousedown', slider('Elbow').querySelector('.ant-slider-handle')!, 100);
         await mouse('mousemove', document, 120);
         assert.deepEqual(commands().at(-1), { Pitch: 0.2, Elbow: 0.2, ms: COMMAND_DURATION_MS });
@@ -146,7 +146,7 @@ test('with the ghost off, the dragged joint follows, as a release would, and the
 test('control lost during a drag stops the robot there, even once control is back', async () => {
     const { slider, mouse, give, commands, close } = await renderPage();
     try {
-        await act(async () => setGhostVisible(false));
+        await act(async () => setLiveDrag(true));
         await mouse('mousedown', slider('Elbow').querySelector('.ant-slider-handle')!, 100);
         await mouse('mousemove', document, 120);
         await act(() => wait(LIVE_STEP_MS * 1.5));
@@ -170,7 +170,7 @@ test('control lost during a drag stops the robot there, even once control is bac
 test('a joint whose motor is off for overheating does not follow the drag', async () => {
     const { slider, mouse, commands, close } = await renderPage();
     try {
-        await act(async () => setGhostVisible(false));
+        await act(async () => setLiveDrag(true));
         await act(async () => overheatMock.set('Elbow', 90));
         await act(() => wait(600));
         const before = commands().length;
