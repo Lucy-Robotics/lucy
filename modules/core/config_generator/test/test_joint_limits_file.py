@@ -4,9 +4,9 @@
 
 from pathlib import PureWindowsPath
 
-from lucy_config_generator import ensure
-from lucy_config_generator.ensure import read_stock_limits
-from lucy_config_generator.ensure import write_joint_limits
+from lucy_config_generator import joint_limits
+from lucy_config_generator.joint_limits import read_stock_limits
+from lucy_config_generator.joint_limits import write_joint_limits
 from lucy_config_generator.robot_paths import STOCK_LIMITS_REL
 import pytest
 import yaml
@@ -74,7 +74,7 @@ def test_robot_without_stock_limits_drops_the_stale_file(tmp_path):
 def test_joint_limits_arg_has_no_backslash_for_the_xacro_python_expression(
     monkeypatch, package
 ):
-    monkeypatch.setattr(ensure, "atomic_write_text", lambda path, text: None)
+    monkeypatch.setattr(joint_limits, "atomic_write_text", lambda path, text: None)
     out = PureWindowsPath(r"C:\Users\lucy\joint_limits.yaml")
     assert write_joint_limits(out, package, {"actuators": [ACTUATOR]}) == [
         "joint_limits_file:=C:/Users/lucy/joint_limits.yaml"
