@@ -186,7 +186,7 @@
             "control": true,
             "name": "/*/joint_trajectory",
             "type": "trajectory_msgs/msg/JointTrajectory",
-            "access": "publish"
+            "access": "both"
           },
           {
             "control": true,
@@ -971,6 +971,8 @@
   "profiles": {
     "minimal": [
       "core",
+      "lucy",
+      "control_panel",
       "emulator",
       "so_arm101_urdf"
     ],

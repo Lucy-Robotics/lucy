@@ -49,7 +49,9 @@ const ConfigurationTabs = () => {
     const headerHeight = useContext(HeaderHeightContext);
     const screenPadding = getScreenPadding(Grid.useBreakpoint());
     const { simulated, emulated } = useActiveHardwareRos();
-    const { modules } = useRobotInstancesContext();
+    const { modules, isAnotherLucy } = useRobotInstancesContext();
+
+    if (isAnotherLucy) return <Navigate to={ROUTES.control} replace />;
 
     if (emulated) {
         const teaser = askedToCalibrate && calibrationTeaser(robotLabel(robotPackage, moduleNames(modules)), session.supported !== false, true);

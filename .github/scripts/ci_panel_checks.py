@@ -9,6 +9,7 @@ import time
 
 from ci_panel_viewer import WEBGL_RENDERER, check_viewer, check_viewer_follows, watch_model
 from ci_stack import PANEL_PORT, ROOT, Ros, diff, log
+from ci_two_clients import ROBOT as TWO_CLIENTS_ROBOT, check_two_clients
 
 MOVED_RAD = 0.05
 SAME_RAD = 0.02
@@ -104,6 +105,8 @@ def exercise_panel(ros: Ros, robot: str) -> None:
             # software GL freezes the page's own heartbeat
             ros.backup_heartbeat = sys.platform != "linux"
             drive_panel(page, ros)
+            if os.environ.get("LUCY_E2E_TWO_CLIENTS") == "true" and robot == TWO_CLIENTS_ROBOT:
+                check_two_clients(page, ros, ros.wait_settled(), lambda: drag_slider(page, 0, 0.8), PAGE_TIMEOUT_S)
         finally:
             ros.backup_heartbeat = False
             shot.parent.mkdir(exist_ok=True)
