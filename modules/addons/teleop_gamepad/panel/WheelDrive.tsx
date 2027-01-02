@@ -38,7 +38,7 @@ export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
         <Card
             size="small"
             title="Wheel drive"
-            extra={<GamepadStatusIcon gamepad={gamepad?.id ?? null} inControl={isSending} boostHeld={boostHeld} />}
+            extra={<GamepadStatusIcon gamepad={gamepad?.id ?? null} boostHeld={boostHeld} />}
         >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <Text>Max speed {status ? `${maxSpeed.toFixed(1)} m/s` : '-'}</Text>

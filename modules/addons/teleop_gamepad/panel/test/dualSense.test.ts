@@ -4,12 +4,17 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
+import type { ControlPage } from '@panel/features/panelModules.ts';
 import { DualSensePanel } from '../DualSensePanel.tsx';
 import { effectsReport, isDualSenseId } from '../dualsenseReport.ts';
 import { readSensors, tilt } from '../sensorsReport.ts';
+import gamepad from '../index.tsx';
+import { TEST_EFFECTS, withValue } from '../triggerEffects.ts';
 import { GamepadSettings } from '../GamepadSettings.tsx';
 import type { GamepadStatus } from '../gamepadNode.ts';
 
+const axis = { axis: 0, invert: false, deadzone: 0 };
+const CONTROLS = { deadman: 9, throttle: axis, steering: axis, reverse: null, boost: null, speed_up: null, speed_down: null, stop: null, navigation_toggle: null };
 const DUALSENSE_ID = 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)';
 
 globalThis.requestAnimationFrame = (frame) => setTimeout(() => frame(0), 0) as unknown as number;
@@ -28,6 +33,8 @@ function touch(report: DataView, x: number, y: number, start = 0) {
     [0x01, x & 0xff, (x >> 8) | ((y & 0x0f) << 4), y >> 4].forEach((byte, i) => report.setUint8(start + 32 + i, byte));
     return report;
 }
+
+const ACTIONS = [{ action: 'stop', input: 'button', label: 'Stop', hint: '' }];
 
 function plugDualSense(t: TestContext, { granted = true } = {}) {
     const sent: Uint8Array[] = [];
@@ -51,6 +58,36 @@ function plugDualSense(t: TestContext, { granted = true } = {}) {
     });
     return { sent, report, plug, device, hid };
 }
+
+function Page({ isSending }: { isSending: boolean }) {
+    const { railItem, window: settings } = gamepad.useWindow({ isSending } as ControlPage);
+    return React.createElement(React.Fragment, null, React.createElement('button', { 'data-rail': true, onClick: railItem.onClick }), settings);
+}
+
+async function openPage(t: TestContext, { isSending = false, granted = true, opened = true } = {}) {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    const dualSense = plugDualSense(t, { granted });
+    const ros = fakeRosConnection();
+    await ros.setConnection('connected');
+    const mounted = await render(React.createElement(Page, { isSending }));
+    await ros.receive('/lucy/teleop_gamepad/status', { controller: 'playstation', controls: CONTROLS, actions: ACTIONS });
+    const toggle = () => act(async () => mounted.container.querySelector<HTMLButtonElement>('[data-rail]')!.click());
+    if (opened) await toggle();
+    t.after(async () => {
+        await mounted.unmount();
+        await ros.setConnection('disconnected');
+        Reflect.deleteProperty(document, 'hidden');
+    });
+    return {
+        ...dualSense, ros, toggle, unmount: mounted.unmount,
+        container: document.querySelector<HTMLElement>('.lucy-movable-modal')!,
+        control: (next: boolean) => mounted.rerender(React.createElement(Page, { isSending: next })),
+        lights: () => dualSense.sent.splice(0).filter((data) => data[1] & 0x04).map((data) => [...data.subarray(44, 47)]),
+    };
+}
+
+const connectButton = ({ container }: { container: HTMLElement }) =>
+    [...container.querySelectorAll('button')].find(({ textContent }) => textContent === 'Connect the DualSense');
 
 const choose = (view: { container: HTMLElement }, group: string, label: string) => act(async () => {
     [...view.container.querySelectorAll<HTMLElement>(`[aria-label="${group}"] label`)]
@@ -99,23 +136,22 @@ test('without WebHID the panel only says where it works', async () => {
 });
 
 test('a click connects the DualSense, then the touchpad shows the finger and the click', async (t) => {
-    const { report } = plugDualSense(t, { granted: false });
-    const view = await render(React.createElement(DualSensePanel));
-    await act(async () => view.container.querySelector('button')!.click());
+    const view = await openPage(t, { granted: false });
+    const { report } = view;
+    await act(async () => connectButton(view)!.click());
     await report(touch(inputReport(), 1000, 500));
     assert.equal(view.container.querySelector('[data-finger]')!.getAttribute('cx'), '1000');
     assert.equal(view.container.querySelector('[aria-label="Touchpad pressed"]'), null);
     await report(inputReport({ clicked: true }));
     assert.equal(view.container.querySelector('[data-finger]'), null);
     assert.ok(view.container.querySelector('[aria-label="Touchpad pressed"]'));
-    await view.unmount();
 });
 
 test('a DualSense that does not open says so by the button, and closing the window of the browser says nothing', async (t) => {
-    const { device, hid } = plugDualSense(t, { granted: false });
+    const view = await openPage(t, { granted: false });
+    const { device, hid } = view;
     const { open } = device;
-    const view = await render(React.createElement(DualSensePanel));
-    const click = () => act(async () => view.container.querySelector('button')!.click());
+    const click = () => act(async () => connectButton(view)!.click());
     hid.requestDevice = async () => [];
     await click();
     assert.doesNotMatch(view.container.textContent!, /Not connected/);
@@ -126,45 +162,49 @@ test('a DualSense that does not open says so by the button, and closing the wind
     device.open = open;
     await click();
     assert.ok(view.container.querySelector('[aria-label="Touchpad"]'));
-    await view.unmount();
 });
 
 test('the triggers and the lights follow the choices and are released on closing', async (t) => {
-    const { sent } = plugDualSense(t);
-    const view = await render(React.createElement(DualSensePanel));
+    const view = await openPage(t);
+    const { sent } = view;
     await choose(view, 'L2', 'Click');
     await choose(view, 'R2', 'Stiff');
     await choose(view, 'Player lights', '1');
     const chosen = sent.at(-1)!;
-    assert.deepEqual([chosen[21], chosen[10], chosen[43]], [0x25, 0x01, 0b00100]);
-    await view.unmount();
-    const released = sent.at(-1)!;
+    assert.deepEqual([chosen[21], chosen[10], chosen[43]], [0x25, 0x21, 0b00100]);
+    await view.toggle();
+    const released = sent.findLast((data) => data[0])!;
     assert.equal(released[0] & 0x0c, 0x0c);
     assert.deepEqual([released[21], released[10], released[43]], [0, 0, 0]);
 });
 
+test('closing the page frees the triggers', async (t) => {
+    const page = await openPage(t);
+    await choose(page, 'R2', 'Buzz');
+    assert.equal(page.sent.at(-1)![10], 0x26);
+    page.sent.length = 0;
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.ok(page.sent.some((data) => (data[0] & 0x0c) === 0x0c && data[10] === 0));
+});
+
 test('opening the panel leaves the lights and the triggers as they are until a setting is chosen', async (t) => {
-    const { sent } = plugDualSense(t);
-    const view = await render(React.createElement(DualSensePanel));
+    const view = await openPage(t);
+    const { sent } = view;
     assert.ok(view.container.querySelector('[aria-label="Touchpad"]'));
-    await view.unmount();
-    assert.deepEqual(sent, []);
+    await view.toggle();
+    assert.deepEqual(sent.filter((data) => data[0] || data[1] !== 0x04), []);
 });
 
 test('an unplugged DualSense leaves the panel, and comes back by itself', async (t) => {
-    const { plug } = plugDualSense(t);
-    const view = await render(React.createElement(DualSensePanel));
+    const view = await openPage(t);
+    const { plug } = view;
     const touchpad = () => view.container.querySelector('[aria-label="Touchpad"]');
     assert.ok(touchpad());
     await plug(false);
     assert.equal(touchpad(), null);
     await plug(true);
     assert.ok(touchpad());
-    await view.unmount();
 });
-
-const axis = { axis: 0, invert: false, deadzone: 0 };
-const CONTROLS = { deadman: 9, throttle: axis, steering: axis, reverse: null, boost: null, speed_up: null, speed_down: null, stop: null, navigation_toggle: null };
 
 async function openVibration(t: TestContext, { canReset = true } = {}) {
     t.mock.timers.enable({ apis: ['setInterval'] });
@@ -188,7 +228,7 @@ async function openVibration(t: TestContext, { canReset = true } = {}) {
         document.dispatchEvent(new window.Event('visibilitychange'));
     });
     await showPage(true);
-    const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls: CONTROLS } as unknown as GamepadStatus }));
+    const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls: CONTROLS, actions: ACTIONS } as unknown as GamepadStatus }));
     t.after(async () => {
         await view.unmount();
         await ros.setConnection('disconnected');
@@ -276,4 +316,115 @@ test('Vibrate waits, greyed, while the browser hides a connected DualSense', asy
     await page.see(false);
     await plug(false);
     assert.equal(page.button(), undefined);
+});
+
+const BLUE = [0, 0, 255];
+const GREEN = [0, 255, 65];
+
+test('the light is blue when connected and green while this panel has control, the window closed', async (t) => {
+    const page = await openPage(t, { opened: false });
+    assert.deepEqual(page.lights(), [BLUE]);
+    await page.control(true);
+    assert.deepEqual(page.lights(), [GREEN]);
+    await page.control(false);
+    assert.deepEqual(page.lights(), [BLUE]);
+    await page.control(true);
+    page.lights();
+    await page.plug(false);
+    page.lights();
+    await page.plug(true);
+    assert.deepEqual(page.lights(), [GREEN]);
+});
+
+test('the light is never left green by a page that closes', async (t) => {
+    const page = await openPage(t, { isSending: true, opened: false });
+    assert.deepEqual(page.lights().at(-1), GREEN);
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.deepEqual(page.lights(), [BLUE]);
+    await page.unmount();
+    assert.deepEqual(page.lights(), [BLUE]);
+});
+
+test('the light is sent again when the page is shown, over what another program set', async (t) => {
+    const page = await openPage(t, { isSending: true, opened: false });
+    page.lights();
+    const show = (hidden: boolean) => act(async () => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+        document.dispatchEvent(new window.Event('visibilitychange'));
+    });
+    await show(true);
+    assert.deepEqual(page.lights(), []);
+    await show(false);
+    assert.deepEqual(page.lights(), [GREEN]);
+});
+
+test('the light is sent once more after the other programs have set theirs', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const page = await openPage(t, { opened: false });
+    await page.control(true);
+    page.lights();
+    await act(async () => t.mock.timers.tick(12_000));
+    assert.deepEqual(page.lights(), [GREEN]);
+    await act(async () => t.mock.timers.tick(60_000));
+    assert.deepEqual(page.lights(), []);
+});
+
+test('the picker starts from the light of the moment, and its colour lasts as long as the window', async (t) => {
+    const page = await openPage(t, { isSending: true });
+    const picker = page.container.querySelector<HTMLInputElement>('input[type="color"]')!;
+    assert.equal(picker.value, '#00ff41');
+    page.lights();
+    await act(async () => {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(picker, '#ff00aa');
+        picker.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    assert.deepEqual(page.lights(), [[255, 0, 170]]);
+    await page.control(false);
+    assert.deepEqual(page.lights(), [[255, 0, 170]]);
+    await page.toggle();
+    assert.deepEqual(page.lights(), [BLUE]);
+});
+
+test('a message for the lights leaves the triggers alone', () => {
+    const { data } = effectsReport({ colour: [0, 255, 65] }, false);
+    assert.deepEqual([data[0], data[1]], [0, 0x04]);
+});
+
+test('each trigger effect is written as the firmware reads it', () => {
+    const bytes = (id: string, ...values: number[]) => TEST_EFFECTS.find((effect) => effect.id === id)!.bytes(...values);
+    assert.deepEqual(bytes('stiff', 9, 1), [0x21, 0x00, 0x02, 0, 0, 0, 0]);
+    assert.deepEqual(bytes('stiff', 0, 8), [0x21, 0xff, 0x03, 0xff, 0xff, 0xff, 0x3f]);
+    assert.deepEqual(bytes('click', 2, 5, 8), [0x25, 0x24, 0x00, 7]);
+    assert.deepEqual(bytes('bow', 0, 8, 1, 8), [0x22, 0x01, 0x01, 0b111000, 0]);
+    assert.deepEqual(bytes('buzz', 8, 2, 30), [0x26, 0x00, 0x03, 0, 0, 0, 0b00001001, 0, 0, 30]);
+});
+
+test('the end of an effect stays after its start, whichever moves', () => {
+    const click = TEST_EFFECTS.find(({ id }) => id === 'click')!;
+    assert.deepEqual(withValue(click, [2, 5, 8], 0, 7), [7, 8, 8]);
+    assert.deepEqual(withValue(click, [6, 8, 8], 1, 3), [2, 3, 8]);
+    assert.deepEqual(withValue(click, [2, 5, 8], 2, 1), [2, 5, 1]);
+});
+
+test('a slider of the chosen effect is felt at once and moves its mark on the gauge', async (t) => {
+    const page = await openPage(t);
+    await page.ros.receiveMessage('/joy', { axes: [0, 0, 0, 0, 0, 0], buttons: Array(15).fill(0) });
+    const marks = () => [...page.container.querySelectorAll('[data-mark]')].map((mark) => Number(mark.getAttribute('x')));
+    assert.equal(page.container.querySelector('[aria-label="R2 start"]'), null);
+    await choose(page, 'R2', 'Click');
+    const before = marks();
+    assert.equal(before.length, 2);
+    await act(async () => {
+        page.container.querySelector('[role="slider"][aria-label="R2 start"]')!
+            .dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true }));
+    });
+    assert.deepEqual([...page.sent.at(-1)!.subarray(10, 14)], [0x25, 0x28, 0x00, 7]);
+    assert.ok(marks()[0] > before[0]);
+    await choose(page, 'R2', 'Free');
+    assert.deepEqual(marks(), []);
+    await choose(page, 'L2', 'Stiff');
+    assert.equal(marks().length, 1);
+    await page.plug(false);
+    await page.plug(true);
+    assert.deepEqual(marks(), []);
 });
