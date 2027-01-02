@@ -176,6 +176,11 @@ toggles, `.chamfer-box`) is driven by four variables: `--chamfer` (cut size), `-
 Utilities: `.chamfer-box[-xs|-sm|-md|-lg|-modal]`, `.hud-corners`, `.hud-corners-hover`,
 `.section-label`.
 
+Chrome and Safari cut the corners with `corner-shape: bevel`. Without it (Firefox), the
+`@supports not` blocks paint the same frame with gradients. A focused element thickens its
+frame with `--strokes: 2`, never with a `box-shadow` or an `outline`. A mask keeps the
+content inside the cut, except on the joint cards: around moving sliders it doubles the CPU.
+
 ---
 
 ### Template Utilities
