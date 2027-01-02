@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 
 from lucy_mujoco.scene import build_model
 from lucy_mujoco.scene import firmware_figures
+from lucy_mujoco.scene import NO_LIMIT
 from lucy_mujoco.scene import released_dynamics
 from lucy_mujoco.scene import stall_and_no_load_amps
 from lucy_mujoco.scene_restart import SceneRestart
@@ -94,7 +95,8 @@ class Simulation:
         )
         self._ramp_speeds[servos] *= ~waking
         self._goals[servos] = group.joint_angles(servo_angles)
-        is_limited = (servo_speeds > NO_SPEED_LIMIT) & ~np.isnan(self._load_per_rad[servos])
+        obeys_speed = self._goal_speed[servos] < NO_LIMIT
+        is_limited = (servo_speeds > NO_SPEED_LIMIT) & obeys_speed
         self._speed_limits[servos] = np.minimum(
             self._goal_speed[servos],
             np.where(is_limited, servo_speeds * np.abs(group.gain), np.inf),
