@@ -40,7 +40,7 @@ interface Notice {
 
 const Part = ({ title, width, children }: { title: string; width: string; children: ReactNode }) => (
     <section aria-label={title} style={{ flex: `1 1 ${width}`, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <Divider orientation="left" orientationMargin={0} style={{ margin: 0 }}>{title}</Divider>
+        <Divider titlePlacement="left" style={{ margin: 0 }} styles={{ content: { margin: 0 } }}>{title}</Divider>
         {children}
     </section>
 );
@@ -94,7 +94,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
     };
 
     if (!mapping) {
-        return <Alert type="info" showIcon message="Waiting for the teleop_gamepad node on the robot." />;
+        return <Alert type="info" showIcon title="Waiting for the teleop_gamepad node on the robot." />;
     }
 
     const vibration = showVibration && <VibrationTest ready={!!seen} />;
@@ -130,7 +130,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
             {showDualSense && <DualSensePanel />}
             {!joy && <Text type="secondary">No gamepad yet: plug it in or pair it, then press a button.</Text>}
             {source === 'browser' && seen && !seen.standard && (
-                <Alert type="warning" showIcon message={`${seen.id}: unknown layout, its raw indices are shown and bound.`} />
+                <Alert type="warning" showIcon title={`${seen.id}: unknown layout, its raw indices are shown and bound.`} />
             )}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px' }}>
                 {(joy || device) && (
@@ -188,7 +188,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                                 );
                             })}
                         </div>
-                        {notice && <Alert type={notice.type} showIcon message={notice.text} />}
+                        {notice && <Alert type={notice.type} showIcon title={notice.text} />}
                         <Space wrap style={{ justifyContent: 'flex-end' }}>
                             <Button type="primary" loading={saving} disabled={!draft} onClick={() => apply(mapping, mapping.controller)}>
                                 Save

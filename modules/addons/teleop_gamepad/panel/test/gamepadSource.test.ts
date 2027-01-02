@@ -62,7 +62,7 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
             [...view.container.querySelectorAll('button')].find((button) => button.textContent === label)!.click();
         }),
         chooseLayout: async (name: string) => {
-            const select = view.container.querySelector<HTMLElement>('.ant-select-selector')!;
+            const select = view.container.querySelector<HTMLElement>('.ant-select')!;
             await act(async () => { select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
             const option = [...document.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((item) => item.textContent === name)!;
             await act(async () => option.click());
