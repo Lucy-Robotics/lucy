@@ -67,11 +67,14 @@ export const Navigation: React.FC = () => {
     const hasConfiguration = described && !emulated && !isAnotherLucy && !isSwitchHeld;
 
     const compact = !screens.xl;
+    const pages = navigationItems.filter(({ to }) => hasConfiguration || to !== ROUTES.robotConfiguration);
+
+    if (pages.length < 2) return null;
 
     return (
         <nav style={{ display: 'flex', justifyContent: screens.md ? 'center' : 'flex-start', gridColumn: 2 }}>
             <Space size={8}>
-                {navigationItems.filter(({ to }) => hasConfiguration || to !== ROUTES.robotConfiguration).map(item => (
+                {pages.map(item => (
                     <NavItem key={item.to} {...item} compact={compact} />
                 ))}
             </Space>

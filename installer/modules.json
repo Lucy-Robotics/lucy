@@ -642,7 +642,7 @@
         "core"
       ],
       "when": {},
-      "default": true,
+      "default": false,
       "packages": [],
       "panel": true,
       "pixi_feature": false,
@@ -983,7 +983,6 @@
       "poses",
       "random",
       "reset",
-      "sensors",
       "teleop_hand",
       "so_arm101_urdf",
       "hardware"
