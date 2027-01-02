@@ -39,7 +39,7 @@ async function openWindow(t: TestContext, { plugged = null as string | null, con
     localStorage.clear();
     drivingSource({ car: false, browser: true });
     if (plugged) await plug(plugged);
-    const status = { controller, controls: CONTROLS } as unknown as GamepadStatus;
+    const status = { controller, controls: CONTROLS, actions: [{ action: 'stop', input: 'button', label: 'Stop', hint: '' }] } as unknown as GamepadStatus;
     let view = await render(React.createElement(GamepadSettings, { status }));
     t.after(async () => {
         await view.unmount();

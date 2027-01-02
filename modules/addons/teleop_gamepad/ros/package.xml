@@ -3,14 +3,16 @@
 <package format="3">
   <name>lucy_teleop_gamepad</name>
   <version>0.0.0</version>
-  <description>Gamepad teleoperation: drives a car-like robot on /drive from a gamepad on /joy.</description>
+  <description>Gamepad teleoperation: controls the robot with the buttons its module describes.</description>
   <maintainer email="contact@lucy-robotics.com">Lucy Robotics Team</maintainer>
   <license>GPL-3.0</license>
 
   <exec_depend>ackermann_msgs</exec_depend>
   <exec_depend>joy</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>lucy_calibration</exec_depend>
   <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>

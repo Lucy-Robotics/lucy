@@ -18,7 +18,7 @@ Meshes are converted by `tools/mesh_tools`. CI runs its tests with `npm ci` and 
 
 - `<robot>/description`: xacro entry and robot parts, meshes; `inmoov_i2_urdf` also has `ros2_control`
 - `<robot>/description/robot_description/meshes`: STL files and their `full/` and `light/` GLB copies
-- `<robot>/config`: `control.launch.yaml`, RViz layout, and `robot_definition.yaml` (not in `inmoov_i2_urdf`)
+- `<robot>/config`: `control.launch.yaml`, `gamepad.yaml` (what a gamepad does on the robot), RViz layout, and `robot_definition.yaml` (not in `inmoov_i2_urdf`)
 - `<robot>/config/hardware`: hardware YAML, calibration profile (`inmoov_i2_urdf` has `active.yaml` and `configs`)
 - `<robot>/module.toml`: module manifest, read by the installer tools
 - `<robot>/gazebo`: physics tags, camera pose and physics engine for the Gazebo backend

@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { robotIsHere, type GamepadStatus } from './gamepadNode.ts';
+import { robotIsHere, type DriveStatus } from './gamepadNode.ts';
 import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy, type DriveFractions } from './panelJoy.ts';
 import { drivingSource, useChosenSource } from './gamepadSource.ts';
 import { useDrivePaused } from './settingsOpen.ts';
@@ -32,7 +32,7 @@ function useLinger(active: boolean, ms: number) {
 }
 
 /** The drive pad or the keyboard while held, else this computer's gamepad, published while driving is allowed. */
-export function usePanelDrive(status: GamepadStatus | null, allowed: boolean) {
+export function usePanelDrive(status: DriveStatus | null, allowed: boolean) {
     const pageVisible = usePageVisible();
     const paused = useDrivePaused();
     const live = allowed && pageVisible && !paused && !!status?.controls;

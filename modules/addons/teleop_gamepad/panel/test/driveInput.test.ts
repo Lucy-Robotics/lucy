@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Controls } from '../bindings.ts';
 import { isShortcut, rampDrive, REST, type DriveKey } from '../driveKeys.ts';
 import { padFractions } from '../drivePad.ts';
 import { joyFromGamepad, type GamepadSnapshot } from '../joyFromGamepad.ts';
-import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy } from '../panelJoy.ts';
+import { commandFromJoy, fractionsFromJoy, joyFromFractions, releasedJoy, type DriveControls } from '../panelJoy.ts';
 
-const CONTROLS: Controls = {
+const CONTROLS: DriveControls = {
     deadman: 5,
     throttle: { axis: 1, invert: false, deadzone: 0.05 },
     steering: { axis: 3, invert: false, deadzone: 0.05 },
@@ -17,7 +16,7 @@ const CONTROLS: Controls = {
     stop: 1,
     navigation_toggle: null,
 };
-const ROCKET: Controls = {
+const ROCKET: DriveControls = {
     ...CONTROLS,
     deadman: 9,
     throttle: { axis: 5, invert: false, deadzone: 0.08 },

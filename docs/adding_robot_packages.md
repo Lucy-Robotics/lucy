@@ -123,7 +123,22 @@ or use Control Panel **VALIDATE → ACTIVATE → RELOAD** with the new robot sel
 
 Copy them from `so_arm101_urdf` and replace the package name, the entry xacro and the RViz config. `control.launch.py` forwards `urdf_path`, `base_path` and `use_mock_hardware` to `lucy_control_supervisor`.
 
-### 3.5 Gazebo
+### 3.5 Gamepad
+
+`config/gamepad.yaml` lists what a gamepad does on this robot, for the [teleop_gamepad](../modules/addons/teleop_gamepad/README.md) addon. Without it, GAMEPAD says the robot has no gamepad controls. For a robot on wheels, with the values of [robocar_urdf](../modules/robots/robocar_urdf/config/gamepad.yaml):
+
+```yaml
+drive: {max_speed: 4.0, max_reverse: 0.8, boost_speed: 4.0, max_steering: 0.34}
+actions:
+  - {action: deadman, input: button, label: Deadman, hint: Hold to drive., required: true}
+  - {action: throttle, input: axis, label: Throttle, hint: Forward and backward., required: true}
+  - {action: steering, input: axis, label: Steering, hint: Left and right., required: true}
+defaults: {deadman: 9, throttle: {axis: 1}, steering: {axis: 0}}
+```
+
+`label` and `hint` are shown in GAMEPAD, where the user rebinds each action. Buttons and axes are numbered as `game_controller_node` does, on every gamepad; `generic_defaults` may give other ones for a gamepad with an unknown layout.
+
+### 3.6 Gazebo
 
 The robot package has no launch file, world or plugin for Gazebo: `modules/backends/gazebo` owns them. The robot only provides two files, and without them lucyd refuses to simulate it:
 
@@ -137,7 +152,7 @@ pixi run lucyctl -- start lucy.simulation@my_robot_urdf:cube    # another world 
 
 A world is an SDF file of `modules/backends/gazebo/worlds`, available to every robot. Copy `default.sdf` to keep the world name `default`, the `camera` model and the physics plugin the backend relies on.
 
-### 3.6 Control Center entry
+### 3.7 Control Center entry
 
 Add a modifier to [launcher/config/launcher_config.json](../launcher/config/launcher_config.json) (or to `launcher_config.json.local` while you iterate):
 
@@ -156,7 +171,7 @@ Add a modifier to [launcher/config/launcher_config.json](../launcher/config/laun
 
 The entry has no `name`: the launcher takes it from the robot's `module.toml`. Add `robot_my_robot` to the `conflicts` of the other robot entries so only one robot is selected.
 
-### 3.7 Build and check
+### 3.8 Build and check
 
 ```bash
 pixi run build

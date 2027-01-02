@@ -1,6 +1,8 @@
 # teleop_gamepad
 
-Drives a car-like robot on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
+Controls the robot with the gamepad actions its module describes in [`config/gamepad.yaml`](../../../docs/adding_robot_packages.md#35-gamepad). A robot without that file has no gamepad controls, and GAMEPAD says so.
+
+A robot with a `drive` block drives on `/drive` from a gamepad on `/joy` or from the control panel, while a control panel holds Control Robot: taking control arms the drive, releasing it disarms it. A gamepad on the robot drives only then too.
 
 The addon starts `game_controller_node` with Lucy, so a gamepad plugged into the machine running Lucy publishes `/joy` on any robot that takes the addon.
 It reads every known gamepad in the same button order on Linux, macOS and Windows, and skips a gamepad SDL does not know with a warning.
@@ -18,7 +20,7 @@ While it is open, the control panel does not drive the car.
 To rebind an action, click Rebind and press the button, or move the axis, within 5 s: Esc or Cancel keeps the old binding.
 A button already used by another action is swapped with it, like in games, and the deadman can never be left unbound.
 Throttle, reverse and steering each have an invert switch and a deadzone.
-Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/gamepad.json` across restarts, and Reset to defaults restores the controller's defaults.
+Save applies the mapping on the robot and keeps it in `~/.local/state/lucy/gamepad/<robot>.json` across restarts, and Reset to defaults restores the controller's defaults.
 Saving stops the car: release the deadman before driving again.
 
 ## DualSense
@@ -61,7 +63,7 @@ A source silent for 0.2 s is ignored and stops the car, so a frozen tab or a dro
 When the link comes back, the inputs it held back for over 0.2 s count as the deadman released: the car never replays them.
 The panel sends one released message when the tab is hidden, the window loses focus or its gamepad disconnects.
 
-## Actions
+## Actions of a robot that drives
 
 - Deadman (LB or L1 by default): hold it to drive. It also publishes the mux lock `drive_enable`, so nothing else on `/drive` or `/nav_drive` moves the robot while it is released.
 - Throttle and reverse (right and left triggers by default) and steering (left stick), as in Rocket League. With Reverse cleared, the throttle is a stick: up is forward, down is backward. The defaults of "Any gamepad" start that way.

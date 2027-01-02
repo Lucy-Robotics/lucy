@@ -5,7 +5,7 @@
 
 import { Button, Slider, Space, Switch, Tag, Tooltip, Typography } from 'antd';
 import { TOOLTIP_Z_INDEX } from './tooltip.ts';
-import { isAxisAction, type ActionInfo, type AxisBinding } from './bindings.ts';
+import type { ActionInfo, AxisBinding } from './bindings.ts';
 
 const { Text } = Typography;
 
@@ -34,7 +34,7 @@ export function BindingRow({ info, binding, isPressed, capturing, onRebind, onCa
                 </Tooltip>
             </div>
             <Tag color={capturing ? 'processing' : isPressed ? 'success' : binding ? 'default' : undefined} style={{ minWidth: 110 }}>
-                {capturing ? (isAxisAction(info.action) ? 'Move an axis...' : 'Press a button...') : binding ?? 'Unbound'}
+                {capturing ? (info.input === 'axis' ? 'Move an axis...' : 'Press a button...') : binding ?? 'Unbound'}
             </Tag>
             <Space>
                 {capturing

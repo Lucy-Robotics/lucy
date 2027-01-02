@@ -4,23 +4,29 @@
 
 import json
 
-from lucy_teleop_gamepad.controls import GENERIC_DEFAULTS
+from car import CAR
 from lucy_teleop_gamepad.controls import load_settings
-from lucy_teleop_gamepad.controls import parse_controls
+from lucy_teleop_gamepad.controls import parse_controls as _parse
 from lucy_teleop_gamepad.controls import pressed
-from lucy_teleop_gamepad.controls import PROFILE_DEFAULTS
 from lucy_teleop_gamepad.controls import save_settings
-from lucy_teleop_gamepad.controls import settings_file
+from lucy_teleop_gamepad.controls import settings_files
 from lucy_teleop_gamepad.controls import step_speed_scale
 import pytest
 
 
+GENERIC_DEFAULTS = CAR.defaults["generic"]
+
+
+def parse_controls(text, controller):
+    return _parse(text, controller, CAR.actions, CAR.defaults)
+
+
 def _controls(**changes) -> str:
-    return json.dumps({**GENERIC_DEFAULTS.to_dict(), **changes})
+    return json.dumps({**GENERIC_DEFAULTS, **changes})
 
 
 def test_empty_controls_give_the_profile_defaults():
-    assert parse_controls("", "playstation") == PROFILE_DEFAULTS["playstation"]
+    assert parse_controls("", "playstation") == CAR.defaults["playstation"]
 
 
 def test_the_defaults_round_trip_through_json():
@@ -66,7 +72,7 @@ def test_an_unknown_action_is_rejected():
 
 
 def test_optional_actions_can_be_unbound():
-    assert parse_controls(_controls(stop=None), "xbox").stop is None
+    assert parse_controls(_controls(stop=None), "xbox")["stop"] is None
 
 
 def test_a_press_counts_once_while_the_button_is_held():
@@ -82,24 +88,25 @@ def test_the_speed_scale_steps_by_a_tenth_and_stays_within_zero_to_one():
     assert step_speed_scale(0.05, -1) == 0.0
 
 
-def test_settings_live_in_the_lucy_state_dir():
-    path = settings_file({"XDG_STATE_HOME": "/state"})
-    assert path.as_posix() == "/state/lucy/gamepad.json"
+def test_each_robot_has_its_own_settings_in_the_lucy_state_dir():
+    own, shared_before = settings_files("some_robot", {"XDG_STATE_HOME": "/state"})
+    assert own.as_posix() == "/state/lucy/gamepad/some_robot.json"
+    assert shared_before.as_posix() == "/state/lucy/gamepad.json"
 
 
 def test_saved_settings_load_back(tmp_path):
-    path = tmp_path / "lucy" / "gamepad.json"
+    path = tmp_path / "lucy" / "gamepad" / "some_robot.json"
     controls = parse_controls(_controls(deadman=4), "playstation")
     save_settings(path, "playstation", controls)
-    assert load_settings(path) == ("playstation", controls)
+    assert load_settings(path, CAR.actions, CAR.defaults) == ("playstation", controls)
 
 
 def test_settings_saved_before_triggers_existed_still_load():
-    old = GENERIC_DEFAULTS.to_dict()
+    old = dict(GENERIC_DEFAULTS)
     del old["reverse"], old["boost"]
     assert parse_controls(json.dumps(old), "xbox") == GENERIC_DEFAULTS
 
 
 def test_every_controller_default_is_a_valid_mapping():
-    for controller, controls in PROFILE_DEFAULTS.items():
-        assert parse_controls(json.dumps(controls.to_dict()), controller) == controls
+    for controller, controls in CAR.defaults.items():
+        assert parse_controls(json.dumps(controls), controller) == controls

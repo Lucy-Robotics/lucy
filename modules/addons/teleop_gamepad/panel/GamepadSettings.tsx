@@ -5,10 +5,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Alert, Button, Divider, Radio, Select, Space, Typography } from 'antd';
-import {
-    AXIS_ACTIONS, BUTTON_ACTIONS, bindAxis, bindButton, isAxisAction, unbindButton,
-    type AxisAction, type ButtonAction, type Controls,
-} from './bindings.ts';
+import { axisOf, bindAxis, bindButton, type ActionInfo, type Controls } from './bindings.ts';
 import { BindingRow } from './BindingRow.tsx';
 import { ControllerDrawing } from './ControllerDrawing.tsx';
 import { axisName, buttonName, controllerProfile, CONTROLLERS, drawnLayout } from './controllers.ts';
@@ -73,11 +70,10 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
         setDraft({ controller: mapping.controller, controls });
         setNotice(message ? { type: 'info', text: message } : null);
     };
-    const capture = useBindingCapture(joy, source, (action, index) => {
+    const actions = status?.actions ?? [];
+    const capture = useBindingCapture(joy, source, ({ action, input }, index) => {
         if (!mapping) return;
-        const result = isAxisAction(action)
-            ? bindAxis(mapping.controls, action, index)
-            : bindButton(mapping.controls, action, index);
+        const result = (input === 'axis' ? bindAxis : bindButton)(mapping.controls, actions, action, index);
         edit(result.controls, result.message);
     });
 
@@ -97,6 +93,14 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
         return <Alert type="info" showIcon title="Waiting for the teleop_gamepad node on the robot." />;
     }
 
+    const row = (info: ActionInfo, binding: string | null) => ({
+        info,
+        binding,
+        capturing: capture.capturing?.action === info.action,
+        onRebind: () => capture.start(info),
+        onCancel: capture.cancel,
+        onClear: info.required ? undefined : () => edit({ ...mapping.controls, [info.action]: null }),
+    });
     const vibration = showVibration && <VibrationTest ready={!!seen} />;
 
     return (
@@ -138,7 +142,7 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: '8px 16px' }}>
                             {joy && (
                                 <div style={{ flex: '1 1 224px', maxWidth: 300 }}>
-                                    <ControllerDrawing profile={profile} controls={mapping.controls} joy={joy} marks={device ? [marks.l2, marks.r2] : undefined} />
+                                    <ControllerDrawing profile={profile} actions={actions} controls={mapping.controls} joy={joy} marks={device ? [marks.l2, marks.r2] : undefined} />
                                 </div>
                             )}
                             {device && <device.Sensors device={device.hid} />}
@@ -153,37 +157,25 @@ export function GamepadSettings({ status }: { status: GamepadStatus | null }) {
                 {joy && (
                     <Part title="Controls" width="100%">
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 416px), 1fr))', columnGap: 16 }}>
-                            {BUTTON_ACTIONS.map((info) => {
-                                const action = info.action as ButtonAction;
-                                const button = mapping.controls[action];
+                            {actions.filter(({ input }) => input === 'button').map((info) => {
+                                const button = mapping.controls[info.action] as number | null;
                                 return (
                                     <BindingRow
-                                        key={action}
-                                        info={info}
-                                        binding={button === null ? null : buttonName(profile, button)}
+                                        key={info.action}
+                                        {...row(info, button === null ? null : buttonName(profile, button))}
                                         isPressed={button !== null && !!joy.buttons[button]}
-                                        capturing={capture.capturing === action}
-                                        onRebind={() => capture.start(action)}
-                                        onCancel={capture.cancel}
-                                        onClear={action === 'deadman' ? undefined : () => edit(unbindButton(mapping.controls, action))}
                                     />
                                 );
                             })}
-                            {AXIS_ACTIONS.map((info) => {
-                                const action = info.action as AxisAction;
-                                const axis = mapping.controls[action];
+                            {actions.filter(({ input }) => input === 'axis').map((info) => {
+                                const axis = axisOf(mapping.controls, info.action);
                                 return (
                                     <BindingRow
-                                        key={action}
-                                        info={info}
-                                        binding={axis && axisName(profile, axis.axis)}
+                                        key={info.action}
+                                        {...row(info, axis && axisName(profile, axis.axis))}
                                         isPressed={!!axis && Math.abs(joy.axes[axis.axis] ?? 0) > PRESSED}
-                                        capturing={capture.capturing === action}
-                                        onRebind={() => capture.start(action)}
-                                        onCancel={capture.cancel}
-                                        onClear={action === 'reverse' ? () => edit({ ...mapping.controls, reverse: null }) : undefined}
                                         axis={axis}
-                                        onAxisChange={(next) => edit({ ...mapping.controls, [action]: next })}
+                                        onAxisChange={(next) => edit({ ...mapping.controls, [info.action]: next })}
                                     />
                                 );
                             })}

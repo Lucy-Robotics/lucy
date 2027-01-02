@@ -10,7 +10,7 @@ import { ReadOnlyHint } from '@panel/Components/ControlPage/ReadOnlyHint.tsx';
 import { UI_WARNING } from '@panel/Constants/uiTheme.ts';
 import { DrivePad } from './DrivePad.tsx';
 import { GamepadStatusIcon } from './GamepadStatusIcon.tsx';
-import { setSpeedScale } from './gamepadNode.ts';
+import { setSpeedScale, type DriveStatus } from './gamepadNode.ts';
 import { useGamepadStatus } from './useGamepadStatus.ts';
 import { usePanelDrive } from './usePanelDrive.ts';
 import { degrees } from './wheelDriveReadout.ts';
@@ -23,7 +23,7 @@ const SLOT: CSSProperties = { display: 'block', minHeight: 22, textAlign: 'cente
 const FIGURE: CSSProperties = { display: 'inline-block', textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 
 export function WheelDrive({ page: { isSending } }: RobotComponentProps) {
-    const status = useGamepadStatus();
+    const status = useGamepadStatus() as DriveStatus | null;
     const [draftSpeed, setDraftSpeed] = useState<number | null>(null);
 
     useEffect(() => {

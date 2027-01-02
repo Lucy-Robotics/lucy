@@ -37,6 +37,8 @@ function touch(report: DataView, x: number, y: number, start = 0) {
     return report;
 }
 
+const ACTIONS = [{ action: 'stop', input: 'button', label: 'Stop', hint: '' }];
+
 function plugDualSense(t: TestContext, { granted = true } = {}) {
     const sent: Uint8Array[] = [];
     const device = Object.assign(new EventTarget(), {
@@ -71,7 +73,7 @@ async function openPage(t: TestContext, { isSending = false, granted = true, ope
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
     const mounted = await render(React.createElement(Page, { isSending }));
-    await ros.receive('/lucy/teleop_gamepad/status', { controller: 'playstation', controls: CONTROLS });
+    await ros.receive('/lucy/teleop_gamepad/status', { controller: 'playstation', controls: CONTROLS, actions: ACTIONS });
     const toggle = () => act(async () => mounted.container.querySelector<HTMLButtonElement>('[data-rail]')!.click());
     if (opened) await toggle();
     t.after(async () => {
@@ -229,7 +231,7 @@ async function openVibration(t: TestContext, { canReset = true } = {}) {
         document.dispatchEvent(new window.Event('visibilitychange'));
     });
     await showPage(true);
-    const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls: CONTROLS } as unknown as GamepadStatus }));
+    const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls: CONTROLS, actions: ACTIONS } as unknown as GamepadStatus }));
     t.after(async () => {
         await view.unmount();
         await ros.setConnection('disconnected');
