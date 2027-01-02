@@ -71,7 +71,13 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
             group.joints, group.actuator_models, group.gain
         ):
             _add_servo(spec, name, actuator_model, gain)
-    return spec.compile()
+    model = spec.compile()
+    free_cached_meshes()
+    return model
+
+
+def free_cached_meshes() -> None:
+    mujoco.mj_clearCache(mujoco.mj_getCache())
 
 
 def _weigh_links_without_inertia(spec: mujoco.MjSpec) -> None:
