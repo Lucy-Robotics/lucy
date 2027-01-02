@@ -84,7 +84,7 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
     const [epoch, setEpoch] = useState(0);
     const latestFetch = useRef(0);
     const [serverRobotPackage, setServerRobotPackage] = useState('');
-    const { jointLimits: urdfJointLimits, simulated, emulated, described } = useRobotDescription(isConnected);
+    const { jointLimits: urdfJointLimits, described, simulated, emulated } = useRobotDescription(isConnected);
 
     const controllerConfigs = useMemo(
         () => controllerConfigsFromActive && toJointSpace(controllerConfigsFromActive, urdfJointLimits),
@@ -184,9 +184,9 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigsFromActive: controllerConfigs,
+            described,
             simulated,
             emulated,
-            described,
             activeHardwareLoading,
             activeHardwareError,
             activeHardwareFetchEpoch: epoch,
@@ -203,9 +203,9 @@ export function ActiveHardwareRosProvider({ children }: { children: React.ReactN
             serverFlashedConfigName,
             serverFlashedAt,
             controllerConfigs,
+            described,
             simulated,
             emulated,
-            described,
             activeHardwareLoading,
             activeHardwareError,
             epoch,

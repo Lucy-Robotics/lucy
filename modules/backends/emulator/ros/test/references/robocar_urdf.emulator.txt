@@ -2,7 +2,7 @@
 robot name=robocar_urdf
 ros2_control name=robocar type=system
   hardware
-    plugin mock_components/GenericSystem
+    plugin lucy_emulator_control/EmulatorSystem
 movable joints
   front_left_steering revolute limit[effort=1 lower=-0.34 upper=0.34 velocity=5]
   front_left_wheel continuous

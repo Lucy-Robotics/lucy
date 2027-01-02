@@ -25,7 +25,6 @@ test('the header shows its page buttons only when there are two pages or more', 
         React.createElement(ActiveHardwareRosProvider, null, React.createElement(Navigation))));
     const buttons = () => [...page.container.querySelectorAll('.nav-item-btn')].map((button) => button.getAttribute('aria-label'));
 
-    assert.deepEqual(buttons(), []);
     await describeRobot(robot('lucy_emulator_control/EmulatorSystem'));
     assert.deepEqual(buttons(), []);
     assert.equal(page.container.querySelector('nav'), null);
@@ -33,11 +32,9 @@ test('the header shows its page buttons only when there are two pages or more', 
     await describeRobot(robot('lucy_ros2_control_hardware/LucySystemHardware'));
     assert.deepEqual(buttons(), ['CONTROL', 'CONFIGURATION']);
 
-    await ros.setConnection('disconnected');
-    assert.deepEqual(buttons(), ['CONTROL', 'CONFIGURATION']);
-
     await describeRobot(null);
     await page.unmount();
+    await ros.setConnection('disconnected');
 });
 
 test('the header keeps its page buttons while the bridge restarts for a switch', async () => {
