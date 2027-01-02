@@ -249,6 +249,17 @@ def test_a_change_reloads_the_running_lucy_once_its_install_succeeds(clone, monk
     assert lucy_cli.main(["add", "teleop_gamepad"]) == 1 and len(scripts) == 1
 
 
+@pytest.mark.parametrize("has_packages", [True, False])
+@pytest.mark.parametrize("failure", [0, 1])
+def test_the_sizes_are_written_again_once_the_install_succeeds(monkeypatch, has_packages, failure):
+    ran = []
+    monkeypatch.setattr(lucy_cli, "uses_packages", lambda: has_packages)
+    monkeypatch.setattr(lucy_cli, "run", lambda command, *_: ran.append(" ".join(command)) or failure)
+    monkeypatch.setattr(lucy_cli, "in_lucy", lambda *script: ran.append(" ".join(script)) or failure)
+    assert lucy_cli.install_modules() == failure
+    assert ("installer/module_sizes.py" in ran) is (failure == 0)
+
+
 def test_a_change_says_nothing_more_when_no_lucy_runs(clone, capsys):
     root, calls = clone
     _select(root, ["teleop_hand", "so_arm101_urdf"])

@@ -91,6 +91,42 @@ for (const [kind, modules, create] of [
     });
 }
 
+const SIZES = {
+    poses: { download: 0, disk: 0, tools: 0, shared: 0, shared_with: [] },
+    teleop_leader: { download: 607_100_000, disk: 2_502_000_000, tools: 1_578_000_000, shared: 428_300_000, shared_with: ['gazebo', 'poses'] },
+};
+const hover = (label: string) => act(async () => box(label).dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })));
+
+test('each module shows what it takes, with the download and what it shares on hover', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => Response.json(SIZES));
+    const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
+    assert.ok(await waitFor(() => box('teleop_leader').nextSibling?.textContent === '2.5 GB + tools'));
+    assert.equal(box('poses').nextSibling?.textContent, '< 1 MB');
+    await hover('teleop_leader');
+    assert.ok(await waitFor(() => document.querySelector('.ant-tooltip')?.textContent
+        === 'Leader-arm teleoperationDownload 607 MB, 2.5 GB on diskBuild tools 1.6 GB, once for all the modules Lucy compilesShares 428 MB with Gazebo, poses'));
+    await view.unmount();
+});
+
+test('a module of unknown size shows none', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => new Response('<!doctype html>'));
+    const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));
+    await act(async () => undefined);
+    assert.deepEqual(['poses', 'teleop_leader'].map((label) => box(label).nextSibling), [null, null]);
+    await view.unmount();
+});
+
+test('the sizes follow the installed modules', async (t) => {
+    const asked = t.mock.method(globalThis, 'fetch', async () => Response.json(SIZES));
+    const show = (installed: string[]) => React.createElement(ManageModulesModal, { ...addonModules({ ...CATALOG, installed }), onClose: () => {} });
+    const view = await render(show(['poses']));
+    await view.rerender(show(['poses']));
+    assert.equal(asked.mock.callCount(), 1);
+    await view.rerender(show(['poses', 'teleop_leader']));
+    assert.equal(asked.mock.callCount(), 2);
+    await view.unmount();
+});
+
 test('only the Copy button copies a lucy command, not a click on the command', async () => {
     const copied = fakeClipboard();
     const view = await render(React.createElement(ManageModulesModal, { ...addonModules(CATALOG), onClose: () => {} }));

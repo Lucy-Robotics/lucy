@@ -51,6 +51,10 @@ def packaged(catalog: dict) -> list[dict]:
     return [m for m in by_id.values() if m["id"] not in inside and by_id.keys() >= set(with_required(m["id"], catalog))]
 
 
+def built(catalog: dict) -> set[str]:
+    return {*in_lucy(catalog), *(m["id"] for m in packaged(catalog))}
+
+
 def pixi_dependencies(module: dict) -> list[str]:
     pixi = tomllib.loads((ROOT / module["path"] / "module.toml").read_text(encoding="utf-8")).get("pixi", {})
     tables = [pixi, *(pixi.get("target", {}).get(system, {}) for system in SYSTEMS[sys.platform])]

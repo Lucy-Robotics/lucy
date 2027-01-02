@@ -17,6 +17,7 @@ MARGIN_BYTES = 100 * MIB
 LOCK_ENVIRONMENT = "default"
 LOCK_ENTRY = re.compile(r"^\s*- (?:conda|pypi): (\S+)")
 LOCK_SIZE = re.compile(r"^\s+size: (\d+)")
+LOCK_DEPENDENCY = re.compile(r"^  - ['\"]?([^\s'\"]+)")
 LOCK_ENVIRONMENT_NAME = re.compile(r"^  [\w-]+:$")
 LOCK_PLATFORM_NAME = re.compile(r"^      [\w-]+:$")
 
@@ -52,10 +53,10 @@ def platform_matches(lock_platform: Optional[str], target: str) -> bool:
     return lock_platform == target or (lock_platform or "").startswith(f"{target}-macos-")
 
 
-def locked_downloads(lock_text: str, target: str,
-                     environment: str = LOCK_ENVIRONMENT) -> dict[str, int]:
-    wanted, sizes = set(), {}
+def locked_packages(lock_text: str, target: str, environment: str) -> dict[str, tuple[int, list[str]]]:
+    wanted, sizes, dependencies = set(), {}, {}
     section = env_name = platform_name = current = None
+    lists_dependencies = False
     for line in lock_text.splitlines():
         entry = LOCK_ENTRY.match(line)
         if section == "packages" and line.startswith("- ") and entry:
@@ -71,7 +72,16 @@ def locked_downloads(lock_text: str, target: str,
                 wanted.add(entry.group(1))
         elif section == "packages" and current and LOCK_SIZE.match(line):
             sizes[current] = int(LOCK_SIZE.match(line).group(1))
-    return {url: sizes.get(url, 0) for url in wanted}
+        elif section == "packages" and lists_dependencies and LOCK_DEPENDENCY.match(line):
+            dependencies.setdefault(current, []).append(LOCK_DEPENDENCY.match(line).group(1))
+        if not line.startswith("  - "):
+            lists_dependencies = line == "  depends:"
+    return {url: (sizes.get(url, 0), dependencies.get(url, [])) for url in wanted}
+
+
+def locked_downloads(lock_text: str, target: str,
+                     environment: str = LOCK_ENVIRONMENT) -> dict[str, int]:
+    return {url: size for url, (size, _) in locked_packages(lock_text, target, environment).items()}
 
 
 def missing_package_bytes(lock_text: str, target: str, cache: Path) -> int:

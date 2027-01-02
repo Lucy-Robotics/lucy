@@ -80,8 +80,7 @@ def to_compile(modules: list[str], picks: list[str], catalog: dict) -> dict:
         raise ValueError(f"{', '.join(shared)} changed, and every module depends on it. "
                          "To compile all of Lucy: python3 install.py")
     folders = ros_packages()
-    of_lucy = module_packages.of_lucy(catalog)
-    packaged = {*module_packages.in_lucy(of_lucy), *(m["id"] for m in module_packages.packaged(of_lucy))}
+    packaged = module_packages.built(module_packages.of_lucy(catalog))
     ros, files = [], [name for name in changed if name.startswith(LUCYD)]
     for module in (m for m in catalog["modules"] if m["id"] in modules):
         # The firmware of a board takes long to compile, and a simulated robot needs none: only when it is picked.

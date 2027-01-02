@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "installer"))
 import place  # noqa: E402
 
+subprocess.run([sys.executable, str(place.ROOT / "installer" / "module_sizes.py")])
 command = ["yarn", "dev"]
 if place.uses_packages():
     from prebuilt import panel_build
