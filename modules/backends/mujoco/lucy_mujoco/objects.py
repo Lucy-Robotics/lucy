@@ -71,10 +71,11 @@ def _shape_as_mesh(
     lowest, highest = triangles.min(axis=(0, 1)), triangles.max(axis=(0, 1))
     scale = size / (highest - lowest)
     center = scale * (lowest + highest) / 2
-    spec.add_mesh(name=uri, file=path, scale=scale)
+    drawn = f"{body.name} {uri}"
+    spec.add_mesh(name=drawn, file=path, scale=scale)
     solids = []
     for octant, points in enumerate(_octants(triangles * scale - center)):
-        name = f"{uri} {octant}"
+        name = f"{drawn} {octant}"
         spec.add_mesh(name=name, uservert=points.ravel())
         solids.append(
             body.add_geom(
@@ -86,7 +87,7 @@ def _shape_as_mesh(
         )
     body.add_geom(
         type=mujoco.mjtGeom.mjGEOM_MESH,
-        meshname=uri,
+        meshname=drawn,
         pos=-center,
         mass=box.mass,
         rgba=RED,

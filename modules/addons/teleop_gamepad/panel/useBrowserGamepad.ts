@@ -34,7 +34,7 @@ const sameJoy = (a: JoyState, b: JoyState) =>
     && a.axes.every((value, i) => value === b.axes[i]) && a.buttons.every((value, i) => value === b.buttons[i]);
 
 export function readBrowserGamepad(): BrowserGamepad | null {
-    const found = firstGamepad();
+    const found = typeof navigator.getGamepads === 'function' ? firstGamepad() : null;
     return found && {
         id: found.id,
         standard: found.mapping === 'standard',
@@ -45,7 +45,7 @@ export function readBrowserGamepad(): BrowserGamepad | null {
 
 /** Polls the first gamepad paired to this computer every frame; null while there is none. */
 export function useBrowserGamepad(): BrowserGamepad | null {
-    const [pad, setPad] = useState<BrowserGamepad | null>(null);
+    const [pad, setPad] = useState(readBrowserGamepad);
 
     useEffect(() => {
         if (typeof navigator.getGamepads !== 'function') return;

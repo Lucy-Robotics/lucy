@@ -7,9 +7,8 @@ from __future__ import annotations
 import mujoco
 import numpy as np
 
-NEAR_RAD = 0.035
+EXACT_RAD = 0.001
 ARRIVED_RAD = 0.06
-SETTLED_RAD = 0.005
 TIME_TO_SET_OFF_S = 0.3
 STILL_RAD_PER_S = 0.1
 
@@ -27,8 +26,7 @@ class SceneRestart:
 
     def follow(self, goals: np.ndarray, released: np.ndarray) -> None:
         home = self._start[self._angle_index]
-        goal_distance = np.abs(goals - home).max()
-        if released.any() or goal_distance > NEAR_RAD:
+        if released.any() or np.abs(goals - home).max() > EXACT_RAD:
             self._is_over, self._sent_at = False, None
             return
         if self._is_over:
@@ -41,4 +39,4 @@ class SceneRestart:
         if distance < ARRIVED_RAD or is_blocked:
             self._data.qpos[:] = self._start
             self._data.qvel[:] = 0
-            self._is_over = goal_distance < SETTLED_RAD
+            self._is_over = True

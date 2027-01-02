@@ -7,11 +7,11 @@ import { Button, theme, Tooltip } from 'antd';
 import { ControlOutlined } from '@ant-design/icons';
 import { useDualSenseDevice } from './dualsense/index.ts';
 
-export function GamepadStatusIcon({ gamepad, boostHeld }: { gamepad: string | null; boostHeld: boolean }) {
+export function GamepadStatusIcon({ gamepad, unused = false, boostHeld }: { gamepad: string | null; unused?: boolean; boostHeld: boolean }) {
     const { token } = theme.useToken();
     const { supported, device, connect } = useDualSenseDevice();
     const canConnect = supported && !device;
-    const state = gamepad ? `${gamepad} connected` : 'No gamepad, press a button to wake it';
+    const state = gamepad ? `${gamepad} connected${unused ? ', not used: GAMEPAD is on Robot (host)' : ''}` : 'No gamepad, press a button to wake it';
     const hint = canConnect ? `${state}. Click to connect the DualSense light and R2 feedback.` : state;
 
     return (
@@ -23,7 +23,7 @@ export function GamepadStatusIcon({ gamepad, boostHeld }: { gamepad: string | nu
                     size="small"
                     aria-label={hint}
                     style={{ cursor: canConnect ? 'pointer' : 'default' }}
-                    icon={<ControlOutlined style={{ color: gamepad ? token.colorSuccess : token.colorTextQuaternary }} />}
+                    icon={<ControlOutlined style={{ color: gamepad && !unused ? token.colorSuccess : token.colorTextQuaternary }} />}
                     onClick={canConnect ? connect : undefined}
                 />
             </Tooltip>

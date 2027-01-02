@@ -30,6 +30,17 @@ def test_the_joints_start_where_the_robot_declares_it_else_at_their_default():
     assert Simulation(URDF).data.joint("Shoulder").qpos == pytest.approx([default])
 
 
+def test_a_start_angle_past_the_limit_of_its_joint_starts_at_the_limit():
+    start = '<lucy_start_pose Shoulder="1.6"/>'
+    simulation = Simulation(URDF.replace("</robot>", f"{start}</robot>"))
+    assert simulation.data.joint("Shoulder").qpos == pytest.approx([1.5])
+    free = URDF.replace('type="revolute"', 'type="continuous"').replace(
+        ' lower="-1.5" upper="1.5"', ""
+    )
+    simulation = Simulation(free.replace("</robot>", f"{start}</robot>"))
+    assert simulation.data.joint("Shoulder").qpos == pytest.approx([1.6])
+
+
 def test_an_object_returns_when_the_robot_is_back_at_its_start_pose_or_blocked_away():
     start = '<lucy_start_pose Shoulder="0.3"/>'
     simulation = Simulation(URDF.replace("</robot>", f"{BALLAST}{start}</robot>"))
@@ -45,6 +56,8 @@ def test_an_object_returns_when_the_robot_is_back_at_its_start_pose_or_blocked_a
             simulation.advance_to(simulation.time_s + 0.01)
 
     send(0, 1)
+    assert ballast.qpos[2] == pytest.approx(0.05, abs=0.001)
+    send(0.298, 0.2)
     assert ballast.qpos[2] == pytest.approx(0.05, abs=0.001)
     send(0.3, 0.2)
     assert ballast.qpos[2] > place[2] - 0.2
