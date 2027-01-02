@@ -9,7 +9,6 @@ import { useActiveHardwareRos } from '../../../contexts/ActiveHardwareRosContext
 import { useRosConnection } from '../../../hooks/useRosConnection.hook.ts';
 import { HardwareConfigHandler } from '../../../Services/ros/handlers/HardwareConfig.handler.ts';
 import { parseHardwareConfigYaml } from '../../../Utils/hardwareConfigYaml.ts';
-import { resolveGeneratedFiles } from '../../../Utils/generatedFiles.ts';
 import { newlyEnabledActuators } from '../model/newlyEnabledActuators.ts';
 import { boardsToFlashGoal } from '../utils/boardsToFlashGoal.ts';
 import { useActivateConfigureWorkflow } from './useActivateConfigureWorkflow.tsx';
@@ -289,13 +288,6 @@ export function useHardwareConfiguration() {
         messageApi.info('Activation cancelled.');
     }, [messageApi]);
 
-    // Names the pipeline will write for this preset (active doc is the source of
-    // truth); used only to keep the activate-workflow copy accurate.
-    const generatedFileNames = useMemo(
-        () => resolveGeneratedFiles(activeHardwareDoc),
-        [activeHardwareDoc],
-    );
-
     const modalCanRun =
         Boolean(editor.selectedTargetConfigName.trim()) &&
         Boolean(serverRobotPackage.trim()) &&
@@ -350,7 +342,6 @@ export function useHardwareConfiguration() {
         workflowLastRunSucceeded,
         modalCanRun,
         modalRunBlockedReason,
-        generatedFileNames,
         pipelineBoardOptions,
         editorLocked,
         serverFlashedConfigName,

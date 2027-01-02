@@ -28,9 +28,10 @@ jobs:
       modules: ${{ steps.plan.outputs.modules }}
       robots: ${{ steps.plan.outputs.robots }}
       platforms: ${{ steps.plan.outputs.platforms }}
+      two_clients: ${{ steps.plan.outputs.two_clients }}
       module_e2e: ${{ steps.plan.outputs.module_e2e }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -63,10 +64,11 @@ jobs:
       PIXI_ENV: minimal-e2e
       MODULES: ${{ needs.plan.outputs.modules }}
       ROBOTS: ${{ needs.plan.outputs.robots }}
+      LUCY_E2E_TWO_CLIENTS: ${{ needs.plan.outputs.two_clients }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.86.0
           cache: ${{ matrix.pixi_platform != 'win-64' }}
@@ -160,7 +162,9 @@ jobs:
           name: ros-logs-minimal-${{ matrix.pixi_platform }}
           path: |
             ~/.ros/log
+            .lucy/run/logs
             log/panel_e2e_*.png
+          include-hidden-files: true
           if-no-files-found: ignore
 
   modules:

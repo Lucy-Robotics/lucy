@@ -40,7 +40,7 @@ jobs:
       platforms: ${{ steps.plan.outputs.platforms }}
       module_e2e: ${{ steps.plan.outputs.module_e2e }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TEST_REF }}
 
@@ -60,7 +60,7 @@ jobs:
       - name: Marker of a nightly that passed on it
         id: marker
         if: github.event_name == 'schedule'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .nightly-e2e-passed
           key: nightly-e2e-passed-${{ steps.sha.outputs.sha }}
@@ -86,12 +86,13 @@ jobs:
       CI: "true"
       # Windows ROS processes intermittently die with an access violation: print where.
       PYTHONFAULTHANDLER: "1"
+      LUCY_E2E_TWO_CLIENTS: ${{ github.event_name != 'push' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TEST_REF }}
 
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.86.0
           cache: ${{ matrix.pixi_platform != 'win-64' && !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
@@ -257,7 +258,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ros-logs-${{ matrix.pixi_platform }}
-          path: ~/.ros/log
+          path: |
+            ~/.ros/log
+            .lucy/run/logs
+          include-hidden-files: true
           if-no-files-found: ignore
 
 
@@ -279,15 +283,15 @@ jobs:
       run:
         working-directory: apps/windows
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TEST_REF }}
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
       - if: ${{ !contains(fromJSON('["schedule","workflow_dispatch"]'), github.event_name) }}
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('apps/windows/**/*.csproj') }}
@@ -317,7 +321,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force $env:LUCY_INSTALL_E2E_SHOTS | Out-Null
           if (Test-Path "$env:LOCALAPPDATA\Lucy\logs") { Copy-Item -Recurse "$env:LOCALAPPDATA\Lucy\logs" "$env:LUCY_INSTALL_E2E_SHOTS\lucy-logs" }
-          if (Test-Path "$env:USERPROFILE\.ros\log") { Copy-Item -Recurse "$env:USERPROFILE\.ros\log" "$env:LUCY_INSTALL_E2E_SHOTS\ros-logs" }
+          if (Test-Path "$env:LUCY_INSTALL_E2E\.lucy\run\logs") { Copy-Item -Recurse "$env:LUCY_INSTALL_E2E\.lucy\run\logs" "$env:LUCY_INSTALL_E2E_SHOTS\unit-logs" }
 
       - name: Upload the screenshots and logs
         if: always()
@@ -355,7 +359,7 @@ jobs:
     steps:
       - run: touch .nightly-e2e-passed
 
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         with:
           path: .nightly-e2e-passed
           key: nightly-e2e-passed-${{ needs.changes.outputs.sha }}

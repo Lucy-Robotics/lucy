@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { Button, Input, Space, Typography, Upload, Divider, message } from 'antd';
+import { Alert, Button, Input, Space, Typography, Upload, Divider, message } from 'antd';
 import {
     UploadOutlined,
     DownloadOutlined,
@@ -21,6 +21,7 @@ import {
     type CssSecurityInspectionResult,
     type FetchCssResult,
 } from '../../Services/cssSecurity.service';
+import { renamedAntdClasses } from '../../Utils/renamedAntdClasses';
 import { CopyButton } from '../CopyButton';
 import { SecurityViolationAlert, type SecurityAlertData } from './SecurityViolationAlert';
 
@@ -51,6 +52,8 @@ export const AdvancedCssTab: React.FC<AdvancedCssTabProps> = ({
     const [isLoadingUrl, setIsLoadingUrl] = useState(false);
     const [isScanningCss, setIsScanningCss] = useState(false);
     const [securityAlert, setSecurityAlert] = useState<SecurityAlertData | null>(null);
+
+    const renamedClasses = renamedAntdClasses(editingCss);
 
     React.useEffect(() => {
         setEditingCss(customCss);
@@ -272,6 +275,9 @@ export const AdvancedCssTab: React.FC<AdvancedCssTabProps> = ({
                         lineHeight: 1.5,
                     }}
                 />
+                {renamedClasses.length > 0 && (
+                    <Alert type="warning" showIcon title="This theme uses old class names" description={renamedClasses.map((name) => <div key={name}>{name}</div>)} />
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Button
                         danger

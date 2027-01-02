@@ -15,6 +15,8 @@ import threading
 
 from lucy_config_generator.actuators import actuator_spec
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.run_folder import ROBOT_URDF
+from lucy_config_generator.stack_command import stack_request
 from lucy_emulated_hardware.feetech_servos import FeetechServos
 from lucy_emulated_hardware.feetech_servos import from_sign_magnitude
 from lucy_emulated_hardware.feetech_servos import sign_magnitude
@@ -141,5 +143,5 @@ def main() -> None:
         Path(argument).resolve() for argument in sys.argv[1:]
     )
     os.environ[CONFIG_DIR_ENV] = str(usb_folder().absolute() / "as_built")
-    urdf = stack.write_simulated_stack(robot_root, usb_folder())
-    open_simulation(__name__, str(urdf), headless_marker.exists())
+    stack.write_stack(stack_request(robot_root, usb_folder()))
+    open_simulation(__name__, str(usb_folder() / ROBOT_URDF), headless_marker.exists())

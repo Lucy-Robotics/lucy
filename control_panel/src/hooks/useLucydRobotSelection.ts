@@ -8,7 +8,7 @@ import catalog from 'virtual:lucy-catalog';
 import { useRobotInstancesContext } from '../contexts/RobotInstancesContext.tsx';
 import { printedByFailed } from '../Services/lucyd/failure.ts';
 import { instanceStack } from '../Services/lucyd/instances.ts';
-import { allStopped, launchRobots, launchSections, liveUnitsOf, planStart, refusesRobot, shortName, stillStopping } from '../Services/lucyd/launch.ts';
+import { allStopped, launchRobots, launchSections, planStart, refusesRobot, shortName, stillStopping } from '../Services/lucyd/launch.ts';
 import type { StartPlan } from '../Services/lucyd/launch.ts';
 import type { Reply, UnitSummary } from '../Services/lucyd/types.ts';
 import { runsHardwareStack } from '../Utils/backendSwitchMenu.ts';
@@ -63,6 +63,7 @@ export interface LucydRobotSelection {
     switchTimedOut: boolean;
     selectRobot: (robotPackage: string) => void;
     selectBackend: (backend: string) => void;
+    restartRobot: (() => void) | null;
     /** The backends that cannot start the robot of the menu. */
     refusedBackends: string[];
     /** Waits for the user: the robot picked only starts on another backend. */
@@ -78,7 +79,7 @@ const NOTHING_PICKED: { backend?: string; robot?: string } = {};
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelection | null {
-    const { client, status, modules, instances, isListed, selected, select, reloadModules } = useRobotInstancesContext();
+    const { client, status, modules, instances, running, isListed, selected, select, reloadModules } = useRobotInstancesContext();
     const [launch, setLaunch] = useState<Launch | null>(null);
     const launchRef = useRef<Launch | null>(null);
     // Chosen while no robot runs: the start waits for both.
@@ -90,16 +91,6 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
     const section = useMemo(() => launchSections(modules).find((entry) => entry.takesRobot), [modules]);
     const backends = useMemo(() => section?.units ?? [], [section]);
     const available = useMemo(() => launchRobots(modules), [modules]);
-    const running = useMemo(() => {
-        for (const backend of backends) {
-            const unit = liveUnitsOf(modules, instances, backend).find((entry) => entry.robot);
-            if (unit?.robot) {
-                const isStopping = unit.job === 'stop' || unit.state === 'deactivating';
-                return { backend, robot: unit.robot, instance: unit.name.slice(backend.name.length), isStopping };
-            }
-        }
-        return null;
-    }, [backends, modules, instances]);
 
     const connectedRobot = isConnected
         ? instances.find(({ instance }) => instance === selected)?.args?.find((arg) => available.includes(arg))
@@ -140,12 +131,9 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         });
     }, [client, select, updateLaunch, whenDone]);
 
-    const switchTo = useCallback((target: UnitSummary | undefined, robot: string | undefined) => {
+    const follow = useCallback((plan: StartPlan, target: UnitSummary, robot: string) => {
         const interrupted = launchRef.current;
-        if (!client || !section || !target || !robot) return;
-        if (interrupted?.backend.name === target.name && interrupted.robot === robot) return;
-        const plan = planStart(modules, instances, section, target, robot, interrupted !== null);
-        if (!plan) return;
+        if (!client) return;
         setPicked({ backend: shortName(target), robot });
         setSwitchTimedOut(false);
         const asked = (interrupted?.asked ?? Promise.resolve([])).then((units) => [...new Set([...plan.stops, ...units])]);
@@ -162,7 +150,15 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
             return [...units, ...stillStopping(await reloadModules(), units)];
         };
         whenDone(plan, stop(), (current, waitsFor) => updateLaunch({ ...current, waitsFor }));
-    }, [client, section, modules, instances, start, updateLaunch, whenDone, reloadModules]);
+    }, [client, start, updateLaunch, whenDone, reloadModules]);
+
+    const switchTo = useCallback((target: UnitSummary | undefined, robot: string | undefined) => {
+        const interrupted = launchRef.current;
+        if (!section || !target || !robot) return;
+        if (interrupted?.backend.name === target.name && interrupted.robot === robot) return;
+        const plan = planStart(modules, instances, section, target, robot, interrupted !== null);
+        if (plan) follow(plan, target, robot);
+    }, [section, modules, instances, follow]);
 
     useEffect(() => {
         // Another choice made since this render has replaced it.
@@ -243,6 +239,9 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         if (launch && launch.phase !== 'started') {
             return { ...notReady, robot: launch.robot, status: 'loading' };
         }
+        if (!launch && !running && isConnected && stack.hasCrashed) {
+            return { ...notReady, robot: activeRobot, status: 'crashed', label: stack.failed.join(', ') };
+        }
         if (!launch && !running) {
             return { ...notReady, robot: activeRobot, status: isConnected ? 'running' : 'stopped', ready: isConnected };
         }
@@ -287,6 +286,15 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         else setPicked({ backend: id });
     }, [robotPackage, backends, switchTo]);
 
+    const restart = useCallback(() => {
+        if (!running || launchRef.current) return;
+        forgetRobotModel();
+        setFailedStart(null);
+        const unit = `${running.backend.name}${running.instance}`;
+        const args = instances.find((entry) => entry.instance === running.instance)?.args;
+        follow({ stops: [unit], start: { cmd: 'start', unit, args } }, running.backend, running.robot);
+    }, [running, instances, follow]);
+
     const refusedBackends = useMemo(
         () => backends.filter((entry) => refusesRobot(entry, robotPackage)).map(shortName),
         [backends, robotPackage],
@@ -305,6 +313,7 @@ export function useLucydRobotSelection(isConnected: boolean): LucydRobotSelectio
         switchTimedOut,
         selectRobot,
         selectBackend,
+        restartRobot: running && running.instance === selected ? restart : null,
         refusedBackends,
         backendChange,
         answerBackendChange,

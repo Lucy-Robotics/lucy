@@ -4,6 +4,7 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
+import { JointControl } from '@panel/Components/ControlPage/JointControl.tsx';
 import type { ControlPage } from '@panel/features/panelModules.ts';
 import { TAKE_CONTROL_TOOLTIP, WheelDrive } from '../WheelDrive.tsx';
 import module from '../index.tsx';
@@ -38,8 +39,8 @@ async function renderWheelDrive(isSending: boolean, status: object = STATUS) {
     return { ros, view, joys };
 }
 
-const key = (type: 'keydown' | 'keyup', code: string) => act(async () => {
-    window.dispatchEvent(new window.KeyboardEvent(type, { code, bubbles: true }));
+const key = (type: 'keydown' | 'keyup', code: string, modifiers: KeyboardEventInit = {}) => act(async () => {
+    window.dispatchEvent(new window.KeyboardEvent(type, { code, bubbles: true, ...modifiers }));
 });
 
 async function keyboardDriving() {
@@ -114,6 +115,24 @@ test('a key typed in a text field does not turn the hint orange', async () => {
     input.remove();
     await view.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('a shortcut does not turn the hint orange, and forgets the key held before it', async () => {
+    const { ros, view } = await renderWheelDrive(false, DRIVING);
+    await key('keydown', 'KeyA', { metaKey: true });
+    const afterShortcut = hint(view).style.color;
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+        await key('keydown', 'KeyW');
+        await key('keydown', 'KeyA', { metaKey: true });
+        await act(async () => mock.timers.tick(TRIED_LINGER_MS));
+    } finally {
+        mock.timers.reset();
+    }
+    const afterHeldKey = hint(view).style.color;
+    await view.unmount();
+    await ros.setConnection('disconnected');
+    assert.deepEqual({ afterShortcut, afterHeldKey }, { afterShortcut: '', afterHeldKey: '' });
 });
 
 test('pressing the pad without control turns the hint orange and publishes nothing', async () => {
@@ -262,6 +281,135 @@ test('a window blur releases the keys and stops publishing', async () => {
     await act(async () => { window.dispatchEvent(new window.Event('focus')); });
     await view.unmount();
     await ros.setConnection('disconnected');
+});
+
+test('a drive key let go on a joint slider stops the robot', async () => {
+    const { ros, view, joys } = await keyboardDriving();
+    const joint = { name: 'jaw', currentValue: 0, targetValue: 0, minValue: -1, maxValue: 1, type: 'revolute' as const, category: 'Head' };
+    const card = await render(React.createElement(JointControl, { joint, onValueChange: () => {} }));
+    try {
+        await key('keydown', 'ArrowUp');
+        await key('keyup', 'KeyW');
+        assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 1);
+        await act(async () => {
+            card.container.querySelector('.ant-slider-handle')!
+                .dispatchEvent(new window.KeyboardEvent('keyup', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true }));
+        });
+        await act(() => wait(120));
+        assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 0);
+    } finally {
+        await card.unmount();
+        await view.unmount();
+        await ros.setConnection('disconnected');
+    }
+});
+
+test('a held drive key does not operate a control focused meanwhile, a new press does', async () => {
+    const { ros, view, joys } = await keyboardDriving();
+    const sent: number[] = [];
+    const joint = { name: 'jaw', currentValue: 0, targetValue: 0, minValue: -1, maxValue: 1, type: 'revolute' as const, category: 'Head' };
+    const card = await render(React.createElement(JointControl, { joint, onValueChange: (_: string, value: number) => sent.push(value) }));
+    const jointSlider = card.container.querySelector<HTMLElement>('.ant-slider-handle')!;
+    const angleBox = card.container.querySelector<HTMLElement>('.ant-input-number-input')!;
+    const maxSpeed = view.container.querySelector<HTMLElement>('.ant-slider-handle')!;
+    const arrowUp = (target: HTMLElement, type: 'keydown' | 'keyup', repeat = false) => act(async () => {
+        target.dispatchEvent(new window.KeyboardEvent(type, { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38, which: 38, repeat, bubbles: true, cancelable: true }));
+    });
+    try {
+        await key('keyup', 'KeyW');
+        for (const control of [jointSlider, angleBox, maxSpeed]) {
+            await arrowUp(document.body, 'keydown');
+            await act(async () => control.focus());
+            for (let i = 0; i < 3; i++) await arrowUp(control, 'keydown', true);
+            await act(() => wait(120));
+            assert.deepEqual([sent, maxSpeed.getAttribute('aria-valuenow')], [[], '0.5']);
+            assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 1, 'the key still drives');
+            await arrowUp(control, 'keyup');
+            assert.equal(joys().at(-1)!.buttons[CONTROLS.deadman], 0);
+        }
+        for (const control of [jointSlider, angleBox, maxSpeed]) {
+            await arrowUp(control, 'keydown');
+            await arrowUp(control, 'keyup');
+            await act(() => wait(20));
+        }
+        assert.equal(sent.length, 2);
+        assert.equal(maxSpeed.getAttribute('aria-valuenow'), '0.6');
+    } finally {
+        await card.unmount();
+        await view.unmount();
+        await ros.setConnection('disconnected');
+    }
+});
+
+const press = (target: HTMLElement, code: string, init: KeyboardEventInit = {}) => act(async () => {
+    const keyCode = { ArrowUp: 38, ArrowDown: 40, Space: 32 }[code];
+    target.dispatchEvent(new window.KeyboardEvent('keydown', { key: code === 'Space' ? ' ' : code, code, keyCode, which: keyCode, bubbles: true, cancelable: true, ...init }));
+});
+
+test('an arrow key that changes Max speed does not drive', async () => {
+    const { ros, view, joys } = await keyboardDriving();
+    const maxSpeed = view.container.querySelector<HTMLElement>('.ant-slider-handle')!;
+    try {
+        await key('keyup', 'KeyW');
+        const count = joys().length;
+        await press(maxSpeed, 'ArrowUp');
+        for (let i = 0; i < 3; i++) await press(maxSpeed, 'ArrowUp', { repeat: true });
+        await act(() => wait(120));
+        assert.equal(joys().length, count);
+        assert.equal(maxSpeed.getAttribute('aria-valuenow'), '0.9');
+    } finally {
+        await view.unmount();
+        await ros.setConnection('disconnected');
+    }
+});
+
+test('while a key drives, a key that slows down or stops reaches the robot whatever has the focus', async () => {
+    const { ros, view, joys } = await keyboardDriving();
+    const sent: number[] = [];
+    const joint = { name: 'jaw', currentValue: 0, targetValue: 0, minValue: -1, maxValue: 1, type: 'revolute' as const, category: 'Head' };
+    const card = await render(React.createElement(JointControl, { joint, onValueChange: (_: string, value: number) => sent.push(value) }));
+    const controls = {
+        jointSlider: card.container.querySelector<HTMLElement>('.ant-slider-handle')!,
+        angleBox: card.container.querySelector<HTMLElement>('.ant-input-number-input')!,
+        maxSpeed: view.container.querySelector<HTMLElement>('.ant-slider-handle')!,
+        button: view.container.querySelector<HTMLElement>('.ant-card-extra button')!,
+    };
+    const last = () => joys().at(-1)!;
+    const isDriving = () => last().buttons[CONTROLS.deadman] === 1;
+    try {
+        for (const [name, control] of Object.entries(controls)) {
+            await key('keydown', 'KeyW');
+            await act(() => wait(120));
+            assert.ok(last().axes[CONTROLS.throttle.axis] > 0, name);
+            await press(control, 'ArrowDown');
+            await act(() => wait(120));
+            assert.ok(Math.abs(last().axes[CONTROLS.throttle.axis]) < 0.001, `${name}: ArrowDown slows down`);
+            await key('keyup', 'ArrowDown');
+            assert.equal(isDriving(), true, name);
+            await press(control, 'Space');
+            assert.equal(isDriving(), false, `${name}: Space stops`);
+            await key('keydown', 'KeyW');
+            assert.equal(isDriving(), true, name);
+            await press(control, 'MetaLeft', { metaKey: true });
+            assert.equal(isDriving(), false, `${name}: Cmd stops, as it hides the release of the key`);
+        }
+        assert.deepEqual([sent, controls.maxSpeed.getAttribute('aria-valuenow')], [[], '0.5']);
+    } finally {
+        await card.unmount();
+        await view.unmount();
+        await ros.setConnection('disconnected');
+    }
+});
+
+test('with no drive key held, a text field keeps Space', async () => {
+    const { ros, view } = await renderWheelDrive(true, DRIVING);
+    const input = document.body.appendChild(document.createElement('input'));
+    const space = new window.KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true });
+    await act(async () => { input.dispatchEvent(space); });
+    input.remove();
+    await view.unmount();
+    await ros.setConnection('disconnected');
+    assert.equal(space.defaultPrevented, false);
 });
 
 test('Space stops at once while the key is still down', async () => {

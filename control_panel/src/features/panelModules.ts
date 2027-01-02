@@ -89,10 +89,12 @@ const BUILT = import.meta.glob<PanelModule>(
     { eager: true, import: 'default' },
 );
 
+const moduleId = (path: string) => path.split('/').at(-3) ?? '';
+
 /** The panel of the packages holds every module and its page lists the installed ones. Vite builds only those. */
 export function installedModules<T>(built: Record<string, T>, installed?: string[]): T[] {
     return Object.entries(built)
-        .filter(([path]) => !installed || installed.includes(path.split('/').at(-3) ?? ''))
+        .filter(([path]) => !installed || installed.includes(moduleId(path)))
         .map(([, module]) => module);
 }
 
@@ -107,6 +109,8 @@ export function isAnotherPage(html: string): boolean {
     return !!script && html.includes('/assets/') && !html.includes(script);
 }
 
+const MODULE_IDS = new Map(Object.entries(BUILT).map(([path, module]) => [module as object, moduleId(path)]));
+
 const WINDOW_MODULES = MODULES.filter((module): module is Required<Pick<PanelModule, 'useWindow'>> => !!module.useWindow);
 
 export const MODULE_PAGES = MODULES.flatMap(({ page }) => page ?? []);
@@ -116,7 +120,7 @@ export function armLookBuilder(role: ArmLookRole) {
 }
 
 export function useModuleWindows(page: ControlPage) {
-    return WINDOW_MODULES.map((module) => module.useWindow(page));
+    return WINDOW_MODULES.map((module) => ({ ...module.useWindow(page), id: MODULE_IDS.get(module) ?? '' }));
 }
 
 

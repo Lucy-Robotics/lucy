@@ -33,6 +33,6 @@
 }
 
 /* Activate modal board picker — square checkbox boxes */
-.hardware-config-ant-checkbox-group.ant-checkbox-group .ant-checkbox .ant-checkbox-inner {
+.hardware-config-ant-checkbox-group.ant-checkbox-group .ant-checkbox {
     border-radius: 0 !important;
 }
