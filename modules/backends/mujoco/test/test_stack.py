@@ -9,8 +9,10 @@ import sys
 import tomllib
 import xml.etree.ElementTree as ET
 
+from lucy_mujoco.scene import COLLISION_GROUP
 from lucy_mujoco.simulation import Simulation
 from lucy_mujoco.stack import mark_as_simulated
+import mujoco
 import numpy as np
 import pytest
 
@@ -147,6 +149,28 @@ def test_so_arm101_starts_around_its_cube_and_only_has_to_close_and_raise(
     move(Jaw=0)
     move(Pitch=-20)
     assert cube.xpos[2] > 0.08
+
+
+def test_the_fingers_of_so_arm101_touch_where_they_are_drawn(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    model, data = simulation.model, simulation.data
+    data.joint("Jaw").qpos[0] = np.radians(12)
+    mujoco.mj_forward(model, data)
+    gripper = data.body("gripper")
+    axes = gripper.xmat.reshape(3, 3)
+
+    def reach(group, height, side):
+        groups = np.eye(6, dtype=np.uint8)[group]
+        start = gripper.xpos + axes @ [0, 0.003, height]
+        toward = axes @ [side, 0, 0]
+        hit = np.zeros(1, dtype=np.int32)
+        return mujoco.mj_ray(model, data, start, toward, groups, 1, -1, hit)
+
+    for height in np.arange(-0.1, -0.05, 0.005):
+        for side in (-1, 1):
+            drawn, solid = (reach(group, height, side) for group in (1, COLLISION_GROUP))
+            assert drawn > 0
+            assert solid == pytest.approx(drawn, abs=0.001), (height, side)
 
 
 def test_the_jaw_of_so_arm101_turns_its_cube_and_drops_it(write_urdf):
