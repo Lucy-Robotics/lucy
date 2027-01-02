@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { motorMeshesOf } from '../src/Utils/motorMeshes.ts';
+import { motorMeshesOf, overheatedMeshesOf } from '../src/Utils/motorMeshes.ts';
 
 function visual(file: string): { group: THREE.Group; mesh: THREE.Mesh } {
     const group = new THREE.Group();
@@ -39,7 +39,24 @@ function aJointWithoutAMotorMeshHasNoMotor() {
     assert.equal(motorMeshesOf(joint).size, 0);
 }
 
-const checks = [theMotorInTheParentLinkIsTheJointsMotor, aJointWithoutAMotorMeshHasNoMotor];
+function anOverheatedJointShowsItsMotorOrElseThePartItMoves() {
+    const parentLink = new THREE.Group();
+    const motor = visual('stl/sts3215_03a_v1.stl');
+    const joint = new THREE.Group();
+    const childLink = Object.assign(new THREE.Group(), { isURDFLink: true });
+    const hand = visual('stl/hand.stl');
+    const nextJoint = new THREE.Group();
+    nextJoint.add(visual('stl/finger.stl').group);
+    parentLink.add(joint);
+    joint.add(childLink);
+    childLink.add(hand.group, nextJoint);
+    assert.deepEqual([...overheatedMeshesOf(joint)], [hand.mesh]);
+
+    parentLink.add(motor.group);
+    assert.deepEqual([...overheatedMeshesOf(joint)], [motor.mesh]);
+}
+
+const checks = [theMotorInTheParentLinkIsTheJointsMotor, aJointWithoutAMotorMeshHasNoMotor, anOverheatedJointShowsItsMotorOrElseThePartItMoves];
 
 for (const check of checks) check();
 console.log(`motor meshes: ${checks.length} checks passed`);

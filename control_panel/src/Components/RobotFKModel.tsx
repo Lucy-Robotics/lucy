@@ -28,7 +28,7 @@ import {
     wrapAngle,
     type ActuatedJointNames,
 } from '../Utils/robotModel.utils';
-import { motorMeshesOf } from '../Utils/motorMeshes';
+import { overheatedMeshesOf } from '../Utils/motorMeshes';
 import { robotPartNames } from '../Utils/robotParts';
 import { useMotorTemperatureMaterials } from '../hooks/useMotorTemperatureMaterials';
 import { useHoverGlow } from '../hooks/useHoverGlow';
@@ -115,7 +115,7 @@ export const RobotFKModel: React.FC<RobotFKModelProps> = ({
         const hasOverheat = overheatedJointNames.size > 0;
         const overheatedMeshes = new Set([...overheatedJointNames].flatMap((name) => {
             const joint = robot.joints[name];
-            return joint ? [...motorMeshesOf(joint)] : [];
+            return joint ? [...overheatedMeshesOf(joint)] : [];
         }));
         if (heatMaterial && 'wireframe' in heatMaterial) heatMaterial.wireframe = wireframe;
         paintBoard(robot, boardColor);

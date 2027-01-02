@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import React, { useContext, useState } from 'react';
+import React, { useState } from 'react';
 import { Button, Select } from 'antd';
-import { MotorOverheatContext } from '../contexts/MotorOverheatContext';
+import { useActiveHardwareRos } from '../contexts/ActiveHardwareRosContext';
 import { UI_TEXT_SECONDARY_MUTED } from '../Constants/uiTheme.ts';
 import { overheatMock, useOverheatMock } from '../Services/overheatMock';
 
@@ -17,7 +17,7 @@ const MOCK_STATES = [
 ];
 
 export const OverheatMockControls: React.FC = () => {
-    const jointNames = [...(useContext(MotorOverheatContext)?.temperatures.keys() ?? [])];
+    const jointNames = useActiveHardwareRos().controllerConfigsFromActive?.flatMap(({ joints }) => joints) ?? [];
     const mocked = useOverheatMock();
     const [chosen, setChosen] = useState<string | null>(null);
     const joint = chosen ?? jointNames[0];

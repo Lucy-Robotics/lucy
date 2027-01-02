@@ -4,6 +4,7 @@
  */
 
 import type * as THREE from 'three';
+import { isURDFLink, isURDFVisual } from './robotModel.utils.ts';
 
 const MOTOR_MESH_FILE = /sts3215/i;
 
@@ -14,12 +15,19 @@ export function isMotorVisual(child: UrdfChild): boolean {
     return Boolean(child.isURDFVisual) && MOTOR_MESH_FILE.test(file);
 }
 
-export function motorMeshesOf(joint: THREE.Object3D): Set<THREE.Object3D> {
+function meshesIn(objects: THREE.Object3D[] = []): Set<THREE.Object3D> {
     const meshes = new Set<THREE.Object3D>();
-    joint.parent?.children.filter(isMotorVisual).forEach((visual) => {
-        visual.traverse((child) => {
-            if ((child as THREE.Mesh).isMesh) meshes.add(child);
-        });
-    });
+    objects.forEach((object) => object.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) meshes.add(child);
+    }));
     return meshes;
+}
+
+export function motorMeshesOf(joint: THREE.Object3D): Set<THREE.Object3D> {
+    return meshesIn(joint.parent?.children.filter(isMotorVisual));
+}
+
+export function overheatedMeshesOf(joint: THREE.Object3D): Set<THREE.Object3D> {
+    const motors = motorMeshesOf(joint);
+    return motors.size > 0 ? motors : meshesIn(joint.children.find(isURDFLink)?.children.filter(isURDFVisual));
 }

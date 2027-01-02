@@ -1034,6 +1034,20 @@ h6 {
   box-shadow: 0 0 0 2px var(--color-text-muted) !important;
 }
 
+.joint-control-card.joint-overheated .ant-slider-track {
+  background-color: var(--color-overheated) !important;
+}
+
+.joint-control-card.joint-overheated .ant-slider-handle::after {
+  background-color: var(--color-overheated) !important;
+  box-shadow: 0 0 0 2px var(--color-overheated) !important;
+  outline-color: color-mix(in srgb, var(--color-overheated) 30%, transparent) !important;
+}
+
+.joint-control-card.joint-overheated .slider-hover-value > span {
+  color: var(--color-overheated) !important;
+}
+
 .ant-slider *:focus:not(:focus-visible) {
   outline: none !important;
   box-shadow: none !important;
