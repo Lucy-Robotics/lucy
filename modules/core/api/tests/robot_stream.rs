@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use lucy_api::frame::JointFrame;
-use lucy_api::robot::RobotLink;
+use lucy_api::robot::{ControlReply, Request, RobotLink};
 use serde_json::Value;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
@@ -155,4 +155,75 @@ async fn the_stream_tells_when_there_is_a_description_and_each_time_it_changes()
     assert_eq!(next_text(&mut socket).await["description"], "changed");
     link.description.send_replace("<robot name=\"b\"/>".into());
     assert_eq!(next_text(&mut socket).await["description"], "changed");
+}
+
+#[tokio::test]
+async fn a_new_joint_order_disconnects_the_clients_that_know_the_old_one() {
+    let link = lucy_api::loopback::loopback();
+    let url = spawn_api_on(link.clone()).await;
+    let (mut socket, _) = connect(&url).await;
+    link.joint_names
+        .send_replace(vec!["shoulder".into(), "elbow".into()]);
+    acquire(&mut socket).await;
+    link.joint_names
+        .send_replace(vec!["elbow".into(), "shoulder".into()]);
+    let _ = socket.send(target(1)).await;
+    while let Some(Ok(message)) = socket.next().await {
+        assert!(
+            !message.is_binary(),
+            "a target in the old order got through"
+        );
+    }
+    let mut active = link.active_client.subscribe();
+    timeout(Duration::from_secs(2), active.wait_for(String::is_empty))
+        .await
+        .expect("control is released")
+        .unwrap();
+    assert!(
+        link.targets.borrow().is_none(),
+        "a target in the old order was accepted"
+    );
+}
+
+#[tokio::test]
+async fn a_joint_order_that_changes_during_a_request_disconnects_the_client() {
+    let (link, mut requests) = RobotLink::new();
+    let (mut socket, _) = connect(&spawn_api_on(link.clone()).await).await;
+    socket.send(Message::Text("acquire".into())).await.unwrap();
+    let Some(Request::Control { reply, .. }) = requests.control.recv().await else {
+        panic!("control was not asked")
+    };
+    for order in [["shoulder", "elbow"], ["elbow", "shoulder"]] {
+        link.joint_names
+            .send_replace(order.map(String::from).into());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let _ = reply.send(ControlReply {
+        active_client: String::new(),
+        refused: String::new(),
+    });
+    let _ = socket.send(target(1)).await;
+    let is_closed = async { while let Some(Ok(_)) = socket.next().await {} };
+    let is_closed = timeout(Duration::from_secs(1), is_closed).await.is_ok();
+    let is_accepted = link.targets.borrow().is_some();
+    assert_eq!((is_closed, is_accepted), (true, false));
+}
+
+#[tokio::test]
+async fn only_a_client_that_went_silent_as_without_network_loses_control() {
+    let link = lucy_api::loopback::loopback();
+    let url = spawn_api_on(link.clone()).await;
+    let (mut idle, _) = connect(&url).await;
+    let (mut lost, _) = connect(&url).await;
+    acquire(&mut lost).await;
+    let reading = tokio::spawn(async move { while let Some(Ok(_)) = idle.next().await {} });
+    let mut active = link.active_client.subscribe();
+    timeout(Duration::from_secs(15), active.wait_for(String::is_empty))
+        .await
+        .expect("control is released")
+        .unwrap();
+    assert!(
+        !reading.is_finished(),
+        "a client that answers stays connected"
+    );
 }

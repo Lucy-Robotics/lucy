@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { DRIVE_KEYS, isTyping, rampDrive, REST, type DriveKey } from './driveKeys.ts';
+import { DRIVE_KEYS, isShortcut, isTyping, rampDrive, REST, type DriveKey } from './driveKeys.ts';
 import type { DriveFractions } from './panelJoy.ts';
 
 export const STEP_MS = 20;
@@ -23,17 +23,22 @@ export function useKeyboardDrive(live: boolean) {
             setTried(false);
         };
         const onKeyDown = (event: KeyboardEvent) => {
-            if (isTyping(event.target) || !DRIVE_KEYS[event.code]) return;
+            if (isTyping(event.target)) return;
+            if (isShortcut(event)) {
+                release();
+                return;
+            }
+            if (!DRIVE_KEYS[event.code]) return;
             down.add(event.code);
             setTried(true);
         };
         const onKeyUp = (event: KeyboardEvent) => down.delete(event.code) && down.size === 0 && release();
         window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('keyup', onKeyUp, { capture: true });
         window.addEventListener('blur', release);
         return () => {
             window.removeEventListener('keydown', onKeyDown);
-            window.removeEventListener('keyup', onKeyUp);
+            window.removeEventListener('keyup', onKeyUp, { capture: true });
             window.removeEventListener('blur', release);
             release();
         };
@@ -60,12 +65,16 @@ export function useKeyboardDrive(live: boolean) {
         };
         const onKeyDown = (event: KeyboardEvent) => {
             if (isTyping(event.target)) return;
+            if (isShortcut(event)) {
+                release();
+                return;
+            }
             if (event.code === 'Space') {
                 event.preventDefault();
                 release();
                 return;
             }
-            if (!DRIVE_KEYS[event.code]) return;
+            if (!DRIVE_KEYS[event.code] || event.defaultPrevented) return;
             event.preventDefault();
             // A key still down after Space or a blur stays ignored until pressed again.
             if (event.repeat) return;
@@ -78,14 +87,31 @@ export function useKeyboardDrive(live: boolean) {
             if (down.size === 0) release();
             else step();
         };
+        const onKeyDownWhileDriving = (event: KeyboardEvent) => {
+            if (down.size === 0) return;
+            if (event.metaKey || event.ctrlKey || event.altKey) {
+                release();
+                return;
+            }
+            if (event.code === 'Space') release();
+            else if (!DRIVE_KEYS[event.code]) return;
+            else if (!event.repeat) {
+                down.add(event.code);
+                step();
+            }
+            event.preventDefault();
+            event.stopPropagation();
+        };
         const onVisibility = () => document.hidden && release();
+        window.addEventListener('keydown', onKeyDownWhileDriving, { capture: true });
         window.addEventListener('keydown', onKeyDown);
-        window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('keyup', onKeyUp, { capture: true });
         window.addEventListener('blur', release);
         document.addEventListener('visibilitychange', onVisibility);
         return () => {
+            window.removeEventListener('keydown', onKeyDownWhileDriving, { capture: true });
             window.removeEventListener('keydown', onKeyDown);
-            window.removeEventListener('keyup', onKeyUp);
+            window.removeEventListener('keyup', onKeyUp, { capture: true });
             window.removeEventListener('blur', release);
             document.removeEventListener('visibilitychange', onVisibility);
             release();

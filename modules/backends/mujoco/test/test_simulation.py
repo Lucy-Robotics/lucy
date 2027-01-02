@@ -16,7 +16,7 @@ import pytest
 import yaml
 
 FEETECH = (
-    Path(__file__).resolve().parents[2] / "hardware/drivers/feetech/actuators.yaml"
+    Path(__file__).resolve().parents[3] / "drivers/control_chain/feetech/actuators.yaml"
 )
 GRAVITY = 9.81
 ARM_M = 0.2

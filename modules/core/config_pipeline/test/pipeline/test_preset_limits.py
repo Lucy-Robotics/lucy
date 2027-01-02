@@ -3,8 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from lucy_config_generator.ensure import write_joint_limits
-from lucy_config_generator.limits import generated_limit_mismatches
+from lucy_config_generator.joint_limits import write_joint_limits
 import pytest
 import yaml
 
@@ -65,22 +64,3 @@ def test_robot_without_stock_limits_passes_none(robot):
     args, joints = render(robot, {"calibration": {}, "actuators": [ACTUATOR]})
     assert args == []
     assert joints == {}
-
-
-def xacro(limit_min=1.0, lower=-2.14159) -> str:
-    return (
-        '<joint name="Rotation"><param name="offset">3.14159</param>'
-        f'<param name="limit_min">{limit_min}</param><param name="limit_max">5</param>'
-        f'<command_interface name="position"><param name="min">{lower}</param>'
-        '<param name="max">1.85841</param></command_interface></joint>'
-    )
-
-
-def test_generated_xacro_matching_the_preset_passes():
-    assert generated_limit_mismatches(xacro(), {"actuators": [ACTUATOR]}) == []
-
-
-def test_stale_generated_limits_are_caught():
-    problems = generated_limit_mismatches(xacro(lower=-1.9), {"actuators": [ACTUATOR]})
-    assert len(problems) == 1
-    assert "Rotation: min" in problems[0]

@@ -212,7 +212,6 @@ impl Engine {
                 }
             }
         }
-        // One port set per declaring unit; recorded ports are reused on relaunch.
         let mut port_of = recorded.port_of.clone();
         // Ports of the other instances, plus the ones handed out in this loop, so two
         // units of one instance never share a port (even from a stale snapshot).
@@ -227,7 +226,11 @@ impl Engine {
             if count == 0 {
                 continue;
             }
-            let preferred = recorded.port_of.get(unit_key).copied();
+            let preferred = recorded
+                .port_of
+                .get(unit_key)
+                .copied()
+                .filter(|port| self.is_up(unit_key) || port_free(*port));
             let ports =
                 self.allocate_ports(instance, count, preferred, &reserved, &recorded.ports())?;
             port_of.insert(unit_key.clone(), ports[0]);
@@ -307,8 +310,6 @@ impl Engine {
             return Ok(Vec::new());
         }
         let mut ports: Vec<u16> = Vec::new();
-        // The recorded port is trusted (it was ours; on relaunch the leftover
-        // process was just reaped). Fresh ports are probed before being handed out.
         if let Some(port) = preferred {
             if PORT_RANGE.contains(&port) && !taken.contains(&port) {
                 ports.push(port);
@@ -537,6 +538,6 @@ impl Engine {
     }
 }
 
-fn port_free(port: u16) -> bool {
+pub(super) fn port_free(port: u16) -> bool {
     std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
 }

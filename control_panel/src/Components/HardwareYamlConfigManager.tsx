@@ -211,7 +211,7 @@ export const HardwareYamlConfigManager: React.FC<HardwareYamlConfigManagerProps>
                     </>
                 }
             >
-                <Space direction="vertical" style={{ width: '100%' }} size="large">
+                <Space orientation="vertical" style={{ width: '100%' }} size="large">
                     {!isDirty && !saving ? (
                         <Text type="warning">NOTHING TO SAVE — MAKE EDITS FIRST.</Text>
                     ) : null}
@@ -283,7 +283,7 @@ export const HardwareYamlConfigManager: React.FC<HardwareYamlConfigManagerProps>
                 header={<FolderOpenOutlined style={{ color: UI_ACCENT_GREEN }} />}
                 footer={<Button onClick={() => setLoadModalVisible(false)} style={outlineBtnStyle}>CLOSE</Button>}
             >
-                <Space direction="vertical" style={{ width: '100%', marginBottom: 12 }} size="small">
+                <Space orientation="vertical" style={{ width: '100%', marginBottom: 12 }} size="small">
                     <Button
                         size="small"
                         icon={<ReloadOutlined spin={configListLoading} />}

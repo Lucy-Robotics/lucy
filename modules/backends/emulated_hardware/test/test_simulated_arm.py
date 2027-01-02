@@ -16,7 +16,7 @@ pytest.importorskip("termios", reason="Windows has no pseudo-terminal")
 from lucy_emulated_hardware import simulated_arm  # noqa: E402, I100, I202
 
 FEETECH = (
-    Path(__file__).resolve().parents[2] / "hardware/drivers/feetech/actuators.yaml"
+    Path(__file__).resolve().parents[3] / "drivers/control_chain/feetech/actuators.yaml"
 )
 STILL_TICKS = 6
 

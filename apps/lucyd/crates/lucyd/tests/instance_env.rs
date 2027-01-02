@@ -6,7 +6,7 @@ use lucyd_proto::{ActiveState, Command};
 use support::{exec, start, Daemon, Workspace};
 use tokio::time::{sleep, timeout};
 
-fn units() -> String {
+fn units(router: &str) -> String {
     format!(
         r#"
 [units."emulated@"]
@@ -24,7 +24,8 @@ exec = {bridge}
 
 [units."router@"]
 type = "service"
-exec = {sleep}
+exec = {router}
+stop_timeout = 1
 
 [units."tool@"]
 type = "service"
@@ -32,6 +33,7 @@ exec = {sleep}
 requires = ["demo.router@%i"]
 "#,
         bridge = exec(&["print-env", "USB_PORT"]),
+        router = exec(&[router]),
         sleep = exec(&["sleep"]),
     )
 }
@@ -69,7 +71,7 @@ async fn stop(daemon: &mut Daemon, target: &str) {
 
 #[tokio::test]
 async fn the_env_of_a_target_reaches_what_it_requires_only_while_it_runs() {
-    let workspace = Workspace::with_module(&units());
+    let workspace = Workspace::with_module(&units("sleep"));
     let mut daemon = Daemon::start(&workspace).await;
     for (target, port) in [
         ("demo.robot@arm", ""),
@@ -84,7 +86,7 @@ async fn the_env_of_a_target_reaches_what_it_requires_only_while_it_runs() {
 
 #[tokio::test]
 async fn a_running_instance_keeps_its_env() {
-    let workspace = Workspace::with_module(&units());
+    let workspace = Workspace::with_module(&units("sleep"));
     let mut daemon = Daemon::start(&workspace).await;
     start_and_read(&mut daemon, "demo.robot@arm", "").await;
     let error = daemon.send(start("demo.emulated@arm")).await.unwrap_err();
@@ -101,7 +103,7 @@ async fn a_running_instance_keeps_its_env() {
 
 #[tokio::test]
 async fn a_tool_left_running_does_not_keep_the_env_of_a_stopped_target() {
-    let workspace = Workspace::with_module(&units());
+    let workspace = Workspace::with_module(&units("sleep"));
     let mut daemon = Daemon::start(&workspace).await;
     start_and_read(&mut daemon, "demo.emulated@arm", "fake/arm").await;
     let snapshot = std::fs::read_to_string(workspace.file(".lucy/run/instances.json")).unwrap();
@@ -116,15 +118,16 @@ async fn a_tool_left_running_does_not_keep_the_env_of_a_stopped_target() {
 
 #[tokio::test]
 async fn a_start_right_after_a_stop_never_keeps_a_unit_with_the_old_env() {
-    let workspace = Workspace::with_module(&units());
+    let workspace = Workspace::with_module(&units("ignore-term"));
     let mut daemon = Daemon::start(&workspace).await;
     start_and_read(&mut daemon, "demo.robot@arm", "").await;
+    daemon.wait_for_log("demo.router@arm", "ready").await;
     let unit = "demo.robot@arm".into();
     daemon.send(Command::Stop { unit }).await.unwrap();
     let error = daemon.send(start("demo.emulated@arm")).await.unwrap_err();
     assert!(error.contains("another `env`"), "{error}");
     daemon
-        .wait_for("demo.bridge@arm", ActiveState::Inactive)
+        .wait_for("demo.router@arm", ActiveState::Inactive)
         .await;
 
     start_and_read(&mut daemon, "demo.emulated@arm", "fake/arm").await;

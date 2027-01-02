@@ -8,6 +8,8 @@ from pathlib import Path
 
 import numpy as np
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.run_folder import ROBOT_URDF
+from lucy_config_generator.stack_command import stack_request
 from lucy_emulated_hardware import simulated_arm
 from lucy_emulated_hardware.feetech_servos import LOCKED_REGISTERS, FeetechServos
 from lucy_mujoco import stack
@@ -67,7 +69,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     usb = simulated_arm.usb_folder()
     os.environ[CONFIG_DIR_ENV] = str(usb.absolute() / "as_built")
-    simulation = Simulation(stack.write_simulated_stack(Path(sys.argv[1]).resolve(), usb).read_text("utf-8"))
+    stack.write_stack(stack_request(Path(sys.argv[1]), usb))
+    simulation = Simulation((usb / ROBOT_URDF).read_text("utf-8"))
     write_memory_of_new_servos(usb / "servo_memory", simulation.model.nu)
     hand = SlowHand(simulation)
     asked: list[str] = []

@@ -1,0 +1,78 @@
+== robot.urdf
+robot name=so_arm101_urdf
+ros2_control name=LucyHardwareSoArm type=system
+  hardware
+    plugin gz_ros2_control/GazeboSimSystem
+  joint Rotation params[virtual_pin=0, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=-1.91986, limit_max=1.91986, default=0.0] command[position] state[position]
+  joint Pitch params[virtual_pin=1, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=-1.74533, limit_max=1.74533, default=0.0] command[position] state[position]
+  joint Elbow params[virtual_pin=2, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=-1.81317, limit_max=1.58767, default=0.0] command[position] state[position]
+  joint Wrist_Pitch params[virtual_pin=3, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=-1.65806, limit_max=1.65806, default=0.0] command[position] state[position]
+  joint Wrist_Roll params[virtual_pin=4, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=-2.79253, limit_max=2.79253, default=0.0] command[position] state[position]
+  joint Jaw params[virtual_pin=5, servo_type=300, offset=0.0, direction=1, scale=1, limit_min=-0.174533, limit_max=1.74533, default=0.0] command[position] state[position]
+<gazebo reference="base"><mu1>0.6</mu1><mu2>0.6</mu2><kp>1e6</kp><kd>10</kd><self_collide>False</self_collide></gazebo>
+<gazebo reference="shoulder"><mu1>0.6</mu1><mu2>0.6</mu2><kp>1e6</kp><kd>10</kd><self_collide>False</self_collide></gazebo>
+<gazebo reference="upper_arm"><mu1>0.6</mu1><mu2>0.6</mu2><kp>1e6</kp><kd>10</kd><self_collide>False</self_collide></gazebo>
+<gazebo reference="lower_arm"><mu1>0.6</mu1><mu2>0.6</mu2><kp>1e6</kp><kd>10</kd><self_collide>False</self_collide></gazebo>
+<gazebo reference="wrist"><mu1>0.6</mu1><mu2>0.6</mu2><kp>1e6</kp><kd>10</kd><self_collide>False</self_collide></gazebo>
+<gazebo reference="gripper"><mu1>0.6</mu1><mu2>0.6</mu2><kp>1e6</kp><kd>10</kd><self_collide>True</self_collide></gazebo>
+<gazebo reference="jaw"><mu1>0.6</mu1><mu2>0.6</mu2><kp>1e6</kp><kd>10</kd><self_collide>True</self_collide></gazebo>
+<gazebo><plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin"><parameters><run>/controllers.yaml</parameters><namespace></namespace></plugin></gazebo>
+movable joints
+  Rotation revolute limit[effort=10 lower=-1.91986 upper=1.91986 velocity=4.19]
+  Pitch revolute limit[effort=10 lower=-1.74533 upper=1.74533 velocity=4.19]
+  Elbow revolute limit[effort=10 lower=-1.81317 upper=1.58767 velocity=4.19]
+  Wrist_Pitch revolute limit[effort=10 lower=-1.65806 upper=1.65806 velocity=4.19]
+  Wrist_Roll revolute limit[effort=10 lower=-2.79253 upper=2.79253 velocity=4.19]
+  Jaw revolute limit[effort=10 lower=-0.174533 upper=1.74533 velocity=4.19]
+== cameras.yaml
+[]
+== controllers.yaml
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    so_arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    so_arm_torque_enable_controller:
+      type: forward_command_controller/ForwardCommandController
+joint_state_broadcaster:
+  ros__parameters:
+    extra_joints:
+    - base_link_to_base
+so_arm_controller:
+  ros__parameters:
+    interpolate_from_desired_state: true
+    allow_nonzero_velocity_at_trajectory_end: false
+    joints:
+    - Rotation
+    - Pitch
+    - Elbow
+    - Wrist_Pitch
+    - Wrist_Roll
+    - Jaw
+    command_interfaces:
+    - position
+    state_interfaces:
+    - position
+so_arm_torque_enable_controller:
+  ros__parameters:
+    joints:
+    - Rotation
+    - Pitch
+    - Elbow
+    - Wrist_Pitch
+    - Wrist_Roll
+    - Jaw
+    interface_name: torque_enable
+== gazebo_bridge.yaml
+- ros_topic_name: /clock
+  gz_topic_name: /world/default/clock
+  ros_type_name: rosgraph_msgs/msg/Clock
+  gz_type_name: gz.msgs.Clock
+  direction: GZ_TO_ROS
+== rsp.yaml
+robot_state_publisher:
+  ros__parameters:
+    use_sim_time: true
+== source.yaml
