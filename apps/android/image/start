@@ -1,0 +1,25 @@
+#!/bin/bash
+export CONDA_PREFIX=/opt/lucy
+export PATH="$CONDA_PREFIX/bin:$PATH"
+for hook in "$CONDA_PREFIX"/etc/conda/activate.d/*.sh; do
+  . "$hook"
+done
+export LUCY_ROOT="$CONDA_PREFIX/share/lucy"
+export LUCY_WORKSPACE="$LUCY_ROOT"
+. "$LUCY_ROOT/launcher/scripts/dds_env.sh"
+echo $$ > /tmp/lucy.pid
+
+start_robot() {
+  until [ -s "$running" ]; do sleep 0.2; done
+  echo "Opening the Control Panel"
+  lucyctl start control_panel.session --wait || return
+  echo "Starting the arm"
+  lucyctl start "lucy.$1@so_arm101_urdf"
+}
+
+running="$LUCY_WORKSPACE/.lucy/run/lucyd.addr"
+left_by_a_killed_app="$LUCY_WORKSPACE/.lucy/run/instances.json"
+rm -f "$running" "$left_by_a_killed_app"
+start_robot "$1" &
+export LUCYD_LISTEN=127.0.0.1:0 LUCYD_WS_LISTEN=127.0.0.1:0 LUCYD_LOG=warn
+exec lucyd --workspace "$LUCY_WORKSPACE" run

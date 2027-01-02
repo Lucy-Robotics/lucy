@@ -7,6 +7,7 @@ from lucy_config_pipeline.core.control_arbitration import SIMULATION_NOT_ANSWERI
 from lucy_config_pipeline.ros.client_registry_node import ClientRegistryNode
 from lucy_config_pipeline.ros.client_registry_node import DYNAMIC_JOINT_STATES_TOPIC
 from lucy_config_pipeline.ros.client_registry_node import SOCKET_DROP_GRACE_S
+from lucy_config_pipeline.ros.power_monitor import VOLTAGE_HOLD_S
 import pytest
 import rclpy
 from rclpy.qos import QoSDurabilityPolicy
@@ -198,7 +199,27 @@ class TestServoPower:
         _supply(node, 12.2, 12.2)
         assert _control(node, "cp_1", True).active_client == "cp_1"
 
+        time.sleep(VOLTAGE_HOLD_S)
         _supply(node, 12.2, 0.0)
+
+        assert node._active_client == ""
+
+    def test_one_missed_voltage_read_keeps_control(self, powered_node):
+        node = powered_node
+        _supply(node, 12.5, 12.6)
+        _control(node, "cp_1", True)
+
+        _supply(node, 0.0, 0.0)
+
+        assert node._active_client == "cp_1"
+        assert node._blocked_reason == ""
+
+    def test_supply_too_low_releases_control_at_once(self, powered_node):
+        node = powered_node
+        _supply(node, 12.5, 12.6)
+        _control(node, "cp_1", True)
+
+        _supply(node, 5.0, 5.0)
 
         assert node._active_client == ""
 
@@ -235,6 +256,7 @@ class TestServoPower:
         _supply(node, 12.2, 12.2)
         _control(node, "cp_1", True)
 
+        time.sleep(VOLTAGE_HOLD_S)
         _supply(node, 0.0, 0.0)
 
         assert node._active_client == ""
@@ -244,6 +266,7 @@ class TestServoPower:
         _supply(node, 12.2, 12.2)
         _control(node, "cp_1", True)
 
+        time.sleep(VOLTAGE_HOLD_S)
         _supply(node, 12.2, 0.0)
 
         assert node._active_client == "cp_1"
@@ -259,6 +282,7 @@ class TestServoPower:
         _supply(node, math.nan, 12.2)
         _control(node, "cp_1", True)
 
+        time.sleep(VOLTAGE_HOLD_S)
         _supply(node, math.nan, 0.0)
 
         assert node._blocked_reason == NO_SERVO_POWER
