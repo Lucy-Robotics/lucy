@@ -46,7 +46,8 @@ def _xacro(root: Path, *extra: str):
 def generated(tmp_path: Path, monkeypatch):
     """Generate the cache from the robot definition, as a launch does."""
     data_dir = pytest.importorskip("lucy_config_generator.data_dir")
-    ensure = pytest.importorskip("lucy_config_generator.ensure")
+    definition = pytest.importorskip("lucy_config_generator.definition")
+    mock = pytest.importorskip("lucy_mock.generated")
     monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
@@ -54,7 +55,8 @@ def generated(tmp_path: Path, monkeypatch):
     config_dir = data_dir.resolve_config_dir(_PKG)
     # Generating runs xacro too: skip, like run_xacro, when it is not installed.
     run_xacro(["--version"])
-    return root, ensure.ensure_generated(config_dir, root)
+    source = definition.generation_source(config_dir, root, _PKG)
+    return root, mock.ensure_mock_files(source, config_dir, root).folder
 
 
 def test_xacro_bare_description_needs_no_generated_files():
@@ -64,14 +66,14 @@ def test_xacro_bare_description_needs_no_generated_files():
     assert "<ros2_control" not in r.stdout
 
 
-def test_xacro_real_mode(generated):
-    root, files = generated
+def test_xacro_mock(generated):
+    root, folder = generated
     r = _xacro(
         root,
-        f"ros2_control_dir:={files.ros2_control_dir}",
-        f"ros2_control_file:={files.ros2_control_xacro.name}",
-        f"controller_config:={files.controllers_yaml}",
-        "use_mock_hardware:=true",
+        f"ros2_control_dir:={folder}",
+        "ros2_control_file:=mock.xacro",
+        f"controller_config:={folder / 'controllers.yaml'}",
     )
     assert r.returncode == 0, r.stderr + r.stdout
     assert "<ros2_control" in r.stdout
+    assert "lucy_mock_control/MockSystem" in r.stdout

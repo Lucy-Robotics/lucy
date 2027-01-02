@@ -23,7 +23,6 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from lucy_config_generator.data_dir import resolve_config_dir
-from lucy_config_generator.generated_files import generated_files
 import yaml
 
 
@@ -67,23 +66,13 @@ def control_launch_description(
     """
     urdf, base = _description_paths(package_root)
     config_dir = resolve_config_dir(package)
-    # Only the paths: the supervisor regenerates the cache before each start.
-    generated = generated_files(config_dir)
     arguments = {
-        "controllers_yaml": (
-            str(generated.controllers_yaml),
-            "controller_manager YAML (default: generated in ~/.cache/lucy)",
-        ),
         "urdf_path": (urdf, "Top-level robot xacro path"),
         "base_path": (base, "Base path for xacro mesh_dir"),
         "use_mock_hardware": (
             "false",
             "Forwarded to xacro: MockSystem from the mock backend "
             "(position follows the command, clamped to the URDF limits)",
-        ),
-        "ros2_control_file": (
-            generated.ros2_control_file,
-            "ros2_control xacro basename, in the generated directory",
         ),
     }
     share = get_package_share_directory("lucy_control_supervisor")

@@ -5,7 +5,7 @@ requires = ["core"]
 [units."urdf@"]
 type = "oneshot"
 description = "Write the mock URDF and controllers.yaml"
-exec = ["python", "-m", "lucy_config_generator.backend_stack", "%w/modules/robots/%1", "%t/%i", "--backend", "mock"]
+exec = ["python", "-m", "lucy_mock.stack", "%w/modules/robots/%1", "%t/%i"]
 before = ["core.rsp@%i", "mock.control@%i"]
 
 [units."control@"]

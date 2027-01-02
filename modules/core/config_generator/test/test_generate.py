@@ -370,22 +370,18 @@ def test_golden_ros2_control():
     assert got == expected
 
 
-def test_ros2_control_selects_the_mock_plugin_only_in_mock_mode():
+def test_ros2_control_leaves_the_plugin_to_the_caller():
     data = _load_mapping()
     got = generate_from_xacro_string_for_tests(
         data, _fixture_urdf_xml(), {"ros2_control"}, None
     )[GENERATED_FILES_DEFAULTS["ros2_control_xacro"]]
     hardware_blocks = re.findall(r"<hardware>.*?</hardware>", got, re.S)
-    assert hardware_blocks
+    assert len(hardware_blocks) == len(data["boards"])
     for block in hardware_blocks:
-        mock = re.search(r"<xacro:if\b.*?</xacro:if>", block, re.S)[0]
-        real = re.search(r"<xacro:unless\b.*?</xacro:unless>", block, re.S)[0]
-        assert "<plugin>lucy_mock_control/MockSystem</plugin>" in mock
-        assert "<param" not in mock
-        assert "<plugin>lucy_ros2_control_hardware/LucySystemHardware</plugin>" in real
-        assert '<param name="node_name">' in real
-        assert '<param name="publisher_topic">' in real
-        assert block.count("<plugin>") == 2
+        plugins = re.findall(r"<plugin>(.*?)</plugin>", block)
+        assert plugins == ["$(arg hardware_plugin)"]
+        assert '<param name="node_name">' in block
+        assert '<param name="publisher_topic">' in block
 
 
 def test_ros2_control_emits_urdf_limits_on_command_interface():

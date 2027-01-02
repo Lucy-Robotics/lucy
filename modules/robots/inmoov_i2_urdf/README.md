@@ -38,7 +38,7 @@ inmoov_i2_urdf/
 
 **Per-robot state** lives outside the package: the active preset (single source of truth, limits
 edited in the control panel) in `~/.local/share/lucy/robots/inmoov_i2_urdf/hardware/active.yaml`, and the
-generated ros2_control xacro and controllers in `~/.cache/lucy/robots/inmoov_i2_urdf/generated/`
+generated ros2_control xacro and controllers in `~/.cache/lucy/robots/inmoov_i2_urdf/{mock,hardware}/`
 (Gazebo plugin and bridge map in `~/.cache/lucy/robots/inmoov_i2_urdf/gazebo/`). Launches regenerate the cache when `active.yaml` changes.
 
 **Install**: `launch/`, `config/`, `description/`, `docs/`, `gazebo/` install to `share/inmoov_i2_urdf/`. The combo launches resolve defaults from `get_package_share_directory("inmoov_i2_urdf")`; override only for custom trees.
@@ -82,7 +82,7 @@ Common arguments:
 
 | Launch | Arg | Default | Notes |
 |--------|-----|---------|-------|
-| `control.launch.py` | `urdf_path`, `base_path`, `controllers_yaml`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `MockSystem` (mock backend): the position follows the command, clamped to the URDF limits. |
+| `control.launch.py` | `urdf_path`, `base_path`, `use_mock_hardware` | from `config/control.launch.yaml` | `use_mock_hardware:=true` selects `MockSystem` (mock backend): the position follows the command, clamped to the URDF limits. |
 | `rviz_standalone.launch.py` | `rviz_config`, `use_sim_time` | `config/inmoov_rviz.rviz`, `false` | Use when `/robot_description` + `/joint_states` already exist. |
 | `joint_preview.launch.py` | `jsp_gui` | `true` | `false` hides sliders so an external publisher can drive `/joint_states`. |
 

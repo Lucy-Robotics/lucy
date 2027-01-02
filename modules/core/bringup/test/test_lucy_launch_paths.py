@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -36,22 +37,13 @@ def mod():
 
 @pytest.fixture
 def robot(mod, tmp_path, monkeypatch):
-    from lucy_config_generator.generated_files import GeneratedFiles
-
     root = tmp_path / "arm_urdf"
     (root / "config").mkdir(parents=True)
     (root / "config" / "robot_definition.yaml").write_text("robot_name: arm\n")
-    seen = []
-
-    def ensure(config_dir, robot_root, robot_package=""):
-        seen.append((config_dir, robot_root, robot_package))
-        out = config_dir.parent / "generated"
-        return GeneratedFiles(out, "arm.xacro", out / "ctrl.yaml", None)
-
     monkeypatch.setattr(mod, "_robot_root", lambda _package: root)
-    monkeypatch.setattr(mod, "ensure_generated", ensure)
+    monkeypatch.setitem(sys.modules, "lucy_mock", None)
+    monkeypatch.delitem(sys.modules, "lucy_mock.generated", raising=False)
     monkeypatch.delenv("LUCY_CONFIG_DIR", raising=False)
-    return root, seen
 
 
 def resolved(mod, **values):
@@ -66,22 +58,19 @@ def resolved(mod, **values):
     return context.launch_configurations
 
 
-def test_launch_points_the_stack_at_the_regenerated_cache(mod, robot, tmp_path):
-    root, seen = robot
+def test_launch_leaves_the_generated_files_to_the_supervisor(mod, robot, tmp_path):
     config_dir = tmp_path / "user" / "hardware"
     cfg = resolved(mod, config_dir=str(config_dir))
-    assert seen == [(config_dir, root, "arm_urdf")]
     assert not config_dir.exists()
     assert cfg["config_dir"] == str(config_dir)
-    assert cfg["controllers_yaml"] == str(tmp_path / "user" / "generated" / "ctrl.yaml")
+    assert cfg["base_path"].endswith("/description")
     assert cfg["urdf_path"].endswith("robot.urdf.xacro")
 
 
-def test_explicit_controllers_yaml_is_kept(mod, robot, tmp_path):
-    cfg = resolved(
-        mod, config_dir=str(tmp_path / "hw"), controllers_yaml="/mine/ctrl.yaml"
-    )
-    assert cfg["controllers_yaml"] == "/mine/ctrl.yaml"
+@pytest.mark.parametrize("name", ["urdf_path", "base_path"])
+def test_an_explicit_path_is_kept(mod, robot, tmp_path, name):
+    cfg = resolved(mod, config_dir=str(tmp_path / "hw"), **{name: "/mine/path"})
+    assert cfg[name] == "/mine/path"
 
 
 def test_missing_robot_package_resolves_nothing(mod, robot):
@@ -90,4 +79,3 @@ def test_missing_robot_package_resolves_nothing(mod, robot):
     context = LaunchContext()
     context.launch_configurations.update({"robot_package": " "})
     assert mod._resolve_robot_paths(context) == []
-    assert robot[1] == []

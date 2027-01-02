@@ -4,11 +4,21 @@
 
 from __future__ import annotations
 
+from lucy_config_pipeline.core.pipeline import backend_stack
 from lucy_config_pipeline.core.pipeline import execute
+from lucy_config_pipeline.core.pipeline import render_phase
 from lucy_config_store.store import ConfigStore
 import pytest
 
-FULL_RUN = ["cache", "tables", "build a", "build b", "flash a", "flash b", "reload"]
+FULL_RUN = [
+    "hardware files",
+    "tables",
+    "build a",
+    "build b",
+    "flash a",
+    "flash b",
+    "reload",
+]
 
 
 def test_hardware_apply_runs_every_phase_once_and_records_the_flash(rig):
@@ -23,38 +33,43 @@ def test_hardware_apply_runs_every_phase_once_and_records_the_flash(rig):
 @pytest.mark.parametrize(
     "flags, serials, events, message",
     [
-        ({"dry_run": True}, None, [], "pipeline completed"),
+        ({"dry_run": True}, None, ["hardware files"], "pipeline completed"),
         (
             {"dry_run": True, "simulation_only": True, "build_only": True},
             None,
-            [],
+            ["hardware files"],
             "pipeline completed",
         ),
         (
             {"build_only": True},
             None,
-            ["tables", "build a", "build b"],
+            ["hardware files", "tables", "build a", "build b"],
             "pipeline completed",
         ),
-        ({"simulation_only": True}, None, ["cache", "reload"], "pipeline completed"),
+        (
+            {"simulation_only": True},
+            None,
+            ["hardware files", "reload"],
+            "pipeline completed",
+        ),
         (
             {"build_only": True},
             {"a": "", "b": ""},
-            [],
+            ["hardware files"],
             "pipeline completed, build skipped for a, b: "
             "all selected boards have empty serial_id",
         ),
         (
             {},
             {"a": "", "b": ""},
-            ["cache", "reload"],
+            ["hardware files", "reload"],
             "pipeline completed, build and flash skipped for a, b: "
             "all selected boards have empty serial_id",
         ),
         (
             {},
             {"linux_arm": ""},
-            ["cache", "reload"],
+            ["hardware files", "reload"],
             "pipeline completed, build and flash skipped for linux_arm: "
             "Linux host firmware (linux_arm)",
         ),
@@ -69,6 +84,62 @@ def test_runs_without_a_flash_have_only_their_own_effects(
     assert result.boards_flashed == []
     assert rig.events == events
     assert rig.marker() == ("old", True)
+
+
+@pytest.fixture
+def without_hardware(rig, monkeypatch):
+    rig.active_backend = "mock"
+    render = {
+        "mock": render_phase.run_backend_stack,
+        "hardware": backend_stack.run_backend_stack,
+    }
+    monkeypatch.setattr(backend_stack, "is_installed", lambda name: name != "hardware")
+    monkeypatch.setattr(
+        render_phase,
+        "run_backend_stack",
+        lambda backend, *args, **options: render[backend](backend, *args, **options),
+    )
+    return rig
+
+
+@pytest.mark.parametrize(
+    "flags, serials, events",
+    [
+        ({"boards_to_flash": ()}, {"a": "", "b": ""}, ["mock files", "reload"]),
+        (
+            {"boards_to_flash": ("b",)},
+            {"a": "A", "b": ""},
+            ["mock files", "reload"],
+        ),
+        ({"dry_run": True}, {"a": "A", "b": "B"}, ["mock files"]),
+        ({"dry_run": True}, {"a": "", "b": ""}, ["mock files"]),
+    ],
+)
+def test_a_run_without_firmware_does_not_need_the_hardware_module(
+    without_hardware, flags, serials, events
+):
+    without_hardware.serials = serials
+    result = without_hardware.run(**flags)
+    assert result.success, result.message
+    assert without_hardware.events == events
+
+
+@pytest.mark.parametrize("flags", [{}, {"build_only": True}])
+def test_a_firmware_run_without_the_hardware_module_is_refused_before_the_build(
+    without_hardware, flags
+):
+    without_hardware.serials["b"] = ""
+    result = without_hardware.run(**flags)
+    assert not result.success
+    assert "lucy_hardware is not installed" in result.message
+    assert without_hardware.events == ["mock files"]
+
+
+def test_an_absent_active_backend_is_refused_even_without_firmware(without_hardware):
+    without_hardware.active_backend = "hardware"
+    result = without_hardware.run(dry_run=True)
+    assert not result.success
+    assert "lucy_hardware is not installed" in result.message
 
 
 def test_build_only_with_simulation_only_is_refused_before_any_effect(rig):
@@ -95,13 +166,19 @@ def test_board_without_a_serial_that_cannot_build_does_not_block_the_others(rig)
     rig.failing = {"build b"}
     result = rig.run()
     assert (result.success, result.boards_flashed) == (True, ["a"])
-    assert rig.events == ["cache", "tables", "build a", "flash a", "reload"]
+    assert rig.events == [
+        "hardware files",
+        "tables",
+        "build a",
+        "flash a",
+        "reload",
+    ]
 
 
 def test_build_only_builds_the_boards_without_a_serial_too(rig):
     rig.serials["b"] = ""
     assert rig.run(build_only=True).success
-    assert rig.events == ["tables", "build a", "build b"]
+    assert rig.events == ["hardware files", "tables", "build a", "build b"]
 
 
 def test_failed_firmware_configuration_names_the_boards(rig):
@@ -166,7 +243,7 @@ def test_successful_partial_selection_leaves_the_marker_empty(rig):
     result = rig.run(boards_to_flash=("a",))
     assert result.success
     assert result.boards_flashed == ["a"]
-    assert rig.events == ["cache", "tables", "build a", "flash a", "reload"]
+    assert rig.events == ["hardware files", "tables", "build a", "flash a", "reload"]
     assert rig.marker() == ("", False)
 
 

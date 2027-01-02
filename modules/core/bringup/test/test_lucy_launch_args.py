@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import sys
 
 import pytest
 
@@ -35,7 +36,7 @@ DEFAULTS = {
 
 def _load_launch_module(file_name):
     spec = importlib.util.spec_from_file_location(
-        file_name.replace(".", "_"), _LAUNCH_DIR / file_name
+        Path(file_name).name.replace(".", "_"), _LAUNCH_DIR / file_name
     )
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -250,6 +251,14 @@ def test_a_lucyd_backend_is_refused_with_its_command(mod, web, backend, start):
         web._refuse_lucyd_backends(_context(backend=backend))
 
 
+def test_the_refusal_does_not_need_the_mock_module(monkeypatch):
+    monkeypatch.setitem(sys.modules, "lucy_mock", None)
+    monkeypatch.delitem(sys.modules, "lucy_mock.generated", raising=False)
+    launch = _load_launch_module("lucy.launch.py")
+    with pytest.raises(RuntimeError, match="gazebo is not a lucy_bringup backend"):
+        launch.launch_settings(_context(backend="gazebo"))
+
+
 def test_the_mock_is_not_refused(mod, web):
     assert mod.launch_settings(_context())["backend"] == "mock"
     web._refuse_lucyd_backends(_context())
@@ -290,3 +299,38 @@ def test_the_lucyd_guard_comes_before_every_process_or_include(file_name):
     assert any(isinstance(e, side_effects) for e in entities[guard + 1 :])
     assert not any(isinstance(e, side_effects) for e in entities[:guard])
     assert isinstance(entities[guard], OpaqueFunction)
+
+
+def test_the_config_pipeline_is_told_the_backend(web):
+    from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+    from launch.utilities import normalize_to_list_of_substitutions
+    from launch.utilities import perform_substitutions
+    from launch_ros.actions import Node
+
+    context = _context(backend="mock", config_dir="")
+
+    def text(value):
+        return perform_substitutions(context, normalize_to_list_of_substitutions(value))
+
+    include = next(
+        e
+        for e in web.generate_launch_description().entities
+        if isinstance(e, IncludeLaunchDescription)
+    )
+    given = {text(name): text(value) for name, value in include.launch_arguments}
+    source = _LAUNCH_DIR.parents[1] / "config_pipeline/launch/config_pipeline.launch.py"
+    pipeline = _load_launch_module(source).generate_launch_description().entities
+    context.launch_configurations.clear()
+    for entity in pipeline:
+        if isinstance(entity, DeclareLaunchArgument):
+            context.launch_configurations[entity.name] = given.get(
+                entity.name, text(entity.default_value)
+            )
+    node = next(
+        e
+        for e in pipeline
+        if isinstance(e, Node) and e.node_executable == "config_pipeline_node"
+    )
+    [parameters] = node._Node__parameters
+    values = {text(name): text(value) for name, value in parameters.items()}
+    assert values.get("backend") == "mock"

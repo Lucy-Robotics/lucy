@@ -4,8 +4,8 @@
   <xacro:arg name="base_path" default="."/>
   <xacro:arg name="use_mock_hardware" default="false"/>
   <xacro:arg name="controller_config" default=""/>
-  <!-- Generated in ~/.cache/lucy by the launch files; the basename comes from
-       generated_files in the robot definition. Empty: the bare description, without
+  <!-- Generated in ~/.cache/lucy by the backend, which also gives the
+       basename. Empty: the bare description, without
        ros2_control (rviz, joint preview, tests). -->
   <xacro:arg name="ros2_control_dir" default=""/>
   <xacro:arg name="ros2_control_file" default="inmoov_ros2_control.xacro"/>

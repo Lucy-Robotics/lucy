@@ -8,7 +8,6 @@ from pathlib import Path
 
 from lucy_config_generator.actuators import models_without_driver
 from lucy_config_generator.definition import generation_source
-from lucy_config_generator.ensure import ensure_generated
 import pytest
 import yaml
 
@@ -31,18 +30,6 @@ def test_a_robot_package_seeds_a_first_start_from_its_definition(root, tmp_path)
     empty_truth_dir = tmp_path / "hardware"
     empty_truth_dir.mkdir()
     assert generation_source(empty_truth_dir, root, root.name)
-
-
-@pytest.mark.parametrize("root", PACKAGES, ids=lambda p: p.name)
-def test_a_robot_package_generates_the_mock_files_at_first_start(
-    root, tmp_path, monkeypatch
-):
-    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    empty_truth_dir = tmp_path / "hardware"
-    empty_truth_dir.mkdir()
-    files = ensure_generated(empty_truth_dir, root)
-    assert files.ros2_control_xacro.is_file()
-    assert files.controllers_yaml.is_file()
 
 
 @pytest.mark.parametrize("root", PACKAGES, ids=lambda p: p.name)

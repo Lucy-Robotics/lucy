@@ -269,6 +269,7 @@
       "when": {},
       "default": false,
       "packages": [
+        "lucy_hardware",
         "lucy_ros2_control_hardware"
       ],
       "panel": false,
@@ -288,6 +289,7 @@
       "when": {},
       "default": true,
       "packages": [
+        "lucy_mock",
         "lucy_mock_control"
       ],
       "panel": false,

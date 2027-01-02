@@ -50,6 +50,7 @@ def run_pipeline(
     build_timeout_seconds: int,
     log_error: Callable[[str], None],
     cancelled: Callable[[], bool] = lambda: False,
+    active_backend: str | None = None,
 ) -> PipelineResult:
     result = PipelineResult(config_name=config_store.get_active_name())
     config_lock = (
@@ -69,6 +70,7 @@ def run_pipeline(
                 log_error=log_error,
                 cancelled=cancelled,
                 locks=run_locks,
+                active_backend=active_backend,
             )
     except PipelineAbort as abort:
         result.errors.extend(abort.errors)
@@ -101,43 +103,23 @@ def _run(
     log_error: Callable[[str], None],
     cancelled: Callable[[], bool],
     locks: ExitStack,
+    active_backend: str | None,
 ) -> None:
     def start(phase: str) -> None:
         if cancelled():
             raise PipelineCancelled(f"before {phase}", [])
 
-    if request.build_only and request.simulation_only and not request.dry_run:
-        refusal = "build_only and simulation_only cannot be combined"
-        raise PipelineAbort(refusal, format_error_lines([refusal]))
-
+    _refuse_contradiction(request)
     start("validate")
     config = resolve_config(request, config_store, paths.robot_root)
     result.config_name = config.name
 
-    progress(phase="validate", progress=0.1, detail="schema validation")
-    data = validate_schema(config.text)
-
-    for path in (paths.urdf_xacro, paths.base_path):
-        if not path.exists():
-            raise FileNotFoundError(path)
-
-    progress(phase="validate", progress=0.6, detail="urdf cross-check")
-    report = urdf_crosscheck(data, paths.urdf_xacro, paths.base_path)
-    if report.errors:
-        raise PipelineAbort("validation failed", format_error_lines(report.errors))
-
+    data = _validated(config.text, paths, progress)
     boards = select_boards_to_process(data, list(request.boards_to_flash))
     boards_set = set(boards) if boards else None
 
     if not request.simulation_only:
-        try:
-            require_firmware_limits(
-                data, sorted(boards_set or (data.get("boards") or {}))
-            )
-        except UncalibratedError as exc:
-            raise PipelineAbort(
-                "calibration requise", format_error_lines([str(exc)])
-            ) from exc
+        _require_calibration(data, boards_set)
     plan_boards = [b for b, _ in board_build_plan(data, boards)]
 
     writes_firmware = not (request.dry_run or request.simulation_only)
@@ -165,18 +147,16 @@ def _run(
         render_outputs(
             request,
             paths,
+            active_backend=active_backend,
             data=data,
             config_yaml=config.text,
             boards_set=boards_set,
-            installs_firmware=builds_firmware,
+            builds_firmware=builds_firmware,
             progress=progress,
+            cancelled=cancelled,
         )
         if skips_firmware:
-            reason = skip_mcu_reason(data, boards)
-            progress(phase="build", progress=0.85, detail=f"skip build: {reason}")
-            progress(phase="flash", progress=0.9, detail=f"skip flash: {reason}")
-            skipped = "build" if request.build_only else "build and flash"
-            note = f", {skipped} skipped for {', '.join(plan_boards)}: {reason}"
+            note = _skip_firmware(request, data, boards, plan_boards, progress)
         if builds_firmware:
             start("build")
             _build(
@@ -209,10 +189,7 @@ def _run(
                 locks=locks,
                 cancelled=cancelled,
             )
-            skipped = ", ".join(
-                b for b in plan_boards if b not in result.boards_flashed
-            )
-            note = f", not flashed without a serial_id: {skipped}" if skipped else ""
+            note = _unflashed_note(plan_boards, result.boards_flashed)
 
     if request.reloads and reload is not None:
         start("reload")
@@ -230,6 +207,55 @@ def _run(
 
     result.success = True
     result.message = f"pipeline completed{note}"
+
+
+def _refuse_contradiction(request: PipelineRequest) -> None:
+    if request.build_only and request.simulation_only and not request.dry_run:
+        refusal = "build_only and simulation_only cannot be combined"
+        raise PipelineAbort(refusal, format_error_lines([refusal]))
+
+
+def _validated(
+    config_text: str, paths: PipelinePaths, progress: Callable[..., None]
+) -> dict:
+    progress(phase="validate", progress=0.1, detail="schema validation")
+    data = validate_schema(config_text)
+    for path in (paths.urdf_xacro, paths.base_path):
+        if not path.exists():
+            raise FileNotFoundError(path)
+    progress(phase="validate", progress=0.6, detail="urdf cross-check")
+    report = urdf_crosscheck(data, paths.urdf_xacro, paths.base_path)
+    if report.errors:
+        raise PipelineAbort("validation failed", format_error_lines(report.errors))
+    return data
+
+
+def _require_calibration(data: dict, boards: set[str] | None) -> None:
+    try:
+        require_firmware_limits(data, sorted(boards or (data.get("boards") or {})))
+    except UncalibratedError as exc:
+        raise PipelineAbort(
+            "calibration requise", format_error_lines([str(exc)])
+        ) from exc
+
+
+def _skip_firmware(
+    request: PipelineRequest,
+    data: dict,
+    boards: set[str] | None,
+    plan_boards: list[str],
+    progress: Callable[..., None],
+) -> str:
+    reason = skip_mcu_reason(data, boards)
+    progress(phase="build", progress=0.85, detail=f"skip build: {reason}")
+    progress(phase="flash", progress=0.9, detail=f"skip flash: {reason}")
+    skipped = "build" if request.build_only else "build and flash"
+    return f", {skipped} skipped for {', '.join(plan_boards)}: {reason}"
+
+
+def _unflashed_note(plan_boards: list[str], flashed: list[str]) -> str:
+    skipped = ", ".join(b for b in plan_boards if b not in flashed)
+    return f", not flashed without a serial_id: {skipped}" if skipped else ""
 
 
 def _firmware_sources(
