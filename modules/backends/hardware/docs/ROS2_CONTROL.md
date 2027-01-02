@@ -73,7 +73,7 @@ flowchart TB
 | hardware | `lucy_hardware` (`hardware.xacro`) | `lucy_ros2_control_hardware/LucySystemHardware` |
 | emulator | `lucy_emulator` (`emulator.xacro`) | `lucy_emulator_control/EmulatorSystem` |
 
-A robot without boards gets `mock_components/GenericSystem` from both.
+A robot without boards gets `mock_components/GenericSystem` from the hardware backend and `EmulatorSystem` from the emulator.
 
 The Gazebo backend leaves this block out and adds the generated `gazebo.xacro` (`gz_ros2_control/GazeboSimSystem`).
 

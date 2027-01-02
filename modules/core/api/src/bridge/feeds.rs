@@ -24,6 +24,7 @@ pub struct Feeds {
 pub struct Feed {
     fanout: Arc<parking_lot::Mutex<Fanout>>,
     relay: JoinHandle<()>,
+    _read_by_us: Arc<()>,
 }
 
 pub struct Reading {
@@ -142,6 +143,7 @@ impl Feeds {
         if let Some(feed) = open.get(&key).and_then(Weak::upgrade) {
             return Ok(feed);
         }
+        let read_by_us = self.node.read_by_us(topic);
         let (name, ty) = (topic.to_owned(), msg_type.to_owned());
         let stream = self
             .node
@@ -160,7 +162,11 @@ impl Feeds {
             stream,
             Arc::clone(&fanout),
         ));
-        let feed = Arc::new(Feed { fanout, relay });
+        let feed = Arc::new(Feed {
+            fanout,
+            relay,
+            _read_by_us: read_by_us,
+        });
         open.insert(key, Arc::downgrade(&feed));
         Ok(feed)
     }

@@ -7,6 +7,7 @@ import type { JointControlState } from '../Constants/robotTypes.ts';
 import { ANGLE_NOISE_RAD } from './servoNoise.ts';
 
 const FEEDBACK_EPSILON_RAD = ANGLE_NOISE_RAD;
+const LARGEST_SAG_RAD = 0.05;
 
 export function withEncoderFeedback(
     joint: JointControlState,
@@ -40,4 +41,12 @@ export function withJointsEncoderFeedback(
         return updated;
     });
     return changed ? next : joints;
+}
+
+export function withSlidersWhereTheArmIs(joints: JointControlState[], actuals: ReadonlyMap<string, number>): JointControlState[] {
+    return joints.map((joint) => {
+        const actual = actuals.get(joint.name);
+        const isThere = actual === undefined || Math.abs(actual - joint.currentValue) <= LARGEST_SAG_RAD;
+        return isThere ? joint : { ...joint, currentValue: actual, targetValue: actual };
+    });
 }

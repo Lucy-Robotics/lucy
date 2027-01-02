@@ -8,6 +8,7 @@ import React from 'react';
 const touchMatchMedia = window.matchMedia;
 window.matchMedia = ((query: string) => ({ ...touchMatchMedia(query), matches: query === '(hover: hover)' })) as typeof window.matchMedia;
 const { LaunchMenuButton } = await import('../src/Components/ControlPage/LaunchMenuButton.tsx');
+const { BackendMenuButton } = await import('../src/Components/ControlPage/BackendMenuButton.tsx');
 
 async function renderMenu() {
     const view = await render(React.createElement(LaunchMenuButton, {
@@ -42,4 +43,17 @@ test('a click right after the mouse arrives leaves the menu open', async () => {
     const isOpen = menu.isOpen();
     await menu.close();
     assert.equal(isOpen, true);
+});
+
+test('a new backend that the robot refuses is seen once pointed at in the menu, not when the menu opens', async () => {
+    const seen: string[] = [];
+    const view = await render(React.createElement(BackendMenuButton, {
+        backend: 'mock', backends: ['mock', 'mujoco'], switchingTo: null, blockedReason: null, onSelect: () => {},
+        refused: { robotName: 'Rover', backends: ['mujoco'] }, newBackends: ['mujoco'], onSeen: (backend: string) => seen.push(backend),
+    }));
+    await act(async () => view.container.querySelector('button')!.click());
+    assert.deepEqual(seen, []);
+    await act(async () => { [...document.querySelectorAll('.new-label')].at(-1)!.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })); });
+    await view.unmount();
+    assert.deepEqual(seen, ['mujoco']);
 });
