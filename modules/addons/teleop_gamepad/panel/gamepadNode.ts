@@ -20,6 +20,7 @@ export interface GamepadStatus {
     controller: string;
     controls: Controls;
     speed_scale: number;
+    lowest_mm?: number | null;
     source?: 'car' | 'panel' | null;
 }
 

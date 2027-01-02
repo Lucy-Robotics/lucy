@@ -9,18 +9,20 @@ import type { GamepadStatus } from './gamepadNode.ts';
 import { useSpeedSlider } from './useSpeedSlider.ts';
 
 const { Text } = Typography;
-const SPEED_STEP = 5;
 
 export function ArmSpeed({ status, isSending }: { status: GamepadStatus; isSending: boolean }) {
-    const speeds = status.actions.map(({ degrees_per_s = 0 }) => Math.abs(degrees_per_s));
-    const { slider } = useSpeedSlider(status, Math.max(...speeds), SPEED_STEP);
+    const isStraight = status.actions.some(({ along }) => along);
+    const unit = isStraight ? 'mm/s' : '°/s';
+    const step = isStraight ? 15 : 5;
+    const speeds = status.actions.map(({ mm_per_s, degrees_per_s }) => Math.abs((isStraight ? mm_per_s : degrees_per_s) ?? 0));
+    const { slider } = useSpeedSlider(status, Math.max(...speeds), step);
     return (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '3px 0' }}>
             <Text strong style={{ flex: '0 0 136px' }}>Speed</Text>
             <ReadOnlyHint reason={isSending ? undefined : CONTROL_OFF_HINT}>
-                <Slider ariaLabelForHandle="Speed" style={{ width: 120, margin: '0 6px' }} min={SPEED_STEP} disabled={!isSending} tooltip={{ open: false }} {...slider} />
+                <Slider ariaLabelForHandle="Speed" style={{ width: 120, margin: '0 6px' }} min={step} disabled={!isSending} tooltip={{ open: false }} {...slider} />
             </ReadOnlyHint>
-            <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>{Math.round(slider.value)} °/s</Text>
+            <Text type="secondary" style={{ whiteSpace: 'nowrap' }}>{Math.round(slider.value)} {unit}</Text>
         </div>
     );
 }

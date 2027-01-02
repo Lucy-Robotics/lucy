@@ -7,6 +7,7 @@ import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import type { ActionInfo } from './bindings.ts';
 
 export const MAX_LEAD_RAD = 10 * Math.PI / 180;
+const JUST_OUTSIDE_RAD = Math.PI / 180;
 const TARGETS_ON_THE_WAY = 2;
 const READINGS_KEPT = 5;
 const STILL_RAD = Math.PI / 180;
@@ -37,11 +38,21 @@ function heldPose(joints: JointControlState[], grips: Record<string, number[]>):
         .map(({ name, actualValue }) => [name, actualValue!]));
 }
 
+function startAngle(angle: number, { minValue, maxValue }: JointControlState): number {
+    const inside = Math.min(maxValue, Math.max(minValue, angle));
+    return Math.abs(inside - angle) <= JUST_OUTSIDE_RAD ? inside : angle;
+}
+
 function nextAngle(from: number, step: number, { actualValue, minValue, maxValue }: JointControlState): number {
     const wanted = Math.min(maxValue, Math.max(minValue, from + step));
     const reached = Math.min(actualValue! + MAX_LEAD_RAD, Math.max(actualValue! - MAX_LEAD_RAD, wanted));
     const isInside = reached >= minValue && reached <= maxValue;
     return isInside && (reached - from) * step > 0 ? reached : from;
+}
+
+function possibleShare(from: number, step: number, joint: JointControlState): number {
+    const wanted = Math.min(joint.maxValue, Math.max(joint.minValue, from + step)) - from;
+    return wanted === 0 ? 1 : Math.max(0, (nextAngle(from, step, joint) - from) / wanted);
 }
 
 const stoppedAngle = ({ slack, targets }: Motion, measured: number) =>
@@ -61,21 +72,25 @@ export function jointTarget() {
 
         hold: (joints: JointControlState[]): Angles => (target ??= heldPose(joints, grips)),
 
-        of: ({ name, currentValue }: JointControlState) => target?.[name] ?? currentValue,
+        of: (joint: JointControlState) => startAngle(target?.[joint.name] ?? joint.currentValue, joint),
 
-        advance(speeds: Angles, joints: JointControlState[], seconds: number): Angles | null {
+        advance(speeds: Angles, joints: JointControlState[], seconds: number, stepped: string[] = [], together: string[] = []): Angles | null {
             if (!target && Object.keys(speeds).length === 0) return null;
             target ??= heldPose(joints, grips);
+            const from = (joint: JointControlState) => startAngle(target![joint.name] ?? joint.currentValue, joint);
+            const share = Math.min(1, ...joints
+                .filter(({ name, actualValue }) => together.includes(name) && actualValue !== undefined)
+                .map((joint) => possibleShare(from(joint), speeds[joint.name] * seconds, joint)));
             let isChanged = false;
             for (const joint of joints) {
                 const { name, currentValue, actualValue } = joint;
                 if (actualValue === undefined) continue;
                 if (speeds[name]) {
                     const motion = moving[name] ??= { slack: isFar(joint, MAX_LEAD_RAD) ? 0 : (target[name] ?? currentValue) - actualValue, targets: [] };
-                    target[name] = nextAngle(target[name] ?? currentValue, speeds[name] * seconds, joint);
+                    target[name] = nextAngle(from(joint), speeds[name] * seconds * (together.includes(name) ? share : 1), joint);
                     motion.targets = [...motion.targets, target[name]].slice(-TARGETS_ON_THE_WAY);
                 } else if (moving[name]) {
-                    target[name] = stoppedAngle(moving[name], actualValue);
+                    if (!stepped.includes(name)) target[name] = stoppedAngle(moving[name], actualValue);
                     delete moving[name];
                 } else continue;
                 isChanged = true;

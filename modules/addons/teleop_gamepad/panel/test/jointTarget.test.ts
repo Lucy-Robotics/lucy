@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import type { JointControlState } from '@panel/Constants/robotTypes.ts';
 import type { ActionInfo, Controls } from '../bindings.ts';
-import { jointSpeeds, triggerAngles } from '../jointSpeeds.ts';
+import { jointSpeeds, pacedSteps, triggerAngles } from '../jointSpeeds.ts';
 import { jointTarget, loadedJaws, MAX_LEAD_RAD, triggerGoals } from '../jointTarget.ts';
 
 const DEGREE = Math.PI / 180;
@@ -35,6 +36,16 @@ test('slow follows its trigger down to a fifth, fine divides by ten, and two opp
         jointSpeeds({ axes: [0, 0 - pull], buttons: [0, 0, 1, 0] }, CONTROLS, ACTIONS, fine).Roll / DEGREE;
     assert.deepEqual([rolling(0), rolling(0.5), rolling(1), rolling(0, true)].map((speed) => Math.round(speed * 10) / 10), [60, 36, 12, 6]);
     assert.deepEqual(jointSpeeds(joy(0, 2, 3), CONTROLS, ACTIONS), {});
+});
+
+test('a step keeps its length on short ticks, and what is left of it can be dropped', () => {
+    const steps = pacedSteps();
+    const travelled = (ticks: number[], step = 0.005) => ticks.reduce((way, seconds, i) =>
+        way + steps.velocity(new Vector3(i === 0 ? step : 0, 0, 0), seconds).x * seconds, 0);
+    for (const ticks of [[0.05], [0.1], Array(6).fill(0.01), [0.01, 0, 0.049]]) near(travelled(ticks), 0.005);
+    near(travelled([0.01]), 0.001);
+    steps.drop();
+    near(travelled([0.05], 0), 0);
 });
 
 test('an unbound action moves nothing', () => {
@@ -72,6 +83,14 @@ test('a joint without feedback, or far out of its limits, does not move', () => 
     assert.equal(jointTarget().advance({ Elbow: 1 }, [joint({ actualValue: undefined })], 0.05), null);
     const outside = jointTarget().advance({ Elbow: 1 }, [joint({ currentValue: -2, actualValue: -2 })], 0.05);
     assert.deepEqual(outside, { Elbow: -2 });
+});
+
+test('a joint that rests just past its limit does not hold the others back', () => {
+    for (const end of [1, -1]) {
+        const at = joint({ currentValue: 1.0005 * end, actualValue: 1.0005 * end });
+        const pose = jointTarget().advance({ Elbow: end, Roll: 1 }, [at, joint({ name: 'Roll' })], 0.05, [], ['Elbow', 'Roll']);
+        assert.deepEqual(pose, { Elbow: end, Roll: 0.05 });
+    }
 });
 
 test('a joint still on its way to another pose is held where it is', () => {

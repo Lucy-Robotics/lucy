@@ -158,7 +158,7 @@ export function GamepadSettings({ status, fine, isSending }: { status: GamepadSt
                 )}
                 {joy && (
                     <Part title="Controls" width="100%">
-                        {status && actions.some(({ joint }) => joint) && <ArmSpeed status={status} isSending={isSending} />}
+                        {status && actions.some(({ joint, along }) => joint || along) && <ArmSpeed status={status} isSending={isSending} />}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 416px), 1fr))', columnGap: 16 }}>
                             {actions.filter(({ input }) => input === 'button').map((info) => {
                                 const button = mapping.controls[info.action] as number | null;

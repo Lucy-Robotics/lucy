@@ -16,6 +16,7 @@ import yaml
 
 CONTROLLERS = ("xbox", "playstation", "generic")
 INPUTS = ("button", "axis")
+DIRECTIONS = ("x", "y", "z")
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,11 @@ class RobotControls:
     )
     drive: dict[str, float] | None = None
     speed_scale: float = 1.0
+    lowest_mm: float | None = None
+
+
+def _is_number(value) -> bool:
+    return isinstance(value, (int, float)) and isfinite(value)
 
 
 def _checked_action(action: dict) -> dict:
@@ -34,14 +40,17 @@ def _checked_action(action: dict) -> dict:
         raise ValueError(f"{action} has no {sorted(missing)[0]}")
     if action["input"] not in INPUTS:
         raise ValueError(f"{action['action']} input must be button or axis")
-    speed = action.get("degrees_per_s")
     follows_trigger = "released_at" in action
-    if "joint" in action and not (
-        follows_trigger or isinstance(speed, (int, float)) and isfinite(speed)
-    ):
+    has_speed = follows_trigger or _is_number(action.get("degrees_per_s"))
+    if "joint" in action and not has_speed:
         raise ValueError(f"{action['action']} degrees_per_s must be a number")
     if action.get("released_at", "min") not in ("min", "max"):
         raise ValueError(f"{action['action']} released_at must be min or max")
+    if action.get("along", "x") not in DIRECTIONS:
+        raise ValueError(f"{action['action']} along must be x, y or z")
+    speed = action.get("mm_per_s", action.get("step_mm"))
+    if "along" in action and not _is_number(speed):
+        raise ValueError(f"{action['action']} mm_per_s or step_mm must be a number")
     return action
 
 
@@ -56,6 +65,9 @@ def read_robot_controls(path: Path) -> RobotControls:
     if drive and "speed_scale" in drive:
         raise ValueError("speed_scale goes beside drive, not in it")
     actions = [_checked_action(action) for action in data["actions"]]
+    lowest_mm = data.get("lowest_mm")
+    if any("along" in action for action in actions) and not _is_number(lowest_mm):
+        raise ValueError("along needs lowest_mm, a number")
     defaults = checked_controls(data["defaults"], actions)
     generic = checked_controls(data.get("generic_defaults", data["defaults"]), actions)
     return RobotControls(
@@ -63,6 +75,7 @@ def read_robot_controls(path: Path) -> RobotControls:
         defaults={"xbox": defaults, "playstation": defaults, "generic": generic},
         drive=drive,
         speed_scale=float(speed_scale),
+        lowest_mm=lowest_mm,
     )
 
 

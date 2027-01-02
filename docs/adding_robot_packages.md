@@ -91,6 +91,17 @@ modules/robots/my_robot_urdf/
    With `effort_feedback="false"` the control panel hides the effort HEATMAP and ARROWS views. It defaults to `true`.
    A robot that drives around adds `mobile="true"`: the 3D view then shows a floor grid without edges and a FOLLOW camera button, on by default, that keeps the robot in view as it drives.
    A backend that runs the ros2_control plugin of the real robot adds `simulated="true"` to the URDF it writes: never declare it in the robot.
+7. An arm names its tool center point (TCP), the point of its tool that works, with an empty link on a fixed joint and a `<lucy_tcp>` child of `<robot>` in the entry xacro. A robot with several tools adds one per tool:
+   ```xml
+   <link name="tcp"/>
+   <joint name="gripper_to_tcp" type="fixed">
+     <parent link="gripper"/>
+     <child link="tcp"/>
+     <origin xyz="0 0 -0.098" rpy="0 3.14159 0"/>
+   </joint>
+   <lucy_tcp name="gripper" link="tcp"/>
+   ```
+   Attach it to the part that stays still when the gripper opens.
 
 ### 3.2 Meshes
 
@@ -136,15 +147,19 @@ actions:
 defaults: {deadman: 9, throttle: {axis: 1}, steering: {axis: 0}}
 ```
 
-An arm has no `drive`: an action names the joint it moves and its speed with the stick full up or left, times `speed_scale` (0 to 1, which the user changes in GAMEPAD). A trigger counts as down, and a button as full up. With `released_at: max` and no speed, the joint goes straight where the trigger is instead: its upper limit once released, its lower one fully pressed (`min` is the other way round). `stop`, `slow` (an axis) and `fine` (a button) work on any arm. As in [so_arm101_urdf](../modules/robots/so_arm101_urdf/config/gamepad.yaml):
+An arm has no `drive`: an action names the joint it moves and its speed with the stick full up or left, times `speed_scale` (0 to 1, which the user changes in GAMEPAD). A trigger counts as down, and a button as full up. With `released_at: max` and no speed, the joint goes straight where the trigger is instead: its upper limit once released, its lower one fully pressed (`min` is the other way round). `stop`, `slow` (an axis) and `fine` (a button) work on any arm.
+
+To move the tool center point in a straight line instead, an action goes `along` an axis of the robot base: `mm_per_s` for a stick, `step_mm` for a button that moves it once per press. The panel turns these horizontal directions so that `forward`, the action of that name, goes away from the viewer of the 3D view. It then turns the joints of the arm that no other action names. `lowest_mm` is the height, in the frame of the root link, under which these actions never take the point. As in [so_arm101_urdf](../modules/robots/so_arm101_urdf/config/gamepad.yaml):
 
 ```yaml
 speed_scale: 0.667
+lowest_mm: 15
 actions:
   - {action: deadman, input: button, label: Deadman, hint: Hold to move the arm., required: true}
-  - {action: elbow, input: axis, label: Elbow, hint: Up and down., joint: Elbow, degrees_per_s: -90}
+  - {action: height, input: axis, label: Up and down, hint: Moves the gripper in a straight line., along: z, mm_per_s: 225}
+  - {action: wrist_pitch, input: axis, label: Wrist pitch, hint: "Left: down, right: up.", joint: Wrist_Pitch, degrees_per_s: 90}
   - {action: jaw, input: axis, label: Jaw, hint: "A trigger: released, the jaw opens.", joint: Jaw, released_at: max}
-defaults: {deadman: 9, elbow: {axis: 3, deadzone: 0.15}, jaw: {axis: 5}}
+defaults: {deadman: 9, height: {axis: 3, deadzone: 0.15}, wrist_pitch: {axis: 2, deadzone: 0.15}, jaw: {axis: 5}}
 ```
 
 `label` and `hint` are shown in GAMEPAD, where the user rebinds each action. Buttons and axes are numbered as `game_controller_node` does, on every gamepad; `generic_defaults` may give other ones for a gamepad with an unknown layout.

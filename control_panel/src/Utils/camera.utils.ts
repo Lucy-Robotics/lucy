@@ -18,6 +18,11 @@ export const DEFAULT_CAMERA: { readonly position: Vec3; readonly target: Vec3 } 
     target: [0, 1, 0],
 };
 
+export const savedCamera: { position: Vec3; target: Vec3; zoom?: number } = {
+    position: [...DEFAULT_CAMERA.position],
+    target: [...DEFAULT_CAMERA.target],
+};
+
 /** Where the camera looks from when it frames the whole robot. */
 export const DEFAULT_VIEW_DIRECTION = new THREE.Vector3(...DEFAULT_CAMERA.position)
     .sub(new THREE.Vector3(...DEFAULT_CAMERA.target))

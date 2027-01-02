@@ -47,7 +47,6 @@ import {
 } from '../Utils/robotModel.utils';
 import {
     CAMERA_FOV,
-    DEFAULT_CAMERA,
     DEFAULT_VIEW_DIRECTION,
     MAX_CAMERA_DISTANCE,
     type Vec3,
@@ -56,6 +55,7 @@ import {
     followBase,
     getRobotBoundingBox,
     zoomForDistance,
+    savedCamera,
 } from '../Utils/camera.utils';
 import { StreamSwitch } from '../Components/StreamSwitch';
 import { useRobotModel } from '../hooks/useRobotModel';
@@ -117,10 +117,6 @@ const GIZMO_HINTS = [
     'drag ring · set joint target',
 ];
 
-const savedCamera: { position: Vec3; target: Vec3; zoom?: number } = {
-    position: [...DEFAULT_CAMERA.position],
-    target: [...DEFAULT_CAMERA.target],
-};
 let framedRobot: URDFRobot | null = null;
 
 const isEditableTarget = (target: EventTarget | null): boolean =>

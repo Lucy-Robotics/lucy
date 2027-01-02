@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { fakeRosConnection } from '@panel-test/fakeRosConnection.ts';
 import type { ControlPage } from '@panel/features/panelModules.ts';
+import { savedCamera } from '@panel/Utils/camera.utils.ts';
+import { RobotDescriptionHandler } from '@panel/Services/ros/handlers/RobotDescription.handler.ts';
 import gamepad from '../index.tsx';
 import { chooseSource, drivingSource } from '../gamepadSource.ts';
+import { ARM_URDF } from './armUrdf.ts';
 import { vibrate } from '../useBrowserGamepad.ts';
 import { DRIVING_REASON, TICK_MS } from '../useJointDrive.ts';
 
@@ -397,6 +400,105 @@ test('fine is a switch, shown in the window, and off again once the gamepad is l
         await robot.send(joyOf(0));
         assert.equal(fineShown(), 'RB');
     }
+    await robot.done();
+});
+
+async function reaching(t: TestContext, stepMm = 5) {
+    t.mock.method(RobotDescriptionHandler.getInstance(), 'subscribe', (listener: (urdf: string) => void) => { listener(ARM_URDF); return () => {}; });
+    const robot = await arm(t);
+    const at: Record<string, number> = { Base: 0, Shoulder: 0.2, Elbow: 0.2, Wrist: 0 };
+    robot.page.joints = Object.entries(at).map(([name, value]) => ({ ...robot.joint, name, currentValue: value, actualValue: value, minValue: -1.7, maxValue: 1.7 }));
+    robot.page.publishPose = (pose) => {
+        const late = robot.published.at(-1);
+        robot.published.push(pose);
+        for (const joint of robot.page.joints) joint.actualValue = late?.[joint.name] ?? joint.actualValue;
+    };
+    const arrive = () => { for (const joint of robot.page.joints) joint.actualValue = robot.published.at(-1)![joint.name] ?? joint.actualValue; };
+    robot.page.loadPose = (pose) => { for (const joint of robot.page.joints) joint.currentValue = pose[joint.name] ?? joint.currentValue; };
+    await robot.ros.receive('/lucy/teleop_gamepad/status', {
+        ...STATUS,
+        lowest_mm: 0,
+        actions: [
+            ...STATUS.actions.slice(0, 3),
+            { action: 'side', input: 'axis', label: 'Side', hint: '', along: 'y', mm_per_s: 100 },
+            { action: 'tilt', input: 'button', label: 'Tilt', hint: '', joint: 'Wrist', degrees_per_s: 60 },
+            { action: 'step', input: 'button', label: 'Step', hint: '', along: 'y', step_mm: stepMm },
+            { action: 'forward', input: 'axis', label: 'Forward', hint: '', along: 'x', mm_per_s: 100 },
+        ],
+        controls: { deadman: DEADMAN, stop: STOP, fine: FINE, side: { axis: 3, invert: false, deadzone: 0.15 }, step: 12, tilt: 1 },
+    });
+    const side = () => {
+        const [base, shoulder, elbow] = robot.page.joints.map((joint) => joint.actualValue!);
+        return 100 * Math.sin(base) * (Math.sin(shoulder) + 1.5 * Math.cos(shoulder + elbow));
+    };
+    savedCamera.target = [0, 0, 0];
+    savedCamera.position = [-3, 1, 0];
+    return { ...robot, side, arrive };
+}
+
+test('a stick moves the gripper, and a D-pad press moves it by one step that stays', async (t) => {
+    const { side, arrive, ...robot } = await reaching(t);
+    await robot.send(joyOf(0, 12));
+    await robot.send(joyOf(0, DEADMAN, 12), 3);
+    assert.equal(robot.published.length, 0);
+    await robot.send(joyOf(0, DEADMAN));
+    await robot.send(joyOf(0, DEADMAN, 12), 5);
+    arrive();
+    assert.ok(Math.abs(side() - 5) < 0.3, `${side()}`);
+    await robot.send(joyOf(0, DEADMAN), 5);
+    assert.ok(Math.abs(side() - 5) < 0.3, `${side()}`);
+    await robot.send(joyOf(1, DEADMAN), 10);
+    assert.ok(side() > 45 && side() < 56, `${side()}`);
+    const sent = robot.published.length;
+    await robot.send(joyOf(1), 5);
+    assert.equal(robot.published.length, sent + 1);
+    await robot.done();
+});
+
+test('releasing the deadman drops what is left of a step', async (t) => {
+    const { side, arrive, ...robot } = await reaching(t, 40);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(0, DEADMAN, 12), 2);
+    await robot.send(joyOf(0, 12));
+    arrive();
+    const stopped = side();
+    assert.ok(stopped > 5 && stopped < 15, `${stopped}`);
+    await robot.send(joyOf(0, DEADMAN, 12), 5);
+    arrive();
+    assert.ok(Math.abs(side() - stopped) < 0.3, `${side()}`);
+    await robot.done();
+});
+
+test('a page that freezes for a second moves the gripper by one short step', async (t) => {
+    const robot = await reaching(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 4);
+    const before = robot.published.at(-1)!;
+    robot.freeze(1000);
+    await robot.send(joyOf(1, DEADMAN));
+    const after = robot.published.at(-1)!;
+    assert.ok(after.Base > before.Base && after.Base - before.Base < 9 * Math.PI / 180, `${before.Base} ${after.Base}`);
+    await robot.done();
+});
+
+test('the stick follows the view from one push to the next, not during a push', async (t) => {
+    const { side, ...robot } = await reaching(t);
+    await robot.send(joyOf(0));
+    await robot.send(joyOf(1, DEADMAN), 6);
+    const first = side();
+    assert.ok(first > 10, `${first}`);
+    savedCamera.position = [3, 1, 0];
+    await robot.send(joyOf(1, DEADMAN), 4);
+    const second = side();
+    assert.ok(second > first + 10, `${second}`);
+    await robot.send(joyOf(0, DEADMAN), 3);
+    await robot.send(joyOf(1, DEADMAN), 6);
+    assert.ok(side() < second - 10, `${side()}`);
+    const third = side();
+    savedCamera.position = [-3, 1, 0];
+    await robot.send(joyOf(0), 2);
+    await robot.send(joyOf(1, DEADMAN), 6);
+    assert.ok(side() > third + 10, `${side()}`);
     await robot.done();
 });
 

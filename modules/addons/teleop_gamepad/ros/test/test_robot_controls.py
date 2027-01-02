@@ -87,6 +87,18 @@ def test_a_robot_without_a_description_has_no_controls(tmp_path):
             "{action: up, input: axis, label: U, hint: U, released_at: open}",
             "must be min or max",
         ),
+        (
+            "{action: up, input: axis, label: U, hint: U, along: up, mm_per_s: 1}",
+            "must be x, y or z",
+        ),
+        (
+            "{action: up, input: axis, label: U, hint: U, along: z}",
+            "must be a number",
+        ),
+        (
+            "{action: up, input: axis, label: U, hint: U, along: z, mm_per_s: 1}",
+            "along needs lowest_mm",
+        ),
     ],
 )
 def test_a_malformed_action_is_refused(tmp_path, action, message):
