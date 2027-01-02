@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
+from lucy_config_generator.data_dir import backend_dir_for
 from lucy_config_generator.data_dir import firmware_dir_for
-from lucy_config_generator.data_dir import generated_dir_for
 from lucy_config_generator.data_dir import hardware_dir
 from lucy_config_generator.data_dir import lucy_cache_dir
 from lucy_config_generator.data_dir import lucy_data_dir
@@ -51,18 +51,25 @@ def test_cache_dir_follows_xdg_then_lucy_cache_dir(monkeypatch, tmp_path):
     assert lucy_cache_dir() == tmp_path / "cache"
 
 
-def test_generated_dir_of_a_robot_is_in_the_cache(monkeypatch, tmp_path):
+def test_the_derived_files_of_a_robot_are_in_the_cache(monkeypatch, tmp_path):
     monkeypatch.setenv("LUCY_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
     cache = tmp_path / "cache" / "robots" / "r"
-    assert generated_dir_for(hardware_dir("r")) == cache / "generated"
     assert firmware_dir_for(hardware_dir("r")) == cache / "firmware"
+    assert backend_dir_for(hardware_dir("r"), "sim") == cache / "sim"
 
 
-def test_other_config_dirs_get_their_own_generated_dir(monkeypatch, tmp_path):
+def test_other_config_dirs_get_their_own_cache(monkeypatch, tmp_path):
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    one = generated_dir_for(tmp_path / "a" / "hardware")
-    two = generated_dir_for(tmp_path / "b" / "hardware")
+    one = firmware_dir_for(tmp_path / "a" / "hardware")
+    two = firmware_dir_for(tmp_path / "b" / "hardware")
     assert one.parent.parent == tmp_path / "cache" / "custom"
     assert one != two
-    assert generated_dir_for(tmp_path / "a" / "hardware") == one
+    assert firmware_dir_for(tmp_path / "a" / "hardware") == one
+
+
+def test_a_backend_has_one_folder_per_robot_and_config_dir(monkeypatch, tmp_path):
+    monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
+    config_dirs = [hardware_dir("a"), hardware_dir("b"), tmp_path / "c", tmp_path / "d"]
+    folders = {backend_dir_for(config_dir, "sim") for config_dir in config_dirs}
+    assert len(folders) == len(config_dirs)

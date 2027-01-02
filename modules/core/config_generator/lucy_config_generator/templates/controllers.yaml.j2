@@ -8,9 +8,7 @@ controller_manager:
 {% endif %}
 {% for c in controllers %}
     {{ c.name }}:
-      type: {{ c.type }}
-    {{ c.torque_name }}:
-      type: forward_command_controller/ForwardCommandController
+      type: {{ c.controller_type }}
 {% endfor %}
 
 {% if controllers and extra_joints %}
@@ -28,23 +26,8 @@ joint_state_broadcaster:
 {% for c in controllers %}
 {{ c.name }}:
   ros__parameters:
-    interpolate_from_desired_state: true
-    allow_nonzero_velocity_at_trajectory_end: false
-    joints:
-{% for j in c.joints %}
-      - {{ j }}
+{% for name, value in c.parameters %}
+    {{ name }}: {{ value | tojson }}
 {% endfor %}
-    command_interfaces:
-      - position
-    state_interfaces:
-      - position
-
-{{ c.torque_name }}:
-  ros__parameters:
-    joints:
-{% for j in c.joints %}
-      - {{ j }}
-{% endfor %}
-    interface_name: torque_enable
 
 {% endfor %}

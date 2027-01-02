@@ -4,12 +4,16 @@
 
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
 
+from lucy_config_generator.testing.control_backend import robot_config
+from lucy_config_generator.testing.control_backend import run_stack
+from lucy_config_generator.testing.control_backend import write_text
+from lucy_config_generator.testing.user_folders import isolated_user_folders
+from lucy_mujoco import stack
 from lucy_mujoco.simulation import Simulation
 from lucy_mujoco.stack import mark_as_simulated
 import numpy as np
@@ -18,6 +22,7 @@ import pytest
 MODULE = Path(__file__).resolve().parents[1]
 ROBOTS = MODULE.parents[1] / "robots"
 EXAMPLE = MODULE.parents[2] / "installer/examples/robot"
+SO_ARM101 = ROBOTS / "so_arm101_urdf"
 
 
 @pytest.fixture(scope="module")
@@ -28,9 +33,12 @@ def write_urdf(tmp_path_factory):
     def write(robot: str) -> str:
         run_dir = tmp_path_factory.mktemp(Path(robot).name)
         units = tomllib.loads((MODULE / "module.toml").read_text(encoding="utf-8"))
-        command = shlex.join(units["units"]["urdf@"]["exec"])
-        command = command.replace("%w/modules/robots/%1", str(ROBOTS / robot))
-        _python, *arguments = shlex.split(command.replace("%t/%i", str(run_dir)))
+        _python, *arguments = (
+            argument.replace("%w/modules/robots/%1", str(ROBOTS / robot)).replace(
+                "%t/%i", str(run_dir)
+            )
+            for argument in units["units"]["urdf@"]["exec"]
+        )
         # Not the calibration of whoever runs the tests.
         env = {
             **os.environ,
@@ -41,6 +49,18 @@ def write_urdf(tmp_path_factory):
         return (run_dir / "robot.urdf").read_text(encoding="utf-8")
 
     return write
+
+
+@pytest.fixture
+def run_so_arm101(tmp_path, monkeypatch):
+    monkeypatch.setattr(stack, "ensure_sim_meshes", lambda *_args: None)
+
+    def run(edit) -> int:
+        config = write_text(tmp_path / "given.yaml", robot_config(SO_ARM101, edit))
+        return run_stack(stack.main, SO_ARM101, tmp_path / "run", "--config", config)
+
+    with isolated_user_folders(tmp_path, monkeypatch):
+        yield run
 
 
 @pytest.mark.parametrize(
@@ -80,6 +100,34 @@ def test_a_robot_that_declares_no_capability_is_marked_as_simulated_too(tmp_path
     mark_as_simulated(urdf, tmp_path)
     capabilities = ET.parse(urdf).find("lucy_capabilities")
     assert capabilities.attrib == {"simulated": "true"}
+
+
+def test_a_given_configuration_is_the_one_simulated(run_so_arm101, tmp_path):
+    def change_rate(data):
+        data["controller_manager"].update(update_rate=37)
+
+    assert run_so_arm101(change_rate) == 0
+    controllers = (tmp_path / "run/controllers.yaml").read_text(encoding="utf-8")
+    assert "update_rate: 37" in controllers
+    source = (tmp_path / "run/source.yaml").read_bytes()
+    assert source == (tmp_path / "given.yaml").read_bytes()
+
+
+def test_a_failure_keeps_the_files_the_simulation_runs_on(
+    run_so_arm101, tmp_path, monkeypatch, capsys
+):
+    def files():
+        return {path.name: path.read_bytes() for path in (tmp_path / "run").iterdir()}
+
+    def fail(*_args):
+        raise RuntimeError("no physics")
+
+    assert run_so_arm101(lambda data: None) == 0
+    before = files()
+    monkeypatch.setattr(stack, "self_collide_tags", fail)
+    assert run_so_arm101(lambda data: None) == 1
+    assert "error: no physics" in capsys.readouterr().err
+    assert files() == before
 
 
 def test_the_shoulders_of_inmoov_i2_reach_their_limits(write_urdf):

@@ -15,6 +15,8 @@ import threading
 
 from lucy_config_generator.actuators import actuator_spec
 from lucy_config_generator.data_dir import CONFIG_DIR_ENV
+from lucy_config_generator.run_folder import ROBOT_URDF
+from lucy_config_generator.stack_command import stack_request
 from lucy_emulated_hardware.feetech_servos import FeetechServos
 from lucy_emulated_hardware.feetech_servos import from_sign_magnitude
 from lucy_emulated_hardware.feetech_servos import sign_magnitude
@@ -138,5 +140,6 @@ def run(
 def main() -> None:
     robot_root = Path(sys.argv[1]).resolve()
     os.environ[CONFIG_DIR_ENV] = str(FOLDER.absolute() / "as_built")
-    urdf = stack.write_simulated_stack(robot_root, FOLDER)
+    stack.write_stack(stack_request(robot_root, FOLDER))
+    urdf = FOLDER / ROBOT_URDF
     open_simulation(__name__, str(urdf), Path(".lucy/headless").exists())

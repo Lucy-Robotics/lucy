@@ -4,16 +4,18 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import shutil
 
+from lucy_config_generator import control_files
+from lucy_config_generator.data_dir import backend_dir_for
 from lucy_config_generator.definition import generation_source
 from lucy_config_generator.definition import META_KEY
 from lucy_config_generator.definition import seeded_text
-from lucy_config_generator.ensure import ensure_generated
-from lucy_config_generator.ensure import STAMP_FILE
 from lucy_config_generator.fitted_actuators import models_by_id
 from lucy_config_generator.physical_limits import PHYSICAL_LIMIT_KEYS
+from lucy_config_generator.publish import STAMP_FILE
 from lucy_config_generator.root_blocks import set_root_block
 from lucy_config_generator.root_blocks import strip_root_block
 from lucy_config_pipeline.core.pipeline import execute
@@ -26,10 +28,12 @@ from lucy_config_store.store import ConfigStore
 import pytest
 import yaml
 
+hardware = pytest.importorskip("lucy_hardware.generated")
+
+XACRO = hardware.HARDWARE_XACRO
 FIXTURES = Path(__file__).resolve().parents[3] / "config_generator/test/fixtures"
 BOARD = "rp2040_left_arm"
 LIMIT = {"a": "3.125", "b": "2.875"}
-XACRO = "custom_ros2_control.xacro"
 APPLIES = [{}, {"simulation_only": True}]
 OFFLINE = [{"dry_run": True}, {"build_only": True}]
 
@@ -44,7 +48,6 @@ class Robot:
         self.definition.parent.mkdir()
         self.mapping = yaml.safe_load((FIXTURES / "test_mapping.yaml").read_text())
         self.mapping["boards"][BOARD]["serial_id"] = serial
-        self.mapping["generated_files"] = {"ros2_control_xacro": XACRO}
         self.write_definition(self.mapping)
         self.paths = PipelinePaths(
             config_dir=root / "hardware",
@@ -63,6 +66,7 @@ class Robot:
         self.events: list[str] = []
         self.rendered: list[str] = []
         self.phases: list[str] = []
+        self.active_backend = "hardware"
 
     def write_definition(self, mapping: dict) -> None:
         actuators = [
@@ -90,7 +94,12 @@ class Robot:
 
     @property
     def cache(self) -> Path:
-        return self.paths.generated_dir
+        return backend_dir_for(self.paths.config_dir, "hardware")
+
+    def start(self):
+        config_dir = self.paths.config_dir
+        source = generation_source(config_dir, self.root, self.root.name)
+        return hardware.ensure_hardware_files(source, config_dir, self.root)
 
     def edit_active(self, edit) -> None:
         self.store.active_yaml.write_text(edit(self.store.active_yaml.read_text()))
@@ -105,6 +114,7 @@ class Robot:
             wait_uptime=None,
             build_timeout_seconds=1,
             log_error=lambda _msg: None,
+            active_backend=self.active_backend,
         )
 
     def build(self, **_options) -> list[str]:
@@ -126,18 +136,22 @@ def carried(path: Path) -> str:
 @pytest.fixture
 def make_robot(tmp_path, monkeypatch):
     monkeypatch.setenv("LUCY_CACHE_DIR", str(tmp_path / "cache"))
-    render = render_phase.generate_to_dir
+    render = render_phase.generate_firmware
+    run_stack = render_phase.run_backend_stack
 
     def make(**options) -> Robot:
         robot = Robot(tmp_path, **options)
 
-        def recording_render(paths, *, out_dir, targets, **kwargs):
-            render(paths, out_dir=out_dir, targets=targets, **kwargs)
-            firmware = targets == {"firmware"}
-            name = f"config_{BOARD}.c" if firmware else XACRO
-            robot.rendered.append(carried(out_dir / name))
+        def recording_render(paths, *, out_dir, **kwargs):
+            render(paths, out_dir=out_dir, **kwargs)
+            robot.rendered.append(carried(out_dir / f"config_{BOARD}.c"))
 
-        monkeypatch.setattr(render_phase, "generate_to_dir", recording_render)
+        def recording_stack(backend, paths, *, work_dir, **kwargs):
+            run_stack(backend, paths, work_dir=work_dir, **kwargs)
+            robot.rendered.append(carried(work_dir / "run" / "source.yaml"))
+
+        monkeypatch.setattr(render_phase, "generate_firmware", recording_render)
+        monkeypatch.setattr(render_phase, "run_backend_stack", recording_stack)
         monkeypatch.setattr(execute, "run_build_phase", robot.build)
         monkeypatch.setattr(execute, "run_flash_phase", robot.flash)
         return robot
@@ -165,14 +179,14 @@ def assert_refused(robot: Robot, mapping_file: str, flags: dict, reason: str) ->
 def assert_startup_reads(robot: Robot, name: str) -> None:
     xacro, stamp = robot.cache / XACRO, robot.cache / STAMP_FILE
     before = (stamp.read_text(), xacro.stat().st_mtime_ns)
-    files = ensure_generated(robot.paths.config_dir, robot.root)
+    files = robot.start()
     assert (stamp.read_text(), xacro.stat().st_mtime_ns) == before
-    assert carried(files.ros2_control_xacro) == carried(files.source_yaml) == name
+    assert carried(files.folder / XACRO) == carried(files.source_yaml) == name
 
 
 @pytest.mark.parametrize("mapping_file", ["", "b"])
 def test_after_activating_b_every_output_carries_b(robot, mapping_file):
-    ensure_generated(robot.paths.config_dir, robot.root)
+    robot.start()
     assert carried(robot.cache / XACRO) == "a"
     robot.store.activate("b")
     result = robot.run(mapping_file)
@@ -267,7 +281,7 @@ def test_missing_active_file_is_not_replaced_by_the_definition(robot):
 
 @pytest.mark.parametrize("flags", OFFLINE)
 def test_offline_run_of_b_leaves_the_cache_on_active_a(robot, flags):
-    ensure_generated(robot.paths.config_dir, robot.root)
+    robot.start()
     result = robot.run("b", **flags)
     assert (result.success, result.config_name) == (True, "b"), result.errors
     assert robot.rendered == ["b", "b"]
@@ -335,3 +349,58 @@ def test_package_without_a_definition_compares_presets_with_the_same_models(robo
     robot.store.write_named_yaml("default", yaml.safe_dump(default, sort_keys=False))
     assert robot.run("a", simulation_only=True).success
     assert_startup_reads(robot, "a")
+
+
+@pytest.fixture
+def edit_template(tmp_path, monkeypatch):
+    def edit(package, name: str, old: str, new: str) -> None:
+        source = Path(package.__file__).parent
+        copy = tmp_path / "site" / source.name
+        shutil.copytree(source, copy, ignore=shutil.ignore_patterns("__pycache__"))
+        template = copy / "templates" / name
+        text = template.read_text(encoding="utf-8")
+        assert old in text
+        template.write_text(text.replace(old, new), encoding="utf-8")
+        monkeypatch.setenv("PYTHONPATH", str(copy.parent), prepend=os.pathsep)
+
+    return edit
+
+
+def test_wrong_generated_limits_stop_before_the_build(robot, edit_template):
+    stock = robot.root / "config" / "hardware" / "urdf_limits_stock.yaml"
+    stock.parent.mkdir()
+    stock.write_text("joints:\n  left_a_joint: [-1.0, 1.0]\n", encoding="utf-8")
+    calibrated = yaml.safe_load(robot.preset(LIMIT["a"]))
+    calibrated["calibration"] = {"homing_offsets": {}}
+    for row in calibrated["actuators"]:
+        row.update(direction=1, scale=1.0, offset=0.0, default=0.0)
+        row.update(limit_min=0.0, limit_max=1.0)
+    robot.store.write_named_yaml("a", yaml.safe_dump(calibrated, sort_keys=False))
+    robot.store.activate("a")
+    assert robot.run().success
+    robot.events.clear()
+    call = "{{ control_joint(joint) }}"
+    wrong = "{{ control_joint(joint) | replace('\"limit_max\">', '\"limit_max\">9') }}"
+    edit_template(control_files, "ros2_control.xacro.j2", call, wrong)
+    result = robot.run()
+    assert not result.success
+    assert "generated limits do not match the calibration" in result.message
+    assert any("limit_max is 9" in line for line in result.errors)
+    assert robot.events == []
+
+
+def test_a_broken_gazebo_template_stops_the_run_only_with_gazebo_active(
+    robot, edit_template
+):
+    gazebo = pytest.importorskip("lucy_gazebo.generated")
+    robots = Path(__file__).resolve().parents[4] / "robots"
+    shutil.copytree(robots / "so_arm101_urdf" / "gazebo", robot.root / "gazebo")
+    edit_template(gazebo, "gazebo.xacro.j2", "<", "{% broken %}<")
+    robot.active_backend = "gazebo"
+    result = robot.run()
+    assert not result.success
+    assert "the gazebo backend cannot generate its files" in result.message
+    assert "broken" in result.message
+    assert robot.events == []
+    robot.active_backend = "hardware"
+    assert robot.run().success
