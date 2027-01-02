@@ -118,10 +118,9 @@ pub async fn run<C: Connection>(
                 stop.clone(),
             ));
         }
-        let answer = engine.submit(request.command);
         let outgoing = outgoing.clone();
-        tokio::spawn(async move {
-            let _ = outgoing.send(ServerMessage::response(request.id, answer.await));
+        engine.submit(request.command, move |answer| {
+            let _ = outgoing.send(ServerMessage::response(request.id, answer));
         });
     }
     drop(outgoing);
