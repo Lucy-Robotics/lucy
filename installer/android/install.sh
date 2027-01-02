@@ -2,17 +2,14 @@
 set -e
 
 main() {
-  hardware=
+  profile=minimal
   if [ "$1" = "--hardware" ]; then
-    hardware=1
+    profile=default_phone
   elif [ -z "$1" ]; then
     printf "Drive a real SO-101 plugged into this phone? [y/N] "
     read -r answer
-    case $answer in [yY]*) hardware=1 ;; esac
+    case $answer in [yY]*) profile=default_phone ;; esac
   fi
-  modules="--profile minimal"
-  # Not the default profile: its simulator does not run on a phone.
-  [ -z "$hardware" ] || modules="--modules control_panel,emulator,so_arm101_urdf,hardware,cli,poses,random,reset,sensors,teleop_hand"
   branch=${LUCY_BRANCH:+-b $LUCY_BRANCH}
   rootfs=$PREFIX/var/lib/proot-distro/containers/ubuntu/rootfs
   android=$rootfs/root/lucy/modules/backends/hardware/android
@@ -30,12 +27,12 @@ main() {
     else
       git clone $branch https://github.com/Lucy-Robotics/lucy ~/lucy
     fi
-    cd ~/lucy && python3 install.py $modules
+    cd ~/lucy && python3 install.py --profile $profile
     grep -qs '.local/bin' ~/.bashrc || echo 'export PATH=\$HOME/.local/bin:\$PATH' >> ~/.bashrc
   "
   install -m755 "$android/lucy.sh" "$PREFIX/bin/lucy"
 
-  if [ -n "$hardware" ]; then
+  if [ "$profile" = default_phone ]; then
     pkg install -y termux-api libusb clang
     clang -O2 -o "$PREFIX/bin/usb_serial_bridge" "$android/usb_serial_bridge.c" -lusb-1.0
     install -m755 "$android/lucy_usb_bridge.sh" "$PREFIX/bin/lucy_usb_bridge"

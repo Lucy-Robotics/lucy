@@ -988,6 +988,20 @@
       "hardware",
       "mujoco"
     ],
+    "default_phone": [
+      "core",
+      "lucy",
+      "control_panel",
+      "emulator",
+      "cli",
+      "poses",
+      "random",
+      "reset",
+      "sensors",
+      "teleop_hand",
+      "so_arm101_urdf",
+      "hardware"
+    ],
     "default_inmoov": [
       "core",
       "lucy",

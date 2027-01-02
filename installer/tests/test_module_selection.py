@@ -151,8 +151,8 @@ def test_the_tracked_catalog_resolves():
     assert ms.environment(ms.resolve(["hardware", "ros_gui"], cat), cat) == "local"
     assert "gazebo" not in ms.local_features(ms.resolve(["hardware", "ros_gui"], cat), cat)
     envs = {name: ms.environment(ms.resolve(ms.profile(name, cat), cat), cat) for name in cat["profiles"]}
-    assert envs == {"minimal": "minimal", "default": "default", "default_inmoov": "default", "default_car": "local",
-                    "full": "full"}
+    assert envs == {"minimal": "minimal", "default": "default", "default_phone": "default",
+                    "default_inmoov": "default", "default_car": "local", "full": "full"}
 
 
 def test_install_modules_flag_resolves_and_rejects_unknown_ids(capsys, monkeypatch):

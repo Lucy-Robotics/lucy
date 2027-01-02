@@ -1,5 +1,6 @@
 """installer/android/install.sh, run with fake Termux commands."""
 
+import json
 import re
 import subprocess
 import sys
@@ -9,6 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT.parent)]
+import gen_modules  # noqa: E402
 import install  # noqa: E402
 import module_selection  # noqa: E402
 
@@ -35,6 +37,15 @@ def test_a_phone_that_drives_an_arm_gets_the_default_addons_and_hardware_without
     modules, usb_bridge = modules_installed(tmp_path, *args, answer=answer)
     assert usb_bridge and {"control_panel", "emulator", "hardware", "host", "so_arm101_urdf", "poses"} <= set(modules)
     assert not {"mujoco", "gazebo"} & set(modules)
+
+
+def test_a_phone_that_drives_an_arm_gets_an_addon_later_ticked_by_default(tmp_path, monkeypatch):
+    modules = gen_modules.load_manifests(ROOT.parent)
+    addon = next(m for m in modules if m["module_type"] == "addon" and not m["default"])
+    addon["default"] = True
+    cat = json.loads(gen_modules.render_modules_json(modules))
+    monkeypatch.setattr(module_selection, "catalog", lambda *_: cat)
+    assert addon["id"] in modules_installed(tmp_path, "--hardware")[0]
 
 
 def test_a_phone_without_an_arm_gets_no_hardware(tmp_path):
