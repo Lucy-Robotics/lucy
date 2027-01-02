@@ -17,6 +17,13 @@ public class LucydLauncherTests
     }, last: new RobotChoice(Catalog.Mock, "inmoov_urdf"));
 
     [Fact]
+    public void ALastRobotSavedOnTheEmulator_StartsOnTheMock() => WithLauncher(async (launcher, lucyd) =>
+    {
+        await launcher.StartAsync();
+        Assert.Contains($"start {Catalog.Mock} inmoov_urdf", lucyd.Commands);
+    }, last: new RobotChoice("lucy.emulator@", "inmoov_urdf"));
+
+    [Fact]
     public void ALastRobotOnHardware_IsNotStartedAndTheReasonIsShown() => WithLauncher(async (launcher, lucyd) =>
     {
         var messages = new List<string>();

@@ -5,6 +5,7 @@ namespace Lucy.Launcher;
 
 public static class LastRobot
 {
+    private const string FormerMock = "lucy.emulator@";
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true };
 
     private static string FileOf(string workspace) => Path.Combine(workspace, ".lucy", "tui.json");
@@ -14,7 +15,7 @@ public static class LastRobot
         try
         {
             return File.Exists(FileOf(workspace))
-                ? JsonSerializer.Deserialize<RobotChoice>(File.ReadAllText(FileOf(workspace)), Json)
+                ? JsonSerializer.Deserialize<RobotChoice>(File.ReadAllText(FileOf(workspace)).Replace(FormerMock, Catalog.Mock), Json)
                 : null;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)

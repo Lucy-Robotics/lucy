@@ -40,6 +40,7 @@ pub const ADD_INTERFACE: Link = Link {
         "https://docs.lucy-robotics.com/share/p1x9ikjkhf/p/creating-a-new-lucy-interface-aI3ImXSwM7",
 };
 
+pub const MOCK_UNIT: &str = "lucy.mock@";
 pub const SIMULATION_UNIT: &str = "lucy.simulation@";
 pub const WINDOW_UNIT: &str = "gazebo.window@";
 pub const HARDWARE_UNIT: &str = "lucy.hardware@";
@@ -49,7 +50,7 @@ pub const PANEL_URL: &str = "http://localhost:4004";
 pub const DEFAULT_ROBOT: &str = "so_arm101_urdf";
 
 const UNITS: [(&str, &str); 8] = [
-    ("lucy.mock@", "Mock"),
+    (MOCK_UNIT, "Mock"),
     (SIMULATION_UNIT, "Gazebo"),
     ("lucy.mujoco@", "MuJoCo"),
     (HARDWARE_UNIT, "Hardware"),
