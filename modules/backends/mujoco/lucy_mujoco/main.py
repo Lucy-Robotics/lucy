@@ -15,7 +15,6 @@ import threading
 
 from lucy_mujoco.bridge import run
 from lucy_mujoco.simulation import Simulation
-from lucy_mujoco.stuck_loop import end_process_when_stuck
 
 
 def main() -> None:
@@ -57,21 +56,11 @@ def simulate(urdf: str, headless: bool) -> None:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop.set())
     simulation = Simulation(Path(urdf).read_text(encoding="utf-8"))
-    loop_turned = threading.Event()
-    threading.Thread(
-        target=end_process_when_stuck, args=(loop_turned,), daemon=True
-    ).start()
     if headless:
-        run(simulation, stop, on_tick=loop_turned.set)
+        run(simulation, stop, on_tick=lambda: None)
         return
 
     # Imported here: it loads OpenGL, which a machine without a display may lack.
     from lucy_mujoco.window import Window
 
-    window = Window(simulation)
-
-    def on_tick() -> None:
-        window.refresh()
-        loop_turned.set()
-
-    run(simulation, stop, on_tick=on_tick)
+    run(simulation, stop, on_tick=Window(simulation).refresh)
