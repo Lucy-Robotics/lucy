@@ -9,41 +9,35 @@ import { lift, NO_TOUCH, press, slide, type PadInput } from './touchJoy.ts';
 
 const RELEASE_EVENTS = ['blur', 'resize', 'orientationchange'];
 
-const FULL_PULL_PX = 100;
-
-function position({ currentTarget, clientX, clientY }: PointerEvent, input: PadInput, sideways: boolean) {
-    const { left, top, right, width, height } = currentTarget.getBoundingClientRect();
-    const [rect, x, y] = sideways
-        ? [{ left: top, top: -right, width: height, height: width }, clientY, -clientX]
-        : [{ left, top, width, height }, clientX, clientY];
-    return 'trigger' in input ? { throttle: (rect.top - y) / FULL_PULL_PX, steering: 0 } : padFractions(rect, x, y);
-}
+const position = (event: PointerEvent) =>
+    padFractions(event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY);
 
 export type PointerHandlers = ReturnType<ReturnType<typeof useTouches>['hold']>;
 
-export function useTouches(sideways: boolean) {
-    const [touches, setTouches] = useState(NO_TOUCH);
+export function useTouches() {
+    const [{ touches, isLifted }, setHeld] = useState({ touches: NO_TOUCH, isLifted: false });
 
     useEffect(() => {
-        const release = () => setTouches(NO_TOUCH);
+        const release = () => setHeld((held) => (held.touches.size ? { touches: NO_TOUCH, isLifted: false } : held));
         RELEASE_EVENTS.forEach((event) => window.addEventListener(event, release));
         return () => RELEASE_EVENTS.forEach((event) => window.removeEventListener(event, release));
     }, []);
 
-    const release = ({ pointerId }: PointerEvent) => setTouches((current) => lift(current, pointerId));
+    const release = (isLifted: boolean) => ({ pointerId }: PointerEvent) =>
+        setHeld((held) => (held.touches.has(pointerId) ? { touches: lift(held.touches, pointerId), isLifted } : held));
     const hold = (input: PadInput, from = 0) => ({
         onPointerDown: (event: PointerEvent) => {
             event.currentTarget.setPointerCapture?.(event.pointerId);
-            const at = position(event, input, sideways);
-            setTouches((current) => press(current, event.pointerId, input, at, from));
+            const at = position(event);
+            setHeld((held) => ({ touches: press(held.touches, event.pointerId, input, at, from), isLifted: false }));
         },
         onPointerMove: (event: PointerEvent) => {
-            const at = position(event, input, sideways);
-            setTouches((current) => slide(current, event.pointerId, at));
+            const at = position(event);
+            setHeld((held) => ({ ...held, touches: slide(held.touches, event.pointerId, at) }));
         },
-        onPointerUp: release,
-        onPointerCancel: release,
-        onLostPointerCapture: release,
+        onPointerUp: release(true),
+        onPointerCancel: release(false),
+        onLostPointerCapture: release(false),
     });
-    return { touches, hold };
+    return { touches, isLifted, hold };
 }

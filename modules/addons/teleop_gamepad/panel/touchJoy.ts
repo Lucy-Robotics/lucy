@@ -4,6 +4,7 @@
  */
 
 import type { JoyState } from './bindings.ts';
+import type { JawGoal } from './jointSpeeds.ts';
 import type { DriveFractions } from './panelJoy.ts';
 
 export type PadInput = { stick: 0 | 2 } | { trigger: 4 | 5 } | { button: number };
@@ -19,7 +20,6 @@ export type Touches = ReadonlyMap<number, Touch>;
 
 export const NO_TOUCH: Touches = new Map();
 const AXES = 6;
-const FIRST_TRIGGER = 4;
 const BUTTONS = 15;
 
 export const press = (touches: Touches, pointer: number, input: PadInput, at: DriveFractions, from = 0): Touches =>
@@ -37,16 +37,28 @@ export function lift(touches: Touches, pointer: number): Touches {
     return left;
 }
 
-const pulledDown = ({ from, landed, at }: Touch) => Math.max(0, Math.min(1, from + landed.throttle - at.throttle));
+const clamped = (pull: number) => Math.max(0, Math.min(1, pull));
+const slidUp = ({ landed, at }: Touch) => at.throttle - landed.throttle;
+
+export function fingerOn(touches: Touches, axis: number, jaws: Record<number, JawGoal> = {}): number | null {
+    const touch = [...touches.values()].find(({ input }) => 'trigger' in input && input.trigger === axis);
+    if (!touch) return null;
+    return clamped(axis in jaws ? touch.from + slidUp(touch) / 2 : slidUp(touch));
+}
 
 export interface PadRest {
     deadman: number;
     movers?: number[];
-    pulls?: Record<number, number>;
+    jaws?: Record<number, JawGoal>;
 }
 
-export function joyFromTouches(touches: Touches, { deadman, movers = [], pulls = {} }: PadRest): JoyState {
-    const axes: number[] = Array.from({ length: AXES }, (_, axis) => 0 - (axis < FIRST_TRIGGER ? 0 : pulls[axis] ?? 0));
+export function joyFromTouches(touches: Touches, { deadman, movers = [], jaws = {} }: PadRest): JoyState {
+    const axes: number[] = Array(AXES).fill(0);
+    for (const axis of [4, 5]) {
+        const pull = fingerOn(touches, axis, jaws);
+        const jaw = jaws[axis];
+        axes[axis] = 0 - (jaw ? jaw.deadzone + (pull ?? jaw.closed) * (1 - jaw.deadzone) : pull ?? 0);
+    }
     const buttons: number[] = Array(Math.max(BUTTONS, deadman + 1)).fill(0);
     for (const touch of touches.values()) {
         const { input, at } = touch;
@@ -59,8 +71,6 @@ export function joyFromTouches(touches: Touches, { deadman, movers = [], pulls =
         if ('stick' in input) {
             axes[input.stick] = at.steering;
             axes[input.stick + 1] = at.throttle;
-        } else {
-            axes[input.trigger] = 0 - pulledDown(touch);
         }
     }
     return { axes, buttons };

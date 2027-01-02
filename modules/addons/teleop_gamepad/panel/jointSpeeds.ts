@@ -72,13 +72,17 @@ export function triggerAngles(joy: JoyState, controls: Controls, actions: Action
     }));
 }
 
-export function heldPulls(controls: Controls, actions: ActionInfo[], joints: JointControlState[]): Record<number, number> {
+export interface JawGoal {
+    closed: number;
+    deadzone: number;
+}
+
+export function jawGoals(controls: Controls, actions: ActionInfo[], joints: JointControlState[]): Record<number, JawGoal> {
     return Object.fromEntries(actions.flatMap((info) => {
         const joint = joints.find(({ name }) => name === info.joint);
         const binding = axisOf(controls, info.action);
         if (!joint || !(joint.maxValue > joint.minValue) || !info.released_at || !binding) return [];
-        const opened = (joint.currentValue - joint.minValue) / (joint.maxValue - joint.minValue);
-        const pull = info.released_at === 'max' ? 1 - opened : opened;
-        return [[binding.axis, binding.deadzone + Math.min(1, Math.max(0, pull)) * (1 - binding.deadzone)]];
+        const raised = Math.min(1, Math.max(0, (joint.currentValue - joint.minValue) / (joint.maxValue - joint.minValue)));
+        return [[binding.axis, { closed: info.released_at === 'max' ? 1 - raised : raised, deadzone: binding.deadzone }]];
     }));
 }

@@ -3,22 +3,17 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button, Typography } from 'antd';
 import { CloseOutlined } from '@ant-design/icons';
 import { OnScreenControls, type OnScreenControlsProps } from './OnScreenControls.tsx';
-import { useMedia } from './useMedia.ts';
 import { usePageVisible } from './usePageVisible.ts';
 
 const ABOVE_THE_WINDOWS = 1050;
-const SIDEWAYS: CSSProperties = { width: '100cqh', height: '100cqw', transformOrigin: 'top left', transform: 'translateX(100cqw) rotate(90deg)' };
-
-type Turning = ScreenOrientation & { lock?: (orientation: 'landscape') => Promise<void> };
 
 export async function fillTheScreen() {
     if (document.fullscreenElement) return;
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await (screen.orientation as Turning).lock?.('landscape');
 }
 
 function useAwake() {
@@ -36,7 +31,6 @@ interface ControllerPageProps extends Omit<OnScreenControlsProps, 'status'> {
 }
 
 export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps) {
-    const sideways = useMedia('(orientation: portrait)');
     const isFilled = useRef(false);
     useAwake();
     useEffect(() => () => { if (document.fullscreenElement) void document.exitFullscreen(); }, []);
@@ -46,7 +40,7 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
         isFilled.current = true;
         fillTheScreen().catch(() => {});
     };
-    const bar = (
+    const close = (
         <Button aria-label="Close the on-screen gamepad" icon={<CloseOutlined />} style={{ flex: '0 0 44px', height: 44 }} onClick={onClose} />
     );
 
@@ -68,18 +62,14 @@ export function ControllerPage({ status, onClose, ...pad }: ControllerPageProps)
                 overscrollBehavior: 'none',
             }}
         >
-            <div style={{ width: '100%', height: '100%', containerType: 'size' }}>
-                <div style={sideways ? SIDEWAYS : { width: '100%', height: '100%' }}>
-                    {status?.actions.length
-                        ? <OnScreenControls {...pad} status={status} sideways={sideways} bar={bar} />
-                        : (
-                            <div style={{ height: '100%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 16 }}>
-                                <Typography.Text>{status ? 'This robot has no gamepad controls' : 'No robot answers'}</Typography.Text>
-                                <div style={{ display: 'flex', gap: 8 }}>{bar}</div>
-                            </div>
-                        )}
-                </div>
-            </div>
+            {status?.actions.length
+                ? <OnScreenControls {...pad} status={status} fillsScreen close={close} />
+                : (
+                    <div style={{ height: '100%', display: 'grid', placeContent: 'center', justifyItems: 'center', gap: 16 }}>
+                        <Typography.Text>{status ? 'This robot has no gamepad controls' : 'No robot answers'}</Typography.Text>
+                        {close}
+                    </div>
+                )}
         </div>
     );
 }

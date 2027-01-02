@@ -123,6 +123,7 @@ export function useJointDrive(page: ControlPage, status: GamepadStatus | null, p
             if (!joy || !drives) {
                 feel(0);
                 view.release();
+                if (joys.screen?.isLifted && !isStopped) triggers.keep();
                 stop(joints);
                 return;
             }

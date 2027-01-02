@@ -14,7 +14,7 @@ export function OnScreenGamepad(pad: OnScreenControlsProps) {
             <Typography.Text type="secondary">
                 {address ? <>Better on a phone: open <Typography.Text copyable>{address}</Typography.Text></> : 'Better on a phone: open the panel there.'}
             </Typography.Text>
-            <OnScreenControls {...pad} height="clamp(320px, 56vh, 400px)" />
+            <OnScreenControls {...pad} />
         </>
     );
 }

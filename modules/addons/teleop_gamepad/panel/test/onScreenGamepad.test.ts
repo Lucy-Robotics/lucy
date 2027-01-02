@@ -52,12 +52,12 @@ test('the sticks are up and left positive', () => {
     assert.deepEqual(joyFromTouches(touches, { deadman: LB }).axes, [-0.5, 1, 1, -1, 0, 0]);
 });
 
-test('a trigger is not pulled where the finger lands, only by sliding down from there', () => {
+test('a trigger is not pulled where the finger lands, only by sliding up from there', () => {
     const pulled = (landed: number, now: number) =>
         0 - joyFromTouches(slide(press(NO_TOUCH, 1, { trigger: 5 }, at(landed)), 1, at(now)), { deadman: LB }).axes[5];
     assert.deepEqual([-1, 0, 1].map((landed) => pulled(landed, landed)), [0, 0, 0]);
-    assert.deepEqual([pulled(0, -0.25), pulled(1, 0.5), pulled(1, 0), pulled(1, -1)], [0.25, 0.5, 1, 1]);
-    assert.equal(pulled(0, 1), 0);
+    assert.deepEqual([pulled(0, 0.25), pulled(-1, -0.5), pulled(-1, 0), pulled(-1, 1)], [0.25, 0.5, 1, 1]);
+    assert.equal(pulled(0, -1), 0);
 });
 
 test('a finger on a stick or a trigger holds the deadman of the mapping, a button alone does not', () => {
@@ -85,8 +85,9 @@ test('the address for the phone is unknown on localhost', () => {
 
 const published: Record<string, number>[] = [];
 let goals: Record<string, number> = {};
+let measured: Record<string, number> = {};
 const joint = (name: string) => ({
-    name, currentValue: goals[name], targetValue: goals[name], actualValue: goals[name], minValue: 0, maxValue: 2, type: 'revolute' as const, category: 'arm',
+    name, currentValue: goals[name], targetValue: goals[name], get actualValue() { return measured[name] ?? goals[name]; }, minValue: 0, maxValue: 2, type: 'revolute' as const, category: 'arm',
 });
 
 let setSending: (sending: boolean) => void;
@@ -114,7 +115,7 @@ type Phone = false | 'landscape' | 'portrait';
 async function openWindow(t: TestContext, sending: boolean, phone: Phone = false, status: object = STATUS, url = 'ws://10.9.8.7:4173/api/ros') {
     const matchMedia = window.matchMedia;
     const list = { addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} };
-    window.matchMedia = ((query: string) => ({ ...list, matches: !!phone && ['(pointer: coarse)', `(orientation: ${phone})`].includes(query) })) as unknown as typeof matchMedia;
+    window.matchMedia = ((query: string) => ({ ...list, matches: !!phone && ['(pointer: coarse)', `(orientation: ${phone})`].some((each) => query.includes(each)) })) as unknown as typeof matchMedia;
     const ros = fakeRosConnection();
     Object.assign(ros.bridge, { url });
     await ros.setConnection('connected');
@@ -154,7 +155,7 @@ test('two thumbs drive together and each control follows its own finger', async 
     await pointer('pointerup', 'LT', 9);
     await pointer('pointerdown', 'Left stick', 1, 0, 50);
     await pointer('pointerdown', 'RT', 2, 50, 50);
-    await pointer('pointermove', 'RT', 2, 50, 100);
+    await pointer('pointermove', 'RT', 2, 50, 25);
     await pointer('pointermove', 'Left stick', 1, 25, 50);
     await pointer('pointermove', 'Left stick', 7, 100, 50);
     await act(() => wait(60));
@@ -188,8 +189,8 @@ const RELEASES: [string, (page: Awaited<ReturnType<typeof openGamepad>>) => Prom
 for (const [reason, release] of RELEASES) {
     test(`${reason} releases a held trigger, which does not come back by itself`, async (t) => {
         const page = await openGamepad(t, true);
-        await page.pointer('pointerdown', 'RT', 1, 50, 0);
-        await page.pointer('pointermove', 'RT', 1, 50, 100);
+        await page.pointer('pointerdown', 'RT', 1, 50, 100);
+        await page.pointer('pointermove', 'RT', 1, 50, 0);
         await act(() => wait(60));
         assert.deepEqual([page.joys().at(-1)!.axes[5], page.joys().at(-1)!.buttons[LB]], [-1, 1]);
         const before = page.joys().length;
@@ -204,7 +205,7 @@ for (const [reason, release] of RELEASES) {
         if (hidden) await showPage(false);
         await act(async () => setSending(true));
         await page.ros.receive(STATUS_TOPIC, STATUS);
-        if (document.querySelector('[aria-label^="RT"]')) await page.pointer('pointermove', 'RT', 1, 50, 100);
+        if (document.querySelector('[aria-label^="RT"]')) await page.pointer('pointermove', 'RT', 1, 50, 0);
         await act(() => wait(60));
         page.joys().slice(stopped).forEach(atRest);
     });
@@ -214,8 +215,8 @@ test('without control the drawn gamepad shows its values and sends nothing', asy
     const { joys, pointer } = await openGamepad(t, false);
     await pointer('pointerdown', 'B:', 1);
     assert.equal(document.querySelector('[aria-label^="B:"]')!.getAttribute('data-on'), 'true');
-    await pointer('pointerdown', 'RT', 2, 50, 0);
-    await pointer('pointermove', 'RT', 2, 50, 100);
+    await pointer('pointerdown', 'RT', 2, 50, 100);
+    await pointer('pointermove', 'RT', 2, 50, 0);
     await act(() => wait(120));
     assert.deepEqual(joys(), []);
     assert.equal(document.querySelector('[aria-label="State"]')!.textContent, 'Take control to drive.');
@@ -223,10 +224,10 @@ test('without control the drawn gamepad shows its values and sends nothing', asy
 
 test('a finger held while control is taken does not drive', async (t) => {
     const { joys, pointer } = await openGamepad(t, false);
-    await pointer('pointerdown', 'RT', 1, 50, 0);
-    await pointer('pointermove', 'RT', 1, 50, 100);
+    await pointer('pointerdown', 'RT', 1, 50, 100);
+    await pointer('pointermove', 'RT', 1, 50, 0);
     await act(async () => setSending(true));
-    await pointer('pointermove', 'RT', 1, 50, 100);
+    await pointer('pointermove', 'RT', 1, 50, 0);
     await act(() => wait(60));
     assert.ok(joys().length > 0);
     joys().forEach(atRest);
@@ -238,8 +239,8 @@ test('on a phone GAMEPAD opens the gamepad on the whole page, and its cross goes
     const { choose, joys, pointer } = await openGamepad(t, true, 'landscape');
     assert.equal(phonePage()!.style.touchAction, 'none');
     assert.equal(document.querySelector('.lucy-movable-modal'), null);
-    await pointer('pointerdown', 'RT', 1, 50, 0);
-    await pointer('pointermove', 'RT', 1, 50, 100);
+    await pointer('pointerdown', 'RT', 1, 50, 100);
+    await pointer('pointermove', 'RT', 1, 50, 0);
     await act(async () => phonePage()!.querySelector<HTMLButtonElement>('button[aria-label="Close the on-screen gamepad"]')!.click());
     assert.equal(phonePage(), null);
     assert.ok(document.querySelector('.lucy-movable-modal'));
@@ -262,14 +263,16 @@ test('on a phone with a gamepad plugged in, GAMEPAD opens the window', async (t)
     assert.ok(document.querySelector('.lucy-movable-modal'));
 });
 
-test('on a phone held upright the gamepad lies on its side, and so do the directions of the fingers', async (t) => {
-    const { joys, pointer } = await openGamepad(t, true, 'portrait');
-    await pointer('pointerdown', 'Left stick', 1, 50, 100);
-    await pointer('pointerdown', 'RT', 2, 100, 50);
-    await pointer('pointermove', 'RT', 2, 50, 50);
-    await act(() => wait(60));
-    const { axes } = joys().at(-1)!;
-    assert.deepEqual([axes[0], axes[1] + 0, axes[5]], [-1, 0, -0.5]);
+const areas = () => document.querySelector<HTMLElement>('[aria-label^="Left stick"], [aria-label^="LX"]')!.parentElement!.parentElement!.parentElement!.style.gridTemplateAreas;
+
+test('the gamepad follows how the phone is held', async (t) => {
+    await openGamepad(t, true, 'landscape');
+    assert.match(areas(), /^"lt lb bar/);
+});
+
+test('a phone held upright gets the upright gamepad', async (t) => {
+    await openGamepad(t, true, 'portrait');
+    assert.match(areas(), /^"bar bar"/);
 });
 
 test('each drawn control names the actions of the robot', async (t) => {
@@ -326,15 +329,15 @@ test('the jaw stays where the finger leaves it, closes and opens from there', as
         await pointer('pointermove', 'RT', 1, 50, to);
         await act(() => wait(120));
     };
-    await pointer('pointerdown', 'RT', 1, 50, 0);
+    await pointer('pointerdown', 'RT', 1, 50, 100);
     await act(() => wait(120));
     near(goals.Jaw, 0.5);
-    await slide(0, 100);
+    await slide(100, 0);
     near(goals.Jaw, 0);
     await pointer('pointerup', 'RT', 1);
     await act(() => wait(120));
     near(goals.Jaw, 0);
-    await slide(100, 0);
+    await slide(0, 100);
     assert.ok(goals.Jaw > 1.9, `${goals.Jaw}`);
 });
 
@@ -348,6 +351,57 @@ test('a button that moves a joint needs no second finger, and Stop wins over the
     const { Wrist } = goals;
     await act(() => wait(120));
     assert.equal(goals.Wrist, Wrist);
+});
+
+const bar = () => Number(document.querySelector('[aria-label^="RT"]')!.getAttribute('data-pulled'));
+const finger = () => document.querySelector('[data-finger]');
+
+for (const [how, steps, reached] of [
+    ['slow on nothing', [95, 90, 85, 80, 75, 70], 1],
+    ['fast on nothing', [20], 0.3],
+    ['slow on an object', [95, 90, 85, 80, 75, 70, 65, 60], 0.2],
+    ['fast on an object', [20], 0.2],
+] as const) {
+    test(`the bar of the jaw and its goal stay where they are when the finger lifts: ${how}`, async (t) => {
+        const { pointer } = await openArm(t);
+        const contact = how.endsWith('object') ? 0.3 : 0;
+        const follow = setInterval(() => { measured = { Jaw: Math.max(contact, measured.Jaw + (goals.Jaw - measured.Jaw) * reached * 0.2) }; }, 10);
+        t.after(() => { clearInterval(follow); measured = {}; });
+        measured = { Jaw: 0.5 };
+        await pointer('pointerdown', 'RT', 1, 50, 100);
+        for (const y of steps) {
+            await pointer('pointermove', 'RT', 1, 50, y);
+            await act(() => wait(60));
+        }
+        await pointer('pointermove', 'RT', 1, 50, steps[steps.length - 1] - 5);
+        const [shown, goal] = [bar(), goals.Jaw];
+        near(shown, 1 - goal / 2);
+        assert.ok(finger());
+        await pointer('pointerup', 'RT', 1);
+        await pointer('lostpointercapture', 'RT', 1);
+        assert.equal(finger(), null);
+        for (let frame = 0; frame < 20; frame += 1) {
+            near(bar(), shown);
+            near(goals.Jaw, goal);
+            await act(() => wait(16));
+        }
+        await pointer('pointerdown', 'RT', 2, 50, 30);
+        await act(() => wait(120));
+        near(goals.Jaw, goal);
+    });
+}
+
+test('a jaw on its way stops where it is when the phone is turned', async (t) => {
+    const { pointer } = await openArm(t);
+    measured = { Jaw: 0.5 };
+    t.after(() => { measured = {}; });
+    await pointer('pointerdown', 'RT', 1, 50, 100);
+    await pointer('pointermove', 'RT', 1, 50, 20);
+    await act(() => wait(60));
+    measured = { Jaw: 0.4 };
+    await act(async () => { window.dispatchEvent(new window.Event('resize')); });
+    await act(() => wait(60));
+    near(goals.Jaw, 0.4);
 });
 
 const ARM_STOPS: [string, (page: Awaited<ReturnType<typeof openGamepad>>) => Promise<void>][] = [
@@ -377,10 +431,14 @@ for (const [reason, stop] of ARM_STOPS) {
     });
 }
 
-test('only the controls that the robot uses are drawn', async (t) => {
-    await openArm(t);
-    const drawn = [...phonePage()!.querySelectorAll('[role="img"]:not(.anticon)')].map((control) => control.getAttribute('aria-label')!.split(/[ :]/)[0]);
-    assert.deepEqual(drawn.sort(), ['A', 'B', 'LB', 'Left', 'RT']);
+test('a control that the robot does not use stays drawn, without a name, and moves nothing', async (t) => {
+    const { pointer } = await openArm(t);
+    assert.equal(document.querySelector('[aria-label^="Y:"]')!.textContent, 'Y');
+    await pointer('pointerdown', 'Y', 1);
+    await pointer('pointerdown', 'LT', 2, 50, 100);
+    await pointer('pointermove', 'LT', 2, 50, 0);
+    await act(() => wait(120));
+    assert.deepEqual(goals, { Elbow: 1, Wrist: 1, Jaw: 0.5 });
 });
 
 test('a robot without gamepad controls says so', async (t) => {
