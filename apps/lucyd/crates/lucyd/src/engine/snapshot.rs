@@ -175,7 +175,7 @@ pub fn kill_leftovers(instances: &[InstanceSnapshot]) -> bool {
 
 #[cfg(unix)]
 fn reap_groups(instances: &[InstanceSnapshot]) {
-    use super::commands::port_free;
+    use crate::port_claim::port_free;
     let mut killed: Vec<u32> = Vec::new();
     for instance in instances {
         for unit in &instance.units {

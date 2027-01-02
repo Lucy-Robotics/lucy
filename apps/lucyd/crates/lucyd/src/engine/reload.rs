@@ -66,8 +66,9 @@ impl Engine {
         for (instance, entry) in &self.instances {
             self.registry
                 .set_instance_args(instance, Some(entry.args.clone()));
-            for (unit_key, port) in &entry.port_of {
-                self.registry.set_instance_port(unit_key, Some(*port));
+            for (unit_key, claim) in &entry.port_of {
+                self.registry
+                    .set_instance_port(unit_key, Some(claim.port()));
             }
         }
     }

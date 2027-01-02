@@ -10,6 +10,7 @@ mod windows_session;
 
 use std::collections::BTreeMap;
 use std::future::Future;
+use std::sync::Arc;
 use std::time::Duration;
 
 use lucyd_proto::{Command, DaemonPhase, Event, JobKind, Reply, PROTO_VERSION};
@@ -18,6 +19,7 @@ use tokio::task::JoinHandle;
 
 use crate::environment::Environment;
 use crate::fsm::{self, Exit};
+use crate::port_claim::PortClaim;
 use crate::registry::Registry;
 use crate::scheduler::Scheduler;
 use runtime::UnitRuntime;
@@ -29,18 +31,21 @@ type ReplySender = oneshot::Sender<Result<Reply, String>>;
 
 /// Runtime state of one instance: arguments (`%1`, `%2`, ...), allocated resources. Released
 /// when every unit `@<instance>` is down.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub struct InstanceEntry {
     pub args: Vec<String>,
     /// unit key (`module.unit@instance`) → allocated tcp port (`%p` of that unit).
-    pub port_of: BTreeMap<String, u16>,
+    pub port_of: BTreeMap<String, Arc<PortClaim>>,
     pub exclusive: Vec<String>,
     pub no_relaunch: bool,
 }
 
 impl InstanceEntry {
-    pub fn ports(&self) -> Vec<u16> {
-        self.port_of.values().copied().collect()
+    pub fn ports(&self) -> BTreeMap<String, u16> {
+        self.port_of
+            .iter()
+            .map(|(unit_key, claim)| (unit_key.clone(), claim.port()))
+            .collect()
     }
 }
 
