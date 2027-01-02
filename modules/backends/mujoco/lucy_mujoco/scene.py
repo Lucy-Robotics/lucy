@@ -40,6 +40,8 @@ DYNAMICS_GAIN_POWERS = {
     "armature": 2,
     "stiffness": 2,
     "velocity_gain": 2,
+    "measured_stiffness": 2,
+    "measured_velocity_gain": 2,
 }
 
 
@@ -68,11 +70,12 @@ def build_model(urdf_xml: str, groups: Sequence[ServoGroup]) -> mujoco.MjModel:
     _ignore_contacts_at_default_pose(spec, groups)
     _add_floor_and_light(spec)
     add_objects(spec, urdf_xml)
+    gripper_joints = _gripper_joints(spec, urdf_xml)
     for group in groups:
         for name, actuator_model, gain in zip(
             group.joints, group.actuator_models, group.gain
         ):
-            _add_servo(spec, name, actuator_model, gain)
+            _add_servo(spec, name, actuator_model, gain, name in gripper_joints)
     return spec.compile()
 
 
@@ -149,6 +152,16 @@ def _add_floor_and_light(spec: mujoco.MjSpec) -> None:
     spec.worldbody.add_light(pos=[0, 0, 3], dir=[0, 0, -1])
 
 
+def _gripper_joints(spec: mujoco.MjSpec, urdf_xml: str) -> set[str]:
+    """Return the joints that move beside each ``lucy_tcp``, which sits on the still part."""
+    return {
+        joint.name
+        for tcp in ET.fromstring(urdf_xml).iterfind("lucy_tcp")
+        for part in spec.body(tcp.attrib["link"]).parent.bodies
+        for joint in part.joints
+    }
+
+
 def stall_and_no_load_amps(actuator_model: str | None) -> tuple[float, float]:
     """Return NaN when no installed driver gives the figures of the servo."""
     figures = actuator_spec(actuator_model) if actuator_model else {}
@@ -183,7 +196,11 @@ def released_dynamics(
 
 
 def _add_servo(
-    spec: mujoco.MjSpec, name: str, actuator_model: str | None, gain: float
+    spec: mujoco.MjSpec,
+    name: str,
+    actuator_model: str | None,
+    gain: float,
+    is_gripper: bool,
 ) -> None:
     joint = spec.joint(name)
     figures = actuator_spec(actuator_model) if actuator_model else {}
@@ -214,7 +231,11 @@ def _add_servo(
         joint.frictionloss = dynamics["friction"]
         joint.solimp_friction[:2] = FRICTION_IMPEDANCE
         joint.armature = dynamics["armature"]
-        servo.set_to_position(kp=dynamics["stiffness"], kv=dynamics["velocity_gain"])
+        is_measured = is_gripper and "measured_stiffness" in dynamics
+        source = "measured_" if is_measured else ""
+        servo.set_to_position(
+            kp=dynamics[f"{source}stiffness"], kv=dynamics[f"{source}velocity_gain"]
+        )
     else:
         joint.armature = ARMATURE_KG_M2
         servo.set_to_position(kp=max_torque / FULL_TORQUE_ERROR_RAD, dampratio=1)

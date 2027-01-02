@@ -23,6 +23,9 @@ sts3215:
       # friction, to start: friction_base / (1 - load_friction_external - load_friction_external_stribeck)
       # moving_friction, above moving_rad_s (dtheta_stribeck): friction_base / (1 - load_friction_external)
       # released_damping: friction_viscous
+      # measured_stiffness, used for a gripper: 0.166 * error_gain_ratio * P * 12 V * kt / R,
+      # where P is the 16 of PositionGains::SO101 (gains.rs)
+      # measured_velocity_gain: kt^2 / R
       dynamics:
         damping: 0.60
         released_damping: 0.038
@@ -32,13 +35,15 @@ sts3215:
         armature: 0.028
         stiffness: 998.22
         velocity_gain: 2.731
+        measured_stiffness: 18.61
+        measured_velocity_gain: 1.230
     7v4_345:
       min_volts: 4.5
       gear_ratio: 345
       stall_torque_nm: 1.91
       stall_current_a: 2.5
       no_load_current_a: 0.15
-      # As the 12 V servo, with the friction measured at 7.4 V:
+      # As the 12 V servo, with the measurements at 7.4 V:
       # https://github.com/Rhoban/bam/blob/main/bam/params/feetech_sts3215_7_4V/m6.json
       dynamics:
         damping: 0.60
@@ -49,3 +54,5 @@ sts3215:
         armature: 0.028
         stiffness: 998.22
         velocity_gain: 2.731
+        measured_stiffness: 10.58
+        measured_velocity_gain: 0.591

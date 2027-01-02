@@ -56,7 +56,7 @@ def test_every_robot_is_shown_and_stands_still(robot, write_urdf):
     simulation = Simulation(write_urdf(str(robot)))
     for group in simulation.groups:
         simulation.command(group, group.default, np.ones(len(group.joints), dtype=bool))
-    simulation.advance_to(0.5)
+    simulation.advance_to(1.0)
     assert simulation.model.ngeom > 1  # More than the floor.
     assert not simulation.data.warning.number.any()
     for group in simulation.groups:
@@ -196,6 +196,24 @@ def test_the_jaw_of_so_arm101_turns_its_cube_and_drops_it(write_urdf):
     assert place_in_the_gripper() == pytest.approx(lifted, abs=0.002)
     move(Jaw=60)
     assert cube.xpos[2] == pytest.approx(0.015, abs=0.001)
+
+
+def test_the_jaw_of_so_arm101_grips_harder_as_its_goal_goes_past_the_contact(write_urdf):
+    simulation = Simulation(write_urdf("so_arm101_urdf"))
+    (group,) = simulation.groups
+    jaw = group.joints.index("Jaw")
+    simulation.advance_to(3.0)
+    move = mover(simulation, group)
+    move(Jaw=0)
+    contact = np.degrees(simulation.servo_angles(group)[jaw])
+
+    def load_past_the_contact(degrees):
+        move(Jaw=contact - degrees)
+        return -simulation.servo_loads(group)[jaw]
+
+    lightly, more, hard = (load_past_the_contact(degrees) for degrees in (1, 4, 12))
+    assert 0.1 < lightly < more - 0.15 < hard - 0.3
+    assert hard == pytest.approx(1, abs=0.01)
 
 
 def test_the_window_draws_the_visuals_of_inmoov_i2_and_not_its_collisions(write_urdf):
