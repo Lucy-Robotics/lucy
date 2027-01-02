@@ -163,24 +163,117 @@ test('an unplugged DualSense leaves the panel, and comes back by itself', async 
     await view.unmount();
 });
 
-test('vibrating lasts half a second and publishes nothing to the robot', async (t) => {
-    const played: unknown[][] = [];
+const axis = { axis: 0, invert: false, deadzone: 0 };
+const CONTROLS = { deadman: 9, throttle: axis, steering: axis, reverse: null, boost: null, speed_up: null, speed_down: null, stop: null, navigation_toggle: null };
+
+async function openVibration(t: TestContext, { canReset = true } = {}) {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    let now = 100_000;
+    t.mock.method(performance, 'now', () => now);
+    let played: (number | 'reset')[] = [];
     const pad = {
         id: DUALSENSE_ID, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
         buttons: Array.from({ length: 17 }, () => ({ pressed: true, value: 1 })),
-        vibrationActuator: { playEffect: async (...effect: unknown[]) => { played.push(effect); } },
+        vibrationActuator: {
+            playEffect: async (_: string, { strongMagnitude }: { strongMagnitude: number }) => { played.push(strongMagnitude); },
+            reset: canReset ? async () => { played.push('reset'); } : undefined,
+        },
     };
-    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
-    t.after(() => Reflect.deleteProperty(navigator, 'getGamepads'));
+    let pads: object[] = [pad];
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
     const ros = fakeRosConnection();
     await ros.setConnection('connected');
-    const axis = { axis: 0, invert: false, deadzone: 0 };
-    const controls = { deadman: 9, throttle: axis, steering: axis, reverse: null, boost: null, speed_up: null, speed_down: null, stop: null, navigation_toggle: null };
-    const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls } as unknown as GamepadStatus }));
-    const vibrate = [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Vibrate')!;
-    await act(async () => vibrate.click());
-    assert.deepEqual(played, [['dual-rumble', { duration: 500, strongMagnitude: 1, weakMagnitude: 1 }]]);
-    assert.deepEqual(ros.operations().filter((operation) => !operation.startsWith('subscribe')), []);
-    await view.unmount();
-    await ros.setConnection('disconnected');
+    const showPage = (shown: boolean) => act(async () => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: !shown });
+        document.dispatchEvent(new window.Event('visibilitychange'));
+    });
+    await showPage(true);
+    const view = await render(React.createElement(GamepadSettings, { status: { controller: 'playstation', controls: CONTROLS } as unknown as GamepadStatus }));
+    t.after(async () => {
+        await view.unmount();
+        await ros.setConnection('disconnected');
+        Reflect.deleteProperty(navigator, 'getGamepads');
+        Reflect.deleteProperty(document, 'hidden');
+    });
+    const button = () => [...view.container.querySelectorAll('button')].find(({ textContent }) => textContent === 'Vibrate' || textContent === 'Stop');
+    return {
+        ros, view, button, showPage,
+        click: () => act(async () => button()!.click()),
+        arrowRight: () => act(async () => {
+            view.container.querySelector('[role="slider"][aria-label="Vibration strength"]')!
+                .dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', keyCode: 39, which: 39, bubbles: true }));
+        }),
+        wait: (ms: number) => act(async () => {
+            for (let passed = 0; passed < ms; passed += 500) {
+                now += 500;
+                t.mock.timers.tick(500);
+            }
+        }),
+        see: (visible: boolean) => act(async () => {
+            pads = visible ? [pad] : [];
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }),
+        since: () => {
+            const heard = played;
+            played = [];
+            return heard;
+        },
+    };
+}
+
+test('vibrating goes on until Stop, follows the slider, and publishes nothing to the robot', async (t) => {
+    const page = await openVibration(t);
+    await page.wait(500);
+    assert.deepEqual(page.since(), []);
+    await page.click();
+    await page.wait(3500);
+    assert.equal(page.button()!.textContent, 'Stop');
+    assert.deepEqual(page.since(), ['reset', 0.5]);
+    await page.wait(500);
+    assert.deepEqual(page.since(), ['reset', 0.5]);
+    await page.arrowRight();
+    assert.deepEqual(page.since(), ['reset', 0.6]);
+    await page.click();
+    await page.wait(5000);
+    assert.equal(page.button()!.textContent, 'Vibrate');
+    assert.deepEqual(page.since(), ['reset']);
+    assert.deepEqual(page.ros.operations().filter((operation) => !operation.startsWith('subscribe')), []);
+});
+
+test('a hidden or closed page and a closed window stop the vibration', async (t) => {
+    const page = await openVibration(t);
+    await page.click();
+    await page.showPage(false);
+    await page.wait(5000);
+    assert.deepEqual(page.since(), ['reset', 0.5, 'reset']);
+    await page.showPage(true);
+    assert.deepEqual(page.since(), ['reset', 0.5]);
+    window.dispatchEvent(new window.Event('pagehide'));
+    assert.deepEqual(page.since(), ['reset']);
+    await page.wait(500);
+    page.since();
+    await page.view.unmount();
+    assert.deepEqual(page.since(), ['reset']);
+});
+
+test('a browser without reset vibrates and stops without an error', async (t) => {
+    const page = await openVibration(t, { canReset: false });
+    await page.click();
+    await page.click();
+    assert.deepEqual(page.since(), [0.5]);
+});
+
+test('Vibrate waits, greyed, while the browser hides a connected DualSense', async (t) => {
+    const { plug } = plugDualSense(t);
+    const page = await openVibration(t);
+    await page.click();
+    await page.see(false);
+    assert.equal(page.button()!.textContent, 'Vibrate');
+    assert.equal(page.button()!.disabled, true);
+    await page.see(true);
+    assert.equal(page.button()!.disabled, false);
+    assert.equal(page.button()!.textContent, 'Vibrate');
+    await page.see(false);
+    await plug(false);
+    assert.equal(page.button(), undefined);
 });
